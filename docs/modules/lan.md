@@ -29,6 +29,7 @@ All read only, every 5 s, in the collector (user sectop, no capability, no netwo
 | router MAC | `/proc/net/arp`: complete entries (ATF_COM), router address on the uplink device |
 | own addresses | `/proc/net/fib_trie`: `/32 host LOCAL` |
 | Wi-Fi name | nl80211 over generic netlink (`NL80211_CMD_GET_INTERFACE` dump, the question `iw dev` asks; no privilege needed; `AF_NETLINK` is allowed in sectop.service) |
+| port scan results | `/var/lib/lan-scan/summary.json` (root:sectop 0640, no MAC), written by `tools/lan-scan.py --ports` of the hardening repo (remembered networks only, docs/lan-scan.md there): the last scan per network and device. This network's entry = same router address and same router tag (SHA-256 of `lan-scan-router1:` + the router's MAC from the ARP table, first 16 hex digits; both repos test the same value). Read again when the file changes; a bad file (owner, mode, JSON) = a note row |
 | DHCP answers | `/run/sectop-ids/summary.json`, part `dhcp`: sectop-ids counts Suricata's DHCP records per interface + server (src_ip of the answer: Suricata writes DHCP records in packet direction), hour buckets, last 24 h. Suricata's DHCP logging (not `extended`) writes ACKs only: one per lease and renewal |
 
 ## Privacy
@@ -90,7 +91,8 @@ at its next collect.
 
 | box | rows |
 |---|---|
-| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, DHCP 24 h (servers, rogue), notes |
+| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), DHCP 24 h (servers, rogue), notes |
+| ports | only when this network has a scan: one row per device: scanned, address, device (router / maker), open, risky; yellow = a high risk, white-ish info = medium. Enter: device, OS guess, scan date + plan, open ports (service, product; 16 shown, the rest in the report on the host), UDP open\|filtered count, change since the scan before (new open ports yellow), each risk with "what to do". No alert: a scan is a snapshot the owner runs, not a live event |
 | dhcp | servers that answered in the last 24 h: last, 24 h, hour, where (interface), server, is (the router / this host / fine (config) / NOT the router / NOT this host / before this network / another network) |
 
 Header: `Wi-Fi <id8>: router accepted | DHCP <n> server(s)`; `CHANGED` / `ROGUE` when red.

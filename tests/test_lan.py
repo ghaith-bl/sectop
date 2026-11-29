@@ -79,11 +79,12 @@ class Rig:
         self.key = os.path.join(self.d.name, "lan.key")
         self.known = os.path.join(self.d.name, "lan-known.txt")
         self.summary = os.path.join(self.d.name, "summary.json")
+        self.ports = os.path.join(self.d.name, "ports.json")
         self.now = T0
         self.view = seen()
         self.st = lanmod.State(key_path=self.key, known_path=self.known, summary=self.summary,
                                etc_owner=os.getuid(), summary_owner=os.getuid(),
-                               look=lambda: self.view, wall=lambda: self.now, dhcp_ok=dhcp_ok,
+                               ports=self.ports, look=lambda: self.view, wall=lambda: self.now, dhcp_ok=dhcp_ok,
                                clock=lambda ts: f"C{ts:.0f}", stamp=lambda ts: f"T{ts:.0f}")
 
     def collect(self, dt=5.0):
@@ -112,6 +113,14 @@ class Rig:
     def group(iface="wlo1", server=GW, last=T0, n24=1, nh=1, types=("ack",)):
         return {"iface": iface, "server": server, "types": list(types), "first": last - 10,
                 "last": last, "n24": n24, "nh": nh}
+
+
+def scan_dev(ip=GW, role="router", risks=(), new=None, closed=None, opened=None):
+    return {"ip": ip, "role": role, "maker": "Some Maker", "os": "Linux 4.X (91%)",
+            "when": T0 - 3600, "kind": "quick", "maybe": 2,
+            "open": opened if opened is not None else [["tcp", 53, "domain", "dnsmasq"],
+                                                      ["tcp", 80, "http", "lighttpd"]],
+            "risks": [list(r) for r in risks], "new": new, "closed": closed}
 
 
 def items(snap) -> dict:
@@ -442,6 +451,73 @@ class DhcpTest(unittest.TestCase):
         p = next(p for p in snap["panels"] if p["id"] == "dhcp")
         return [(row["cells"][3], row["cells"][4], row["cells"][5], row["sev"])
                 for row in p["rows"]]
+
+    TAG_A = "02572c2e8f186b74"
+
+    def write_ports(self, r, nets, mode=0o640):
+        statefile.write(r.ports, {"v": 1, "networks": nets}, mode)
+
+    def test_router_tag_same_as_lan_scan(self):
+        # tools/lan-scan.py (hardening repo) computes the same value for this MAC
+        self.assertEqual(lanmod.router_tag(MAC_A), self.TAG_A)
+        self.assertEqual(lanmod.router_tag(MAC_A.upper()), self.TAG_A)
+
+    def test_port_scan_none_yet(self):
+        r = Rig(self)
+        snap = r.collect()
+        v, sev = items(snap)["port scan"]
+        self.assertIn("none for this network: sudo tools/lan-scan.py --ports", v)
+        self.assertEqual(sev, "info")
+        self.assertNotIn("ports", [p["id"] for p in snap["panels"]])
+
+    def test_port_scan_of_this_network(self):
+        r = Rig(self)
+        risk = ("high", "udp 1900", "UPnP: lets any device open ports", "turn UPnP off")
+        self.write_ports(r, {
+            "aaaa1111": {"router_tag": self.TAG_A, "gw": GW, "subnet": "192.168.8.0/24",
+                         "when": T0 - 60,
+                         "devices": [scan_dev(risks=[risk], new=["udp/1900"], closed=[]),
+                                     scan_dev(OTHER, "", opened=[]), {"ip": "bad"}, 7]},
+            "bbbb2222": {"router_tag": "0" * 16, "gw": GW, "subnet": "192.168.8.0/24",
+                         "when": T0, "devices": [scan_dev(OTHER)]}})   # another network
+        snap = r.collect()
+        v, sev = items(snap)["port scan"]
+        self.assertEqual(v, f"T{T0 - 60:.0f}: 2 device(s), 2 open, 1 high / 0 medium risk "
+                            "(ports box)")
+        self.assertEqual(sev, "warn")
+        p = next(p for p in snap["panels"] if p["id"] == "ports")
+        self.assertEqual([row["cells"][1:] for row in p["rows"]],
+                         [[GW, "router Some Maker", "2", "1 high, 0 medium"],
+                          [OTHER, "Some Maker", "0", "none"]])
+        self.assertEqual([row["sev"] for row in p["rows"]], ["warn", "ok"])
+        det = {d["k"]: (d["v"], d.get("sev")) for d in p["rows"][0]["detail"]}
+        self.assertEqual(det["tcp 53"][0], "domain dnsmasq")
+        self.assertEqual(det["OS guess"][0], "Linux 4.X (91%)")
+        self.assertEqual(det["change"], ("new open udp/1900 | closed -", "warn"))
+        self.assertEqual(det["high udp 1900"], ("UPnP: lets any device open ports", "warn"))
+        self.assertEqual(det["  what to do"][0], "turn UPnP off")
+        self.assertIn("udp", det)
+        det2 = {d["k"]: d["v"] for d in p["rows"][1]["detail"]}
+        self.assertEqual(det2["open"], "no open port found")
+        self.assertEqual(det2["change"], "first port scan of this device")
+        self.assertEqual(snap["checks"], [])                  # a snapshot, no alert
+
+    def test_port_scan_other_router_or_bad_file(self):
+        r = Rig(self)
+        self.write_ports(r, {"x": {"router_tag": self.TAG_A, "gw": "192.168.8.254",
+                                   "subnet": "192.168.8.0/24", "when": T0,
+                                   "devices": [scan_dev()]}})
+        self.assertIn("none for this network", items(r.collect())["port scan"][0])
+        self.write_ports(r, {"x": {"router_tag": self.TAG_A, "gw": GW, "when": T0,
+                                   "devices": [scan_dev(), scan_dev("192.168.8.9", "\x1b[31m")]}},
+                         0o666)
+        snap = r.collect()
+        self.assertTrue(any("port scan summary not used" in n for n in notes(snap)))
+        self.write_ports(r, {"x": {"router_tag": self.TAG_A, "gw": GW, "when": T0,
+                                   "devices": [scan_dev("192.168.8.9", "\x1b[31mX")]}})
+        snap = r.collect()
+        p = next(p for p in snap["panels"] if p["id"] == "ports")
+        self.assertEqual(p["rows"][0]["cells"][2], "[31mX Some Maker")    # no ESC
 
     def test_router_ok_other_server_red_once_then_count(self):
         r = Rig(self)

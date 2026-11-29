@@ -12,6 +12,14 @@ Step 11b2a (2026-11-27; design 2026-11-24): two of the four red alerts Ghaith as
   sectop-ids (core/idsd.py, the summary's dhcp part). On the uplink only answers since
   this network came up count (minus 60 s: the answer that brought it up comes first).
 
+Port scan results (step 11b2b-2, 2026-11-29): the last `tools/lan-scan.py --ports` of
+this network (hardening repo), from /var/lib/lan-scan/summary.json (root:sectop 0640, no
+MAC): row "port scan" in the lan box and the ports box, one row per device, enter =
+open ports, OS guess, what changed since the scan before, risky services with what to
+do. The network is matched by the router's address and a tag of its MAC (SHA-256 of a
+fixed prefix + the MAC from the ARP table). A high-risk service = yellow (worth fixing),
+no alert: the scan is a snapshot the owner runs, not a live event.
+
 Sources: core/lan.py (/proc/net/route, /proc/net/arp, /proc/net/fib_trie, the Wi-Fi name
 through nl80211), /etc/sectop/lan.key + lan-known.txt (root-owned, read again when they
 change), /run/sectop-ids/summary.json. No MAC and no Wi-Fi name leaves the collector:
@@ -21,9 +29,11 @@ Options ([modules.lan] in /etc/sectop/config.toml): `dhcp_ok` = list of IPv4 add
 DHCP servers that are fine besides the router (a Pi-hole, a second router).
 """
 
+import hashlib
 import ipaddress
 import os
 import pwd
+import re
 import time
 
 from core import lan, statefile
@@ -43,6 +53,16 @@ MAX_OK = 20
 ACCEPT = "sudo ./install.sh --lan-accept"
 DHCP_COLUMNS = ["last", "24 h", "hour", "where", "server", "is"]
 DHCP_TYPES = ["age", "num", "num", "text", "text", "text"]
+PORTS = "/var/lib/lan-scan/summary.json"       # written by the hardening repo's lan-scan.py
+PORTS_MAX = 4 << 20
+PORTS_DEVICES = 64
+PORTS_OPEN = 64
+SCAN_CMD = "sudo tools/lan-scan.py --ports"
+PORT_COLUMNS = ["scanned", "address", "device", "open", "risky"]
+PORT_TYPES = ["age", "text", "text", "num", "text"]
+RISK_SEV = {"high": "warn", "medium": "info", "info": "ok"}
+_TAG = re.compile(r"[0-9a-f]{16}")
+_PORT = re.compile(r"(tcp|udp)/\d{1,5}")
 RANK = {"crit": 3, "warn": 2, "info": 1, "ok": 0}
 
 
@@ -57,7 +77,7 @@ class Session:
 class State:
     def __init__(self, key_path=lan.KEY, known_path=lan.KNOWN, summary=SUMMARY,
                  etc_owner=0, summary_owner=None, look=lan.look, wall=time.time,
-                 dhcp_ok=(), clock=lambda ts: time.strftime("%H:%M", time.localtime(ts)),
+                 dhcp_ok=(), ports=PORTS, clock=lambda ts: time.strftime("%H:%M", time.localtime(ts)),
                  stamp=lambda ts: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))):
         self.key_path, self.known_path, self.summary = key_path, known_path, summary
         self.etc_owner, self.summary_owner = etc_owner, summary_owner
@@ -70,6 +90,7 @@ class State:
         self.net, self.since = None, wall()
         self.sum_m, self.dhcp, self.sum_note = None, [], ""
         self.dhcp_seen = {}             # (iface, server) -> (last, n24) reported
+        self.ports, self.ports_m, self.scans, self.ports_note = ports, None, [], ""
 
 
 def _ips(v) -> set:
@@ -196,6 +217,131 @@ def load_summary(st: State) -> None:
         st.sum_note = f"ids summary (dhcp): {e}"[:200]
 
 
+def router_tag(mac: str) -> str:
+    """Same as lan-scan.py's router_tag(): which network a scan summary is for."""
+    return hashlib.sha256(b"lan-scan-router1:" + mac.lower().encode()).hexdigest()[:16]
+
+
+def _text(v, n: int = 80) -> str:
+    return "".join(c for c in v if " " <= c <= "~")[:n] if isinstance(v, str) else ""
+
+
+def _strs(v, n: int) -> list:
+    """A list of "tcp/80" items, or None (no scan before)."""
+    if v is None:
+        return None
+    if not isinstance(v, list):
+        return []
+    return [x for x in v if isinstance(x, str) and _PORT.fullmatch(x)][:n]
+
+
+def check_scan_device(d) -> dict:
+    """One device of the summary -> clean fields, or None."""
+    if not isinstance(d, dict):
+        return None
+    try:
+        ip = str(ipaddress.IPv4Address(d.get("ip", "")))
+    except ValueError:
+        return None
+    opened = []
+    for o in d.get("open") if isinstance(d.get("open"), list) else []:
+        if (isinstance(o, list) and len(o) == 4 and o[0] in ("tcp", "udp")
+                and isinstance(o[1], int) and not isinstance(o[1], bool) and 0 < o[1] < 65536):
+            opened.append((o[0], o[1], _text(o[2], 20), _text(o[3], 40)))
+    risks = []
+    for r in d.get("risks") if isinstance(d.get("risks"), list) else []:
+        if isinstance(r, list) and len(r) == 4 and r[0] in RISK_SEV:
+            risks.append((r[0], _text(r[1], 40), _text(r[2], 160), _text(r[3], 160)))
+    when = _num(d, "when")
+    maybe = _count(d, "maybe")
+    return {"ip": ip, "role": _text(d.get("role"), 10), "maker": _text(d.get("maker"), 40),
+            "os": _text(d.get("os"), 60), "when": when, "kind": _text(d.get("kind"), 10),
+            "maybe": maybe, "open": opened[:PORTS_OPEN], "risks": risks[:20],
+            "new": _strs(d.get("new"), PORTS_OPEN), "closed": _strs(d.get("closed"), PORTS_OPEN)}
+
+
+def check_scans(d) -> list:
+    """summary.json -> [(router tag, gw, subnet, when, [devices])]; bad parts dropped."""
+    nets = d.get("networks") if isinstance(d, dict) else None
+    out = []
+    for n in list(nets.values() if isinstance(nets, dict) else [])[:40]:
+        if not isinstance(n, dict) or not _TAG.fullmatch(str(n.get("router_tag", ""))):
+            continue
+        try:
+            gw = str(ipaddress.IPv4Address(n.get("gw", "")))
+        except ValueError:
+            continue
+        devs = [x for x in (check_scan_device(v) for v in (n.get("devices") or [])
+                            [:PORTS_DEVICES] if isinstance(n.get("devices"), list)) if x]
+        out.append((n["router_tag"], gw, _text(n.get("subnet"), 20), _num(n, "when"), devs))
+    return out
+
+
+def load_ports(st: State) -> None:
+    m = _mtime(st.ports)
+    if m == st.ports_m:
+        return
+    st.ports_m = m
+    if not m:
+        st.scans, st.ports_note = [], ""
+        return
+    try:
+        d = statefile.load(st.ports, st.etc_owner, PORTS_MAX)
+        st.scans, st.ports_note = check_scans(d), ""
+    except (statefile.StateError, ValueError) as e:
+        st.scans, st.ports_note = [], f"port scan summary not used: {e}"[:200]
+
+
+def scan_for(st: State, s):
+    """The summary entry of the network this laptop is on now, or None."""
+    if s.up is None or not s.gw_mac:
+        return None
+    tag = router_tag(s.gw_mac)
+    for t, gw, subnet, when, devs in st.scans:
+        if t == tag and gw == s.up.gw:
+            return when, subnet, devs
+    return None
+
+
+def port_rows(devs: list, stamp) -> list:
+    rows = []
+    for d in devs:
+        worst = min((r[0] for r in d["risks"]), key=["high", "medium", "info"].index,
+                    default=None)
+        n = {k: sum(1 for r in d["risks"] if r[0] == k) for k in ("high", "medium")}
+        risky = (f"{n['high']} high, {n['medium']} medium" if n["high"] or n["medium"]
+                 else "none")
+        name = " ".join(x for x in (d["role"], d["maker"]) if x) or "unknown"
+        detail = [{"k": "device", "v": name},
+                  {"k": "OS guess", "v": d["os"] or "not known"},
+                  {"k": "scanned", "v": f"{stamp(d['when'])} ({d['kind'] or 'quick'})"}]
+        for proto, port, svc, prod in d["open"][:16]:
+            detail.append({"k": f"{proto} {port}", "v": " ".join(x for x in (svc, prod) if x)
+                           or "open"})
+        if len(d["open"]) > 16:
+            detail.append({"k": "open", "v": f"+{len(d['open']) - 16} more (the report on the "
+                                             "host: /var/lib/hardening/lan-scan/)"})
+        if not d["open"]:
+            detail.append({"k": "open", "v": "no open port found"})
+        if d["maybe"]:
+            detail.append({"k": "udp", "v": f"{d['maybe']} open|filtered (no answer: not known)"})
+        if d["new"] is None:
+            detail.append({"k": "change", "v": "first port scan of this device"})
+        elif d["new"] or d["closed"]:
+            detail.append({"k": "change", "v": "new open " + (" ".join(d["new"]) or "-")
+                           + " | closed " + (" ".join(d["closed"]) or "-"),
+                           "sev": "warn" if d["new"] else "info"})
+        else:
+            detail.append({"k": "change", "v": "none since the scan before"})
+        for level, where, what, do in d["risks"][:8]:
+            detail.append({"k": f"{level} {where}", "v": what, "sev": RISK_SEV[level]})
+            detail.append({"k": "  what to do", "v": do})
+        rows.append({"cells": [f"{d['when']:.3f}", d["ip"], name[:30], str(len(d["open"])),
+                               risky],
+                     "sev": RISK_SEV.get(worst, "ok"), "id": d["ip"], "detail": detail})
+    return rows
+
+
 # --- the look -------------------------------------------------------------------------------
 
 def judge(g: dict, s, since: float, ok: set) -> tuple:
@@ -246,6 +392,7 @@ def collect(st: State, ctx) -> dict:
     s = st.look()
     reload(st)
     load_summary(st)
+    load_ports(st)
     key = st.key or st.run_key
     nid = "" if s.up is None else lan.net_id(key, s.kind, s.ssid, s.up.subnet, s.up.gw)
     if nid != st.net:
@@ -358,6 +505,24 @@ def collect(st: State, ctx) -> dict:
                                                    "host only; dhcp_ok in config"}]})
     live = {(g["iface"], g["server"]) for g in st.dhcp}
     st.dhcp_seen = {k: v for k, v in st.dhcp_seen.items() if k in live}
+    scan = scan_for(st, s)
+    port_panel = []
+    if s.up is not None:
+        if scan is None:
+            items.append({"k": "port scan", "v": f"none for this network: {SCAN_CMD} "
+                                                 "(hardening repo, tty3)", "sev": "info"})
+        else:
+            when, _, devs = scan
+            port_panel = port_rows(devs, st.stamp)
+            nh = sum(1 for d in devs for r in d["risks"] if r[0] == "high")
+            nm = sum(1 for d in devs for r in d["risks"] if r[0] == "medium")
+            items.append({"k": "port scan",
+                          "v": f"{st.stamp(when)}: {len(devs)} device(s), "
+                               f"{sum(len(d['open']) for d in devs)} open, {nh} high / {nm} "
+                               "medium risk (ports box)",
+                          "sev": "warn" if nh else ("info" if nm else "ok")})
+    if st.ports_note:
+        notes.append(st.ports_note)
     items.append({"k": "DHCP 24 h", "v": f"{len(st.dhcp)} server(s), {rogue} rogue"
                   if not st.sum_note else "not watched (no ids summary)",
                   "sev": "crit" if rogue else ("info" if st.sum_note else "ok")})
@@ -380,5 +545,11 @@ def collect(st: State, ctx) -> dict:
          "type": "table", "columns": list(DHCP_COLUMNS), "types": list(DHCP_TYPES),
          "rows": rows},
     ]
+    if port_panel:
+        panels.append({"id": "ports", "title": f"ports  last port scan of this network: "
+                                               f"{len(port_panel)} device(s) (enter: what is "
+                                               "open, what to do)",
+                       "type": "table", "columns": list(PORT_COLUMNS),
+                       "types": list(PORT_TYPES), "rows": port_panel})
     return {"v": 2, "status": status, "summary": summary, "panels": panels, "events": [],
             "checks": checks[:50]}
