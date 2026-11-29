@@ -74,6 +74,8 @@ Public IPs masked (key m), the way the screens start.
   (docs/architecture.md, Privilege split)
 - alert bar on every screen (alert engine, warn / crit), key a acks what it shows
   (acked: out of the bar, counted on the right, dim in the alerts view)
+- alerts box on screen 1: the open and held alerts of all screens, worst first; enter =
+  what happened, why red / yellow, what to check, and the box line it came from
 - !: alerts view, one box per severity (crit, warn, info) with every alert and every
   colored line of all screens, each line naming the box it came from
 - public IPs masked by default, toggle with key m. The detail view (enter) shows them

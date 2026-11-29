@@ -206,11 +206,20 @@ def _alert(x, i: int) -> dict:
     hold = _num(d, "hold", w)
     if hold > m.MAX_HOLD:
         raise StateError(f"{w}.hold: max {m.MAX_HOLD:g}")
-    return {"key": key, "module": module, "sev": sev, "title": _text(d, "title", w),
-            "detail": _text(d, "detail", w, ""), "count": count,
-            "first": _num(d, "first", w), "since": _num(d, "since", w),
-            "last": _num(d, "last", w), "hold": hold, "true": _bool(d, "true", w),
-            "state": d["state"], "noise": None if noise is None else truncate(noise, m.MAX_STR)}
+    out = {"key": key, "module": module, "sev": sev, "title": _text(d, "title", w),
+           "detail": _text(d, "detail", w, ""), "count": count,
+           "first": _num(d, "first", w), "since": _num(d, "since", w),
+           "last": _num(d, "last", w), "hold": hold, "true": _bool(d, "true", w),
+           "state": d["state"], "noise": None if noise is None else truncate(noise, m.MAX_STR)}
+    for k in ("why", "check"):          # optional (core/alerts.py EXTRA)
+        if k in d:
+            out[k] = _text(d, k, w)
+    if "box" in d:
+        v = d["box"]
+        if not isinstance(v, str) or not m.REF_RE.fullmatch(v):
+            raise StateError(f"{w}.box: 1..200 printable ASCII chars required")
+        out["box"] = v
+    return out
 
 
 def check_state(doc) -> dict:

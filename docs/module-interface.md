@@ -192,6 +192,9 @@ A condition that is not true any more is left out.
 | n | int | optional, default 0, max 10^9. New occurrences since the last collect (e.g. packets) |
 | hold | number | optional, seconds 0..3600. Alert keeps firing this long after it was last seen. Default: state check 60, event check by severity (crit 600, warn 300, info 60) |
 | at | number | optional, epoch seconds. Makes it an event check: time of its newest occurrence (e.g. the journal line) |
+| why | str | optional: why this severity (red / yellow), shown in the alert's detail. None: by severity |
+| check | str | optional: what to check or run, shown in the alert's detail |
+| box | str | optional: where its line is, `<panel id>` or `<panel id>\|<line>` (line = table row `id`, a row's first cell when it has no id, or a kv key), 1..200 printable ASCII. The alert's detail shows that line as the box shows it now. `core.module.box_ref(panel, line)` gives `{}` when it would not validate |
 
 - Max 50 per Snapshot. More: the worst 50 kept (severity, then module order).
 - State check (no `at`): reported every collect while its condition is true.
@@ -216,7 +219,8 @@ A condition that is not true any more is left out.
 - Reported again while held = same alert (`since` kept). After closed = new firing
   period (`since` = now, event check: `at`), same record (`first`, `count` kept).
 - count: + max(n, 1) when the check turns true, + n while it stays true.
-- Latest sev / title / detail / hold win. A held alert keeps the last ones.
+- Latest sev / title / detail / hold win, and why / check / box (not in the last report:
+  gone). A held alert keeps the last ones.
 - `active(state, now, noise)`: open and held alerts, each with `state` and `noise`
   (reason of the matching noise entry, else None). Noise last, then worst first, open
   before held, newest `since` first, then key.
@@ -246,7 +250,8 @@ A condition that is not true any more is left out.
 ## Screen (`core/render.py`, `core/screens.py`, `core/ui.py`)
 
 - Screens are static in `core/screens.py`: name, modules (box order), events box yes / no,
-  note while empty, box focused at start. Each screen uses the whole terminal.
+  note while empty, box focused at start, alerts box after which box (`alerts`, "" =
+  none). Each screen uses the whole terminal.
 - Start screen: `sectop [SCREEN]`, name or number, default 1. Unknown -> usage, rc 2.
 - Lines, top to bottom:
   - tabs, PAUSED, mask state, clock
@@ -263,6 +268,16 @@ A condition that is not true any more is left out.
   - box grid
   - key help
 - Box grid: one box per panel, in module order, then the events box.
+  - Alerts box (screen `alerts`, 2026-11-28; screen 1, after the out_leak box): the engine
+    alerts of all screens that are open or held, not noise (the alerts view `!` has
+    those): columns last, n, state (open / held / acked), from, what. Worst first, then
+    open, held, acked, then newest. Title `alerts N  (A open, H held, all screens)`, none:
+    `alerts 0  (none open or held)`. `enter` = detail: what (title, detail lines), why
+    (check `why`, else by severity: red = dangerous or suspicious, follow it up now;
+    yellow = worth a look), check (check `check`, else the module's boxes and `!`),
+    source (check `box`: module/panel + title, the line as the box shows it now, in its
+    colour; gone: said), then the record (key, state, count, first, since, last, hold).
+    The alerts view shows the same detail.
   - Width: a box joins the row while its least width fits, extra width shared in the row.
     Panel `width` full: a row of its own (like events / note).
     Natural content width: kv = key + value (24..56 cells), table = its columns (min 24),

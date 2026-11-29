@@ -35,7 +35,7 @@ from core import dynuser
 from core import netd
 from core import proc as procmod
 from core import userd
-from core.module import MAX_PROGS as ROW_PROGS, PROG_RE, SEV_RANK, worst
+from core.module import MAX_PROGS as ROW_PROGS, PROG_RE, SEV_RANK, box_ref, worst
 from core.run import run as _run
 from modules.firewall import conns, journal, nft, track, vpn
 
@@ -49,7 +49,7 @@ SLOW = netd.FW_SLOW      # endpoint, live fwmark, wg_fwmark set, kill switch tab
 HS_STALE = 180           # WireGuard rejects keys after 180 s
 HOLD = None              # alert (and counter row color) after new packets: by severity
                          # (core/alerts.py EVENT_HOLD), option `hold` = seconds for all
-SPARK = 120
+WINDOW = 600.0           # hostfw item `blocked`: new not-allowed packets, last 10 min
 MAX_PEERS = 200          # remote addresses kept, least recently seen out first
 MAX_APPS = 100           # programs kept (programs box), least recently seen out first
 MAX_APP_PEERS = 50       # remote addresses kept per program
@@ -243,7 +243,8 @@ class State:
         self.prev = None               # counters of last tick
         self.prev_tx = None
         self.held = {}                 # kind -> (mono time, sev): counter row color until then
-        self.blocked = collections.deque(maxlen=SPARK)
+        self.blocked = collections.deque()   # (mono, in, out, fwd) of ticks with new
+                                             # not-allowed packets, last WINDOW s
         self.flows = {}                # audit flow key -> Flow, oldest first
         self.peers = {}                # remote address -> Peer, least recently seen first
         self.apps = {}                 # program key -> App, least recently seen first
@@ -1649,6 +1650,118 @@ def _safe(fn, what: str, checks: list, default):
         return default(err)
 
 
+def _side(name: str) -> str:
+    """Direction of a counter from its name: in / out / fwd (forwarded, VMs)."""
+    head = name.partition("_")[0]
+    return head if head in ("in", "out", "fwd") else "out"
+
+
+def _blocked(st: State, deltas: dict, now: float, live: str) -> dict:
+    """hostfw item `blocked` (2026-11-28, was the blocked / tick spark): new packets of
+    not-allowed counters (deny and zone kinds, not the hidden LAN noise) in the last
+    WINDOW s, by direction."""
+    n = {"in": 0, "out": 0, "fwd": 0}
+    for name, d in deltas.items():
+        if d > 0 and kind_sev(name):
+            n[_side(name)] += d
+    if any(n.values()):
+        st.blocked.append((now, n["in"], n["out"], n["fwd"]))
+    while st.blocked and st.blocked[0][0] <= now - WINDOW:
+        st.blocked.popleft()
+    t_in, t_out, t_fwd = (sum(b[i] for b in st.blocked) for i in (1, 2, 3))
+    v = f"{t_in} in / {t_out} out" + (f" / {t_fwd} fwd" if t_fwd else "")
+    return _item("blocked", f"{v}, last {WINDOW / 60:g} min")
+
+
+# Alert detail per check (Snapshot check fields box / why / check, 2026-11-28): key
+# family -> (box line, why this colour or None = by severity, what to check)
+ADVICE = {
+    "table": ("hostfw|table", "no hostfw table: this host has no egress filter of its own, "
+              "only the firewalld zone", "sudo hostfw status; load it: sudo hostfw apply, "
+              "then sudo hostfw enforce and sudo hostfw confirm"),
+    "mode": ("hostfw|mode", "observe: not allowed traffic is only logged, not blocked, so "
+             "a leak would leave", "sudo hostfw status (a test, or a rollback to observe?); "
+             "back: sudo hostfw enforce, then sudo hostfw confirm within 3 min"),
+    "boot_mode": ("hostfw|boot mode", None, "ls -l /etc/hostfw/mode: root's, not group / "
+                  "other writable, at most 4 KiB"),
+    "rollback_file": ("hostfw|rollback", None, "ls -l /run/hostfw/rollback; sudo hostfw status"),
+    "rollback": ("hostfw|rollback", "a hostfw change waits for confirm: at the deadline "
+                 "hostfw undoes it", "keep it: sudo hostfw confirm; else let it roll back"),
+    "log_reader": ("hostfw|log reader", None, "new packets are still counted, their log "
+                   "lines are not read: systemctl status sectop.service"),
+    "tunnel_down": ("vpn|tunnel", None, "mullvad status; mullvad connect (the kill switch "
+                    "and hostfw keep traffic in meanwhile)"),
+    "no_handshake": ("vpn|handshake", None, "mullvad status; mullvad reconnect"),
+    "handshake_stale": ("vpn|handshake", "no handshake for over 180 s while this host sends: "
+                        "WireGuard rejects the keys, the tunnel is broken",
+                        "mullvad status; mullvad reconnect"),
+    "fwmark_set": ("vpn|fwmark", "no wg_fwmark set: hostfw cannot tell the VPN's own "
+                   "relay packets from a leak", "sudo hostfw sync; sudo hostfw status"),
+    "fwmark": ("vpn|fwmark", "the tunnel's mark is not in hostfw's wg_fwmark set: the "
+               "VPN's relay packets look like a leak", "sudo hostfw sync (the NM dispatcher "
+               "runs it on a new network)"),
+    "killswitch": ("vpn|kill switch", "the VPN app's kill switch is missing or open; hostfw "
+                   "in enforce still rejects leaks", "mullvad status; mullvad "
+                   "lockdown-mode get (should be on)"),
+    "vpn_api": ("vpn|vpn api", None, "mullvad disconnect; sudo hostfw api-update; "
+                "mullvad connect"),
+    "ss": ("programs", None, "programs and peers may be unnamed this tick: "
+           "journalctl -u sectop.service -n 50"),
+    "parse": (None, "sectop could not read one source this tick: its box may be "
+              "incomplete", "journalctl -u sectop.service -n 50 (the detail line says what)"),
+}
+# new:<kind>: why its colour (out_leak and in_vpn by context, below)
+KIND_WHY = {
+    "out_split": "a program tried to leave the tunnel (split tunneling): rejected in every "
+                 "mode, still red",
+    "out_dns": "DNS to a resolver that is not the VPN's: a DNS leak attempt",
+    "out_noscope": "an app without its own scope (in GNOME Shell's cgroup) made a new flow",
+    "fwd_vm_lan": "a VM sent to the LAN or outside the tunnel",
+    "fwd_in": "forwarded traffic that is not from a VM",
+    "in_lan": "a new connection to this host from the LAN (the firewalld zone drops it)",
+    "in_vpn": "a new connection to this host from the tunnel (the firewalld zone drops it)",
+    "out_disco": "discovery chatter (mDNS, SSDP, LLMNR, ...): usually harmless",
+    "out_share": "file sharing ports (SMB, NFS, ...): usually a program looking for shares",
+    "out_lan": "this host to a LAN address that is not the router or an exception",
+}
+LEAK_WHY = {"crit": "it may have left outside the tunnel (mode observe or unknown)",
+            "warn": "hostfw blocked it (enforce): an attempt, nothing left outside the tunnel",
+            "info": "before the VPN connected this boot: expected for programs that start "
+                    "early"}
+NEW_CHECK = ("hostfw counters: enter on its row = the log card (every flow and packet "
+             "this boot); the programs box shows which program")
+
+
+def _advise(c: dict, live: str) -> dict:
+    """A merged check + box / why / check (alert detail). Input not changed."""
+    fam, _sep, rest = c["key"].partition(":")
+    out = dict(c)
+    if fam == "new":
+        out.update(box_ref("counters", rest))
+        if rest == "out_leak":
+            why = LEAK_WHY.get(c["sev"])
+        elif rest == "in_vpn" and c["sev"] == "info":
+            why = "late replies from peers this host talked to"
+        else:
+            why = KIND_WHY.get(rest)
+        out["why"] = f"{rest}: {why}" if why else f"{rest}: {VERDICT_NOTE[_verdict(rest, live)]}"
+        out["check"] = NEW_CHECK
+        return out
+    adv = ADVICE.get(fam)
+    if adv is None:
+        return out
+    box, why, check = adv
+    if fam == "mode" and live != "observe":
+        why = ("the enforce chain is neither empty (observe) nor one reject rule (enforce): "
+               "what hostfw does with not allowed traffic is unclear")
+    if box:
+        out.update(box_ref(*box.split("|", 1)))
+    if why:
+        out["why"] = why
+    out["check"] = check
+    return out
+
+
 # --- module API -----------------------------------------------------------
 
 def init(cfg: dict) -> State:
@@ -1694,10 +1807,6 @@ def collect(st: State, ctx) -> dict:
     checks += slow_checks
     vpn_items = vpn_items[:1] + ([ep] if ep else []) + vpn_items[1:] + slow_items
 
-    blocked = sum(d for n, d in deltas.items() if kind_sev(n))
-    if deltas:
-        st.blocked.append(blocked)
-
     # the leak box sets the first tunnel flow, the tunnel track and this tick's leak
     # contexts: before the out_leak check
     leak = _safe(lambda: _leak_box(st, entries, up, totals.get("out_leak"), live, wall),
@@ -1708,7 +1817,9 @@ def collect(st: State, ctx) -> dict:
     names = Names(st, cs)
     vpn_in = _safe(lambda: _in_vpn(st, entries, cs), "in_vpn", checks,
                    lambda e: ("warn", e))
-    spark_sev = _new_checks(st, deltas, up, vpn_in, now, checks, live, wall)
+    _new_checks(st, deltas, up, vpn_in, now, checks, live, wall)
+    fw_items.append(_safe(lambda: _blocked(st, deltas, now, live), "counters", checks,
+                          lambda e: _item("blocked", e, "warn")))
     table = _safe(lambda: _counter_panel(st, counters, deltas, now, live), "counters", checks,
                   lambda e: None)
 
@@ -1719,8 +1830,6 @@ def collect(st: State, ctx) -> dict:
     if table:
         panels.append(table)
     panels.append(leak)
-    panels.append({"id": "blocked", "title": "blocked / tick", "type": "spark",
-                   "values": list(st.blocked), "unit": "pkt", "sev": spark_sev})
     panels.append(_safe(lambda: _apps(st, entries, cs, live, wall, names), "programs", checks,
                         lambda e: {"id": "programs", "title": f"programs: {e}",
                                    "type": "table", "columns": list(APP_COLUMNS), "types": list(APP_TYPES), "rows": [],
@@ -1735,7 +1844,7 @@ def collect(st: State, ctx) -> dict:
     audit["width"] = "full"                  # most columns: a row of its own, at the bottom
     panels.append(audit)
 
-    checks = _merge(checks)
+    checks = [_advise(c, live) for c in _merge(checks)]
     status = worst(*(c["sev"] for c in checks))
     n_leak = totals.get("out_leak")
     summary = " | ".join([live, vpn_text, f"leak {n_leak if n_leak is not None else '?'}"])

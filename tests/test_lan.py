@@ -310,6 +310,9 @@ class RouterTest(unittest.TestCase):
         c = snap["checks"][0]
         self.assertEqual((c["sev"], c["hold"]), ("crit", 3600.0))
         self.assertIn("seen first", c["detail"])
+        self.assertEqual(c["box"], "lan|router MAC")                  # alert detail
+        self.assertIn("ARP spoofing", c["why"])
+        self.assertIn("--lan-accept", c["check"])
         self.assertEqual(items(snap)["MACs seen"], ("2 this session, 1 not trusted", "crit"))
         self.assertEqual(snap["status"], "crit")
         r.view = seen(mac=MAC_A)                       # back: no new report, the row stays red
@@ -400,6 +403,7 @@ class RouterTest(unittest.TestCase):
         snap = r.collect()
         self.assertEqual(keys(snap), [f"mac_dup:{OTHER}"])
         self.assertEqual(items(snap)["same MAC"], (f"also {OTHER}", "crit"))
+        self.assertEqual(snap["checks"][0]["box"], "lan|same MAC")
 
     def test_no_network_no_mac_yet(self):
         r = Rig(self)
@@ -449,6 +453,7 @@ class DhcpTest(unittest.TestCase):
         [c] = snap["checks"]
         self.assertEqual((c["key"], c["at"], c["n"], c["hold"]),
                          (f"dhcp_rogue:wlo1:{OTHER}", T0 + 7, 2, 3600.0))
+        self.assertEqual(c["box"], f"dhcp|wlo1|{OTHER}")             # the row's id
         self.assertEqual(items(snap)["DHCP 24 h"], ("2 server(s), 1 rogue", "crit"))
         self.assertEqual(r.collect()["checks"], [])    # same summary: nothing new
         r.dhcp(Rig.group(server=OTHER, last=T0 + 20, n24=5))

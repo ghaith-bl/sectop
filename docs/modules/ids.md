@@ -72,3 +72,6 @@ One event check per group with new lines (red / yellow), key `ids:<sid>:<source>
 `at` = newest line, `hold` 3600 s: within the hour new lines add to the same alert's
 count (core/alerts.py), no new alert. n = the new lines. A summary read again opens
 nothing older than the hold.
+Alert detail (2026-11-28): box `ids|<sid>:<source>` (the group row), why = the rule's own
+severity, check = the row's detail, w (whois), the key in `?`. ids:stale / ids:no_access:
+check = `systemctl status sectop-ids.service`.

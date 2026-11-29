@@ -158,6 +158,11 @@ class SampleTest(unittest.TestCase):
         self.assertEqual(keys["ids:9200010:192.0.2.10"]["sev"], "crit")
         self.assertEqual(keys["ids:9200003:192.0.2.53"]["sev"], "warn")
         self.assertEqual(keys["ids:9200010:192.0.2.10"]["n"], 1)
+        c = keys["ids:9200010:192.0.2.10"]
+        self.assertEqual(c["box"], "ids|9200010:192.0.2.10")          # the group row's id
+        self.assertTrue(c["why"].endswith("red, act now"))
+        rows = {r.get("id") for r in next(p for p in snap["panels"] if p["id"] == "ids")["rows"]}
+        self.assertIn("9200010:192.0.2.10", rows)
         self.assertEqual({c["hold"] for c in keys.values()}, {3600.0})
         self.assertEqual(p.collect()["checks"], [])      # nothing new: no check again
 

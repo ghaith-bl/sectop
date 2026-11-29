@@ -15,10 +15,13 @@ class Screen:
     feed: bool = False          # events box for these modules
     note: str = ""              # shown while the screen has no modules
     focus: str = ""             # box focused at start (<module>/<panel id>)
+    alerts: str = ""            # alerts box (open + held alerts, all screens) after this
+                                # box (<module>/<panel id>; not shown: at the end); "" = none
 
 
 SCREENS = (
-    Screen("firewall", ("firewall", "lan", "ids"), focus="firewall/audit"),   # audit box instead of events
+    Screen("firewall", ("firewall", "lan", "ids"), focus="firewall/audit",   # audit box instead of events
+           alerts="firewall/leak"),     # where the blocked / tick spark was (2026-11-28)
     Screen("security", ("security", "posture"), focus="security/commands",   # logs: phase 4
            note="modules security, posture not loaded"),
     Screen("processes", ("system",), focus="system/system",   # services: next

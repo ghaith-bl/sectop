@@ -295,6 +295,19 @@ class TestChecks(unittest.TestCase):
         self.assertEqual(out["checks"][1]["n"], 7)
         self.assertEqual(validate(snap2())["checks"], [])
 
+    def test_alert_detail_fields(self):
+        """why / check / box (2026-11-28): optional, copied; box printable ASCII."""
+        out = validate(snap2({"key": "a", "sev": "warn", "title": "t", "why": "w",
+                              "check": "c", "box": "counters|out_dns"}))["checks"][0]
+        self.assertEqual((out["why"], out["check"], out["box"]), ("w", "c", "counters|out_dns"))
+        for bad in ({"why": 1}, {"check": None}, {"box": ""}, {"box": "a\u00e9"},
+                    {"box": "x" * 201}, {"box": 3}):
+            self.assertInvalid(snap2({"key": "a", "sev": "warn", "title": "t", **bad}))
+        from core.module import box_ref
+        self.assertEqual(box_ref("lan", "same MAC"), {"box": "lan|same MAC"})
+        self.assertEqual(box_ref("ids"), {"box": "ids"})
+        self.assertEqual(box_ref("dhcp", "w\u00e9"), {})              # would not validate
+
     def test_errors(self):
         good = {"key": "a", "sev": "warn", "title": "t"}
         for over in ({"key": ""}, {"key": "a b"}, {"key": "k" * 129}, {"key": 1},

@@ -56,6 +56,10 @@ All read only, every 5 s, in the collector (user sectop, no capability, no netwo
 | network not accepted: router MAC not the first one seen for it since sectop started | crit | same |
 | the router's MAC also in the ARP table for another address on the uplink (one device answering for two) | crit | `mac_dup:<address>`, held 1 h |
 | DHCP server on the uplink that is not the router | crit | `dhcp_rogue:<iface>:<server>`, event check (`at` = its newest answer), count = new answers, held 1 h |
+
+Alert detail (2026-11-28): box = its row (`lan|router MAC`, `lan|same MAC`,
+`dhcp|<iface>|<server>`), why = what it can mean, check = what to look at (the router's
+label / page, `ip neigh`, `dhcp_ok`, the accept command).
 | DHCP server on a VM bridge (`virbr*`) that is not this host | crit | same |
 | network not accepted yet | info (row) | none |
 | a Wi-Fi name / file / summary that cannot be read | warn (row, header) | none |

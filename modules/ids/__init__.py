@@ -35,6 +35,7 @@ import re
 import time
 
 from core import statefile
+from core.module import box_ref
 from core.sanitize import clean
 
 NAME = "ids"
@@ -368,7 +369,11 @@ def _check(g: dict, n: int) -> dict:
             "title": f"IDS {g['sig']} from {g['src'] or '?'}"[:160],
             "detail": (f"sid {g['sid']} ({_rule_name(g['sid'])}), {_type(g)}, to {to}, "
                        f"{g['nh']} this hour, {g['n24']} in 24 h")[:300],
-            "n": n, "at": g["last"], "hold": HOLD}
+            "n": n, "at": g["last"], "hold": HOLD, **box_ref("ids", f"{g['sid']}:{g['src']}"),
+            "why": f"the rule's own severity ({_rule_sev(g)}): "
+                   + {"crit": "red, act now", "warn": "yellow, look at it"}.get(g["sev"], "info"),
+            "check": "the ids box row: enter = rule, source, lines; w = whois of the source; "
+                     "? = the ids key"}
 
 
 KEY_ITEMS = [   # short values: the box is narrow (each <= 50 chars)
@@ -399,7 +404,7 @@ def collect(st: State, ctx) -> dict:
         if age > MAX_AGE:
             note = f"ids summary {int(age)} s old (sectop-ids.service stuck?)"
             checks.append({"key": "ids:stale", "sev": "warn", "title": "IDS summary not updated",
-                           "detail": note})
+                           "detail": note, "check": "systemctl status sectop-ids.service"})
     for g in groups:
         key = f"{g['sid']}:{g['src']}"
         last, n24 = st.seen.get(key, (None, 0))
@@ -436,7 +441,8 @@ def collect(st: State, ctx) -> dict:
     denied = d is not None and d["note"].startswith("eve.json not readable")
     if denied:
         checks.append({"key": "ids:no_access", "sev": "warn", "title": "IDS alerts not readable",
-                       "detail": d["note"]})
+                       "detail": d["note"], "check": "systemctl status sectop-ids.service; "
+                       "docs/modules/ids.md (who may read eve.json)"})
     if denied or any(c["key"] == "ids:stale" for c in checks):
         status = "warn"
     elif note:

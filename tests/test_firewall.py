@@ -557,7 +557,8 @@ class TestCollect(Base):
                          {"table": ("loaded", "ok"), "mode": ("enforce", "ok"),
                           "noscope": ("-", "ok"),            # older ruleset: no switch
                           "boot mode": ("enforce", "ok"), "rollback": ("-", "ok"),
-                          "log reader": ("ok", "ok")})
+                          "log reader": ("ok", "ok"),
+                          "blocked": ("0 in / 0 out, last 10 min", "ok")})
         v = self.items(s, "vpn")
         self.assertEqual(v["tunnel"], ("wg0-mullvad up", "ok"))
         self.assertEqual(v["endpoint"], ("203.0.113.129:56910", "ok"))
@@ -566,8 +567,7 @@ class TestCollect(Base):
         self.assertEqual(v["kill switch"], ("inet mullvad (drop)", "ok"))
         self.assertEqual(v["recv / sent"], ("19.5MB / 3.1MB", "ok"))
         self.assertEqual([p["id"] for p in s["panels"]],
-                         ["hostfw", "vpn", "counters", "leak", "blocked", "programs", "peers",
-                          "audit"])
+                         ["hostfw", "vpn", "counters", "leak", "programs", "peers", "audit"])
         self.assertEqual([p["id"] for p in s["panels"] if p["width"] == "full"], ["audit"])
         counters = next(p for p in s["panels"] if p["id"] == "counters")
         self.assertEqual(counters["title"], "hostfw counters  (11 zero hidden)")
@@ -656,8 +656,9 @@ class TestCollect(Base):
                 self.assertEqual((c["sev"], c["title"]), (sev, f"new out_leak ({ctx})"))
                 self.assertIn(fw.CONTEXT_NOTE[ctx.partition(",")[0]], c["detail"])
                 self.assertEqual(self.leak_row(s)["sev"], sev)
-                spark = self.panel(s, "blocked")["sev"]
-                self.assertEqual(spark, sev)
+                self.assertEqual(c["box"], "counters|out_leak")        # alert detail
+                self.assertEqual(c["why"], f"out_leak: {fw.LEAK_WHY[sev]}")
+                self.assertEqual(c["check"], fw.NEW_CHECK)
 
     def in_vpn(self, src):
         text = fix("journal.json").replace("SRC=198.51.100.7", f"SRC={src}")
@@ -712,22 +713,57 @@ class TestCollect(Base):
                 self.bump(name, 1)
                 self.assertEqual(self.collect()["status"], sev)
 
-    def test_blocked_spark(self):
-        self.add_counters("out_new")
+    def test_blocked_item(self):
+        """hostfw item `blocked` (was the blocked / tick spark): not-allowed packets of
+        the last 10 min by direction; allowed and hidden kinds left out."""
+        self.add_counters("out_new", "in_lan", "fwd_vm_lan")
         self.collect()
         self.tick()
         for name in ("out_lan", "in_noise", "out_wg", "out_dns", "out_new"):
             self.bump(name, 3)
         s = self.collect()
-        spark = next(p for p in s["panels"] if p["id"] == "blocked")
-        self.assertEqual((spark["values"], spark["sev"]), ([0, 6], "warn"))   # out_dns: warn
-        self.tick()
-        self.bump("out_lan", 1)
-        spark = next(p for p in self.collect()["panels"] if p["id"] == "blocked")
-        self.assertEqual((spark["values"][-1], spark["sev"]), (1, "info"))    # out_lan only
-        self.tick()
-        self.assertEqual(next(p for p in self.collect()["panels"]
-                              if p["id"] == "blocked")["sev"], "ok")
+        self.assertEqual(self.items(s, "hostfw")["blocked"], ("0 in / 6 out, last 10 min", "ok"))
+        self.tick(300)
+        self.bump("in_lan", 2)
+        self.bump("fwd_vm_lan", 1)
+        self.assertEqual(self.items(self.collect(), "hostfw")["blocked"][0],
+                         "2 in / 6 out / 1 fwd, last 10 min")
+        self.tick(300)                                   # the first tick is 10 min old now
+        self.assertEqual(self.items(self.collect(), "hostfw")["blocked"][0],
+                         "2 in / 0 out / 1 fwd, last 10 min")
+        self.tick(300)
+        self.assertEqual(self.items(self.collect(), "hostfw")["blocked"][0],
+                         "0 in / 0 out, last 10 min")
+
+    def test_alert_advice(self):
+        """Checks carry box / why / check for the alert detail (2026-11-28)."""
+        c = fw._advise({"key": "mode", "sev": "warn", "title": "mode observe", "detail": "",
+                        "n": 0}, "observe")
+        self.assertEqual(c["box"], "hostfw|mode")
+        self.assertIn("only logged, not blocked", c["why"])
+        self.assertIn("sudo hostfw enforce", c["check"])
+        c = fw._advise({"key": "mode", "sev": "warn", "title": "mode unknown", "detail": "",
+                        "n": 0}, "unknown")
+        self.assertIn("unclear", c["why"])
+        c = fw._advise({"key": "killswitch", "sev": "warn", "title": "", "detail": "", "n": 0},
+                       "enforce")
+        self.assertEqual(c["box"], "vpn|kill switch")
+        c = fw._advise({"key": "parse:nft", "sev": "warn", "title": "", "detail": "", "n": 0},
+                       "enforce")
+        self.assertNotIn("box", c)
+        self.assertIn("journalctl", c["check"])
+        c = fw._advise({"key": "new:out_dns", "sev": "warn", "title": "", "detail": "", "n": 1},
+                       "enforce")
+        self.assertEqual((c["box"], c["why"]), ("counters|out_dns", f"out_dns: {fw.KIND_WHY['out_dns']}"))
+        c = fw._advise({"key": "new:out_odd", "sev": "info", "title": "", "detail": "", "n": 1},
+                       "enforce")
+        self.assertEqual(c["why"], "out_odd: rejected by hostfw (enforce mode)")
+        c = fw._advise({"key": "something_new", "sev": "warn", "title": "", "detail": "", "n": 0},
+                       "enforce")
+        self.assertEqual(set(c), {"key", "sev", "title", "detail", "n"})   # unknown: as is
+        tun = {"key": "tunnel_down:wg0-mullvad", "sev": "warn", "title": "", "detail": "", "n": 0}
+        self.assertEqual(fw._advise(tun, "enforce")["box"], "vpn|tunnel")
+        self.assertNotIn("box", tun)                                       # input not changed
 
     def noscope(self, enforce=False):
         """Table with out_noscope (hostfw 2026-11-03): counter + chain enforce_noscope."""

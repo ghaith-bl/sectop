@@ -115,6 +115,16 @@ class TestStep(unittest.TestCase):
         e.step("fw")
         self.assertEqual(e.rec("fw/a")["sev"], "crit")   # held keeps the last values
 
+    def test_detail_fields_from_the_last_report(self):
+        e = Engine().step("fw", chk("a", why="w1", check="c1", box="b|1"))
+        self.assertEqual({k: e.rec("fw/a")[k] for k in al.EXTRA},
+                         {"why": "w1", "check": "c1", "box": "b|1"})
+        e.step("fw", chk("a", why="w2"))
+        self.assertEqual(e.rec("fw/a")["why"], "w2")
+        self.assertNotIn("check", e.rec("fw/a"))                  # not reported: gone
+        self.assertNotIn("box", e.rec("fw/a"))
+        self.assertEqual(al.active(e.state, e.now)[0]["why"], "w2")
+
     def test_other_modules_untouched(self):
         e = Engine().step("fw", chk("a")).step("sys", chk("a"))
         self.assertEqual(e.st("fw/a"), "open")           # sys step does not clear fw

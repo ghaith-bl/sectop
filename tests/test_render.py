@@ -1444,6 +1444,109 @@ class TestAlertsView(unittest.TestCase):
         self.assertEqual(self.ui.focus[0], "firewall/conns")
 
 
+class TestAlertsBox(unittest.TestCase):
+    """Screen.alerts (2026-11-28): open + held alerts box on the screen, after a box,
+    instead of the blocked / tick spark; enter = what, why, check, the source line."""
+
+    SCR = (Screen("one", ("firewall",), alerts="firewall/conns"), Screen("two", ()))
+
+    def setUp(self):
+        self.alerts = [
+            {"key": "firewall/new:out_dns", "module": "firewall", "sev": "warn",
+             "title": "new out_dns", "detail": "+2 pkt", "count": 2, "first": 1000.0,
+             "since": 1000.0, "last": 1050.0, "hold": 300.0, "true": False, "state": "held",
+             "noise": None, "why": "out_dns: a DNS leak attempt", "check": "the log card",
+             "box": "conns|x"},
+            {"key": "firewall/mode", "module": "firewall", "sev": "warn", "title": "mode observe",
+             "detail": "", "count": 1, "first": 1040.0, "since": 1040.0, "last": 1090.0,
+             "hold": 60.0, "true": True, "state": "open", "noise": None, "box": "mode|rollback"},
+            {"key": "lan/gw_changed:1", "module": "lan", "sev": "crit", "title": "router MAC",
+             "detail": "", "count": 1, "first": 1000.0, "since": 1000.0, "last": 1001.0,
+             "hold": 600.0, "true": True, "state": "open", "noise": None, "box": "lan|router MAC"},
+            {"key": "firewall/new:in_noise", "module": "firewall", "sev": "info", "title": "noise",
+             "detail": "", "count": 1, "first": 1000.0, "since": 1000.0, "last": 1095.0,
+             "hold": 60.0, "true": True, "state": "open", "noise": "known"},
+            {"key": "firewall/rollback", "module": "firewall", "sev": "info",
+             "title": "rollback armed", "detail": "", "count": 1, "first": 1000.0,
+             "since": 1000.0, "last": 1099.0, "hold": 60.0, "true": True, "state": "open",
+             "noise": None, "box": "gone|x"}]
+        self.ui = UI(len(self.SCR))
+
+    def draw(self, alerts=None):
+        f = layout(self.SCR, [mod()], [], self.ui, 140, 50, now=1100.0,
+                   tsfmt=lambda ts: "12:00:00", alerts=self.alerts if alerts is None else alerts,
+                   stampfmt=lambda ts: "2026-10-25 12:00:00")
+        self.ui.update(f)
+        return f
+
+    def test_after_its_box_sorted_noise_out(self):
+        f = self.draw()
+        self.assertEqual([b.key for b in self.ui.boxes],
+                         ["firewall/mode", "firewall/conns", "one/alerts", "firewall/rate"])
+        self.assertTrue(find(f.lines, "alerts 4  (3 open, 1 held, all screens)"))
+        rows = [t for t in (text(line) for line in f.lines) if " alert " in t]
+        self.assertEqual([next(w for w in ("router MAC", "mode observe", "new out_dns",
+                                           "rollback armed") if w in t) for t in rows],
+                         ["router MAC", "mode observe", "new out_dns", "rollback armed"])
+        self.assertFalse(find(f.lines, "  noise"))                # noise: the ! view only
+        self.assertEqual(part(f.lines, "new out_dns")[1], "dim")   # held
+
+    def test_detail_what_why_check_source(self):
+        self.draw()
+        self.ui.focus[0] = "one/alerts"
+        self.draw()
+        for _ in range(2):
+            self.ui.key(ord("j"))
+            self.draw()
+        self.ui.key(10)                                           # new out_dns
+        f = self.draw()
+        self.assertEqual(self.ui.detail, "one/alerts")
+        lines = [text(line) for line in f.lines]
+        order = [next(i for i, t in enumerate(lines) if t.lstrip(BV + " ").startswith(k))
+                 for k in ("what", "detail", "why", "check", "source", "line", "alert")]
+        self.assertEqual(order, sorted(order))
+        self.assertTrue(find(f.lines, "a DNS leak attempt"))
+        self.assertTrue(find(f.lines, "firewall/conns  Connections"))
+        self.assertTrue(find(f.lines, "x  149.112.112.11"))       # the row, first cell x
+        self.assertEqual(part(f.lines, "x  149.112.112.11")[1], "crit")
+
+    def test_source_kv_gone_and_defaults(self):
+        pick = {a["key"]: a for a in self.alerts}
+        acks = {}
+        view = [mod()]
+        d = {it["k"]: it["v"] for it in render._alert_row(pick["firewall/mode"], acks,
+                                                           str, view)["detail"]}
+        self.assertEqual(d["line"], "rollback: -")
+        self.assertEqual(d["why"], render.SEV_WHY["warn"])        # module gave none
+        d = {it["k"]: it["v"] for it in render._alert_row(pick["firewall/rollback"], acks,
+                                                           str, view)["detail"]}
+        self.assertEqual(d["source"], "firewall/gone  (box not shown now)")
+        self.assertIn("firewall boxes", d["check"])
+        d = {it["k"]: it["v"] for it in render._alert_row(
+            {**pick["firewall/new:out_dns"], "box": "conns|nope"}, acks, str, view)["detail"]}
+        self.assertEqual(d["line"], "nope: not in the box now (gone, or hidden)")
+        d = {it["k"]: it["v"] for it in render._alert_row(pick["lan/gw_changed:1"], acks,
+                                                           str, view)["detail"]}
+        self.assertEqual(d["source"], "lan/lan  (box not shown now)")   # module not loaded
+
+    def test_empty_and_other_screens(self):
+        f = self.draw(alerts=[])
+        self.assertTrue(find(f.lines, "alerts 0  (none open or held)"))
+        self.ui.key(ord("2"))
+        self.draw()
+        self.assertNotIn("one/alerts", [b.key for b in self.ui.boxes])
+
+    def test_in_the_alerts_view_too(self):
+        self.ui.key(ord("!"))
+        self.draw()
+        self.ui.key(9)                                            # warn box
+        self.draw()
+        self.ui.key(10)
+        f = self.draw()
+        self.assertTrue(find(f.lines, "a DNS leak attempt") or find(f.lines, "mode observe"))
+        self.assertTrue(find(f.lines, "source"))
+
+
 class TestSparkColumn(unittest.TestCase):
     def table(self, cell):
         return {"v": 1, "status": "ok", "summary": "", "events": [], "panels": [

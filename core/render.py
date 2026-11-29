@@ -36,7 +36,7 @@ from dataclasses import dataclass
 
 from core.lookup import TIMEOUT as LOOKUP_TIMEOUT
 from core.lookup import public
-from core.module import SEV_RANK, spark_cell
+from core.module import SEV_RANK, spark_cell, worst
 from core.sanitize import TRUNC, display, mask_ips
 
 TAGS = {"ok": "OK", "info": "INFO", "warn": "WARN", "crit": "CRIT",
@@ -841,7 +841,10 @@ def _event(e: dict, width: int, mask: bool, tsfmt, ref=None) -> list:
                  (f"{e['src']} {e['code']} ", "name"), (e["msg"], _pair_style(e["sev"])))
 
 
-def _boxes(screen, mods: list, feed: list) -> list:
+def _boxes(screen, mods: list, feed: list, alerts=None, acks=None, view=(),
+           stampfmt=_stamp) -> list:
+    """Boxes of a screen: its modules' panels in order, the alerts box (screen.alerts,
+    when alerts is given), the events box (screen.feed), else a note."""
     out = []
     for m in mods:
         for p in m["panels"]:
@@ -851,6 +854,10 @@ def _boxes(screen, mods: list, feed: list) -> list:
                             stale=m["stale"]))
             if p.get("width") == "full":     # layout hint: a row of its own
                 out[-1].full = True
+    if getattr(screen, "alerts", "") and alerts is not None and mods:
+        keys = [b.key for b in out]
+        at = keys.index(screen.alerts) + 1 if screen.alerts in keys else len(out)
+        out.insert(at, _alerts_box(screen, alerts, acks or {}, view, stampfmt))
     if screen.feed and mods:
         names = set(screen.modules)
         evs = [e for e in feed if e["src"] in names]
@@ -867,23 +874,100 @@ ALERT_SEVS = ("crit", "warn", "info")
 STATE_RANK = {"open": 0, "held": 1, "acked": 2, "noise": 3, "line": 4}
 
 
-def _alert_row(a: dict, acks: dict, stampfmt) -> dict:
-    """An engine alert (core/alerts.py active()) as a row of the alerts view."""
+# why an alert has its colour, when its module does not say (check field `why`)
+SEV_WHY = {"crit": "red (crit): dangerous or suspicious, follow it up now",
+           "warn": "yellow (warn): worth a look, not urgent",
+           "info": "info: counted, not in the alert bar"}
+
+
+def _source(view, a: dict, stampfmt) -> list:
+    """Detail pairs: the box line an alert comes from (check field `box`:
+    <panel id>[|<row id, first cell or kv key>]), as the box shows it now."""
+    box = a.get("box")
+    if not box:
+        return []
+    pid, _sep, want = box.partition("|")
+    where = f"{a['module']}/{pid}"
+    m = next((m for m in view if m.get("name") == a["module"]), None)
+    p = next((p for p in (m or {}).get("panels", ()) if p.get("id") == pid), None)
+    if p is None:
+        return [{"k": "source", "v": f"{where}  (box not shown now)"}]
+    out = [{"k": "source", "v": f"{where}  {p['title']}"}]
+    if not want:
+        return out
+    hit = None
+    if p.get("type") == "kv":
+        it = next((it for it in p["items"] if it["k"] == want), None)
+        if it is not None:
+            hit = (f"{it['k']}: {it['v']}", it.get("sev", "ok"))
+    elif p.get("type") == "table":
+        r = next((r for r in p["rows"] if r.get("id") == want
+                  or (r.get("id") is None and r["cells"][:1] == [want])), None)
+        if r is not None:
+            types = p.get("types") or ["text"] * len(p["columns"])
+            cells = []
+            for c, t in zip(r["cells"], types):
+                when = _when(c) if t == "age" else None
+                cells.append(stampfmt(when) if when is not None else (
+                    spark_text(c) if t == "spark" else c))
+            hit = ("  ".join(cells), r.get("sev", "ok"))
+    if hit is None:
+        out.append({"k": "line", "v": f"{want}: not in the box now (gone, or hidden)"})
+    else:
+        out.append({"k": "line", "v": hit[0], "sev": hit[1]})
+    return out
+
+
+def _alert_row(a: dict, acks: dict, stampfmt, view=()) -> dict:
+    """An engine alert (core/alerts.py active()) as a row of the alerts view / box.
+    Detail: what happened, why its colour, what to check, the box line it comes from
+    (2026-11-28), then the engine's record."""
     state = "noise" if a.get("noise") else ("acked" if acked(a, acks) else a["state"])
-    detail = [{"k": "alert", "v": a["key"]}, {"k": "count", "v": str(a["count"])},
-              {"k": "first", "v": stampfmt(a["first"])},
-              {"k": "since", "v": stampfmt(a["since"])},
-              {"k": "last", "v": stampfmt(a["last"])},
-              {"k": "hold", "v": f"{a['hold']:g} s after it was last seen"}]
+    sev = a["sev"]
+    detail = [{"k": "what", "v": a["title"], "sev": sev}]
+    for n, line in enumerate(str(a.get("detail") or "").splitlines()):
+        detail.append({"k": "detail" if n == 0 else "", "v": line, "sev": sev})
+    detail.append({"k": "why", "v": a.get("why") or SEV_WHY.get(sev, sev)})
+    detail.append({"k": "check", "v": a.get("check") or (
+        f"the {a['module']} boxes, their {sev} lines; ! = every {sev} line, all screens")})
+    detail += _source(view, a, stampfmt)
+    detail += [{"k": "", "v": ""}, {"k": "alert", "v": a["key"]},
+               {"k": "state", "v": state}, {"k": "count", "v": str(a["count"])},
+               {"k": "first", "v": stampfmt(a["first"])},
+               {"k": "since", "v": stampfmt(a["since"])},
+               {"k": "last", "v": stampfmt(a["last"])},
+               {"k": "hold", "v": f"{a['hold']:g} s after it was last seen"}]
     if a.get("noise"):
         detail.append({"k": "noise", "v": a["noise"]})
-    for n, line in enumerate(str(a.get("detail") or "").splitlines()):
-        detail.append({"k": "detail" if n == 0 else "", "v": line, "sev": a["sev"]})
     row = {"cells": [repr(a["last"]), str(a["count"]), state, f"{a['module']} alert",
-                     a["title"]], "sev": a["sev"], "id": "alert|" + a["key"], "detail": detail}
+                     a["title"]], "sev": sev, "id": "alert|" + a["key"], "detail": detail}
     if state != "open":
         row["tone"] = "dim"
     return row
+
+
+BOX_STATE_RANK = {"open": 0, "held": 1, "acked": 2}
+
+
+def _alerts_box(screen, alerts: list, acks: dict, view=(), stampfmt=_stamp):
+    """Alerts box (screen.alerts, 2026-11-28): open and held engine alerts of all
+    screens, noise left out (the alerts view ! has it). Worst first, then open, held,
+    acked, then newest. enter = detail (_alert_row)."""
+    rows = [_alert_row(a, acks, stampfmt, view) for a in alerts
+            if a.get("noise") is None and a["sev"] in ALERT_SEVS
+            and a.get("state") in ("open", "held")]
+    rank = {s: i for i, s in enumerate(ALERT_SEVS)}
+    rows.sort(key=lambda r: (rank[r["sev"]], BOX_STATE_RANK.get(r["cells"][2], 3),
+                             -(_when(r["cells"][0]) or 0.0)))
+    n = {st: sum(1 for r in rows if r["cells"][2] == st) for st in BOX_STATE_RANK}
+    parts = [f"{n[st]} {st}" for st in BOX_STATE_RANK if n[st]]
+    title = f"alerts {len(rows)}" + (f"  ({', '.join(parts)}, all screens)" if rows
+                                     else "  (none open or held)")
+    live = [r["sev"] for r in rows if r["cells"][2] == "open"]
+    panel = {"id": "alerts", "title": title, "type": "table", "sev": worst(*live),
+             "columns": list(ALERT_COLUMNS), "types": list(ALERT_TYPES),
+             "roles": ["note", "value", "text", "name", "text"], "rows": rows}
+    return _Box(f"{screen.name}/alerts", title, panel["sev"], "table", panel)
 
 
 def _box_rows(view: list, stampfmt) -> list:
@@ -1001,7 +1085,7 @@ def _alert_boxes(view: list, alerts: list, acks: dict, stampfmt=_stamp) -> list:
     rows = {s: [] for s in ALERT_SEVS}
     for a in alerts:
         if a["sev"] in rows:
-            rows[a["sev"]].append(_alert_row(a, acks, stampfmt))
+            rows[a["sev"]].append(_alert_row(a, acks, stampfmt, view))
     lines = {s: [] for s in ALERT_SEVS}
     for sev, r in _box_rows(view, stampfmt):
         lines[sev].append(r)
@@ -1491,7 +1575,8 @@ def layout(screens, view: list, feed: list, ui, width: int, height: int,
     footer = [_footer(len(screens), width, ui)] if room >= 4 else []
     room -= len(footer)
     boxes = (_alert_boxes(view, list(alerts), getattr(ui, "acks", {}), stampfmt) if in_alerts
-             else _boxes(scr, mods, feed))
+             else _boxes(scr, mods, feed, list(alerts), getattr(ui, "acks", {}), view,
+                         stampfmt))
     zoom = getattr(ui, "zoom", None)
     if zoom:                                 # z: the focused box alone, all rows, wide columns
         hit = [b for b in boxes if b.key == zoom]

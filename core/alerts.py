@@ -27,6 +27,8 @@ Per alert (key = "<module>/<check key>"):
           pushes it out, oldest last seen first
 - count:  + max(n, 1) when the check turns true (new, held or closed),
           + n while it stays true (n = new occurrences, e.g. packets)
+- why, check, box: optional, from the last report (alert detail: why this colour,
+          what to check, the box line it comes from)
 
 A module that fails to collect is not stepped: its alerts keep their state.
 Ack is not kept here. The UI keeps it, so the channel stays one-way.
@@ -39,6 +41,7 @@ from core.module import SEV_RANK
 DEFAULT_HOLD = 60.0
 EVENT_HOLD = {"crit": 600.0, "warn": 300.0, "info": 60.0}
 MAX_RECORDS = 500
+EXTRA = ("why", "check", "box")      # optional check fields kept in the record (alert detail)
 
 
 def empty() -> dict:
@@ -82,6 +85,11 @@ def step(state: dict, module: str, checks: list, now: float) -> dict:
             rec = {**rec, "since": since, "count": rec["count"] + max(c["n"], 1)}
         rec.update(sev=c["sev"], title=c["title"], detail=c["detail"], hold=hold, last=at,
                    true=not event or now - at < hold)
+        for k in EXTRA:                          # optional: the last report's, or none
+            if k in c:
+                rec[k] = c[k]
+            else:
+                rec.pop(k, None)
         new[key] = rec
     for key, rec in old.items():
         if rec["module"] == module and rec["true"] and key not in seen:

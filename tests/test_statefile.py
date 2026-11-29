@@ -145,6 +145,15 @@ class TestCheckState(unittest.TestCase):
             with self.assertRaises(sf.StateError, msg=i):
                 sf.check_state(d)
 
+    def test_alert_detail_fields(self):
+        a = {**alerts()[0], "why": "w", "check": "c", "box": "counters|out_dns"}
+        got = sf.check_state(doc(alerts=[a]))["alerts"][0]
+        self.assertEqual((got["why"], got["check"], got["box"]), ("w", "c", "counters|out_dns"))
+        self.assertNotIn("why", sf.check_state(doc())["alerts"][0])
+        for bad in ({"why": 1}, {"check": []}, {"box": ""}, {"box": "\u00e9"}):
+            with self.assertRaises(sf.StateError, msg=bad):
+                sf.check_state(doc(alerts=[{**alerts()[0], **bad}]))
+
     def test_noise_reason_kept(self):
         a = {**alerts()[0], "noise": "known: akmod"}
         self.assertEqual(sf.check_state(doc(alerts=[a]))["alerts"][0]["noise"], "known: akmod")

@@ -178,10 +178,22 @@ failure. Keys are rejected after 180 s, so age > 180 s with traffic going out = 
 ## Panels
 
 hostfw (kv), vpn (kv), hostfw counters (table: pkts, new this tick, bytes; zero counters
-hidden, count in the title), out_leak (table, see below), blocked / tick (spark, deny
-kinds except hidden; severity = worst `new:<kind>` check of the tick), programs (table,
+hidden, count in the title), out_leak (table, see below), programs (table,
 see below), peers (table, see below), audit (table, see below; `width` full: a row of its
-own at the bottom, it has the most columns and gets the leftover lines).
+own at the bottom, it has the most columns and gets the leftover lines). Core's alerts
+box comes after out_leak (screen 1, docs/module-interface.md, Screen).
+
+- hostfw item `blocked` (2026-11-28, was the blocked / tick spark): new packets of the
+  not-allowed counters (deny and zone kinds; not the hidden in_noise / in_disco, not the
+  allowed ones) in the last 10 min, by direction from the counter name:
+  `N in / M out, last 10 min`, ` / K fwd` (forwarded, VMs) when not 0. Always ok: the
+  alerts say which counter. In observe the out ones were logged, not blocked.
+- Alert detail (check fields `box` / `why` / `check`, `_advise`): `new:<kind>` -> box
+  `counters|<kind>` (the counter row), why = what that kind means (out_leak by context:
+  may have left / blocked attempt / pre-connect; in_vpn info: late replies), check = its
+  log card and the programs box. Other keys -> their hostfw / vpn row (`hostfw|mode`,
+  `vpn|kill switch`, ...) and the hostfw / mullvad command to look or fix
+  (`ADVICE`). parse errors: no box.
 
 - Colors (`tone`): audit, out_leak and counter rows by verdict: allow blue, block yellow,
   zone / pass / deny plain. Healthy kv values green (table loaded, mode enforce, boot

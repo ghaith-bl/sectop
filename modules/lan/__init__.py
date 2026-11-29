@@ -28,6 +28,7 @@ import time
 
 from core import lan, statefile
 from core.config import ConfigError
+from core.module import box_ref
 
 NAME = "lan"
 INTERVAL = 5.0
@@ -290,7 +291,11 @@ def collect(st: State, ctx) -> dict:
                     "title": f"LAN: router MAC changed on network {id8} (ARP spoofing?)",
                     "detail": (f"router {s.up.gw} on {s.up.dev}: its MAC is not {why}. A new "
                                f"router of your own: {ACCEPT} (tty3)")[:300],
-                    "hold": HOLD})
+                    "hold": HOLD, **box_ref("lan", "router MAC"),
+                    "why": "the router's MAC is not the trusted one: a device may pretend "
+                           "to be the router (ARP spoofing), or it is a new router",
+                    "check": "the MAC on the router's label or its web page; a new router "
+                             f"of your own: {ACCEPT} (tty3)"})
             items.append({"k": "router MAC", "v": v, "sev": sev})
         # trusted now: accepted for this network, else the first one seen (an accept during
         # the run turns a changed one white)
@@ -309,7 +314,11 @@ def collect(st: State, ctx) -> dict:
                     "key": f"mac_dup:{ip}", "sev": "crit",
                     "title": f"LAN: the router's MAC also answers for {ip} (ARP spoofing?)",
                     "detail": (f"router {s.up.gw} on {s.up.dev}: the same MAC is in the ARP "
-                               f"table for {ip}")[:300], "hold": HOLD})
+                               f"table for {ip}")[:300], "hold": HOLD,
+                    **box_ref("lan", "same MAC"),
+                    "why": "one MAC answers for the router and another address: a sign of "
+                           "ARP spoofing",
+                    "check": f"ip neigh (the ARP table); which device has {ip} (router page)"})
         else:
             items.append({"k": "same MAC", "v": "no other address"})
         if not accepted:
@@ -333,7 +342,12 @@ def collect(st: State, ctx) -> dict:
                     "detail": (f"{g['n24']} answer(s) in 24 h ({', '.join(g['types'])}), "
                                f"{g['nh']} this hour. Fine (a Pi-hole, a second router): "
                                "[modules.lan] dhcp_ok in /etc/sectop/config.toml")[:300],
-                    "n": max(1, g["n24"] - n24), "at": g["last"], "hold": HOLD})
+                    "n": max(1, g["n24"] - n24), "at": g["last"], "hold": HOLD,
+                    **box_ref("dhcp", f"{g['iface']}|{g['server']}"),
+                    "why": "a DHCP server that should not answer did: it can hand out a "
+                           "false router or DNS",
+                    "check": f"which device has {g['server']} (router page); fine (a Pi-hole, "
+                             "a second router): dhcp_ok in /etc/sectop/config.toml"})
         st.dhcp_seen[k] = (g["last"], g["n24"])
         rows.append({"cells": [f"{g['last']:.3f}", str(g["n24"]), str(g["nh"]),
                                g["iface"] or "?", g["server"], what], "sev": sev,

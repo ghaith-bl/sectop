@@ -54,6 +54,13 @@ MAX_PROGS = 5
 KEY_RE = re.compile(r"[A-Za-z0-9_.:/@%+-]{1,128}")    # check key: rule + subject
 
 
+def box_ref(panel: str, line: str = "") -> dict:
+    """Check field `box` (the alert's box line: <panel id>|<line>) as a dict to merge
+    into a check; {} when it would not validate (non-ASCII, too long): no box, no error."""
+    v = f"{panel}|{line}" if line else panel
+    return {"box": v} if REF_RE.fullmatch(v) else {}
+
+
 class InvalidSnapshot(ValueError):
     pass
 
@@ -331,6 +338,15 @@ def _check(c, i: int, seen: set) -> dict:
         if not _is_num(hold) or not 0 <= hold <= MAX_HOLD:
             raise InvalidSnapshot(f"{w}.hold: seconds 0..{MAX_HOLD:g} required")
         out["hold"] = float(hold)
+    for k in ("why", "check"):       # alert detail: why this colour, what to check
+        if k in c:
+            out[k] = _str(c, k, w)
+    if "box" in c:                   # where its line is: <panel id>[|<row id / kv key>]
+        v = c["box"]
+        if not isinstance(v, str) or not REF_RE.fullmatch(v):
+            raise InvalidSnapshot(f"{w}.box: <panel id>[|<line>], 1..200 printable ASCII "
+                                  "chars required")
+        out["box"] = v
     if "at" in c:                    # event check: time of its newest occurrence
         at = c["at"]
         if not _is_num(at) or at < 0:
