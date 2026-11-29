@@ -791,6 +791,16 @@ class TestCollect(Base):
         self.assertEqual(r["v"], "0 allow / 2 deny")
         self.assertEqual(r["detail"][0]["v"], "2 counters: 2 logged only (observe)")
 
+    def test_lan_scan_counter_known(self):
+        """out_lan_scan (hostfw's LAN port scan window, 2026-11-29): allowed, described."""
+        self.assertEqual(set(fw.RULE), set(fw.MATCH))
+        self.assertIn("out_lan_scan", fw.ALLOWED)
+        r = fw._rules_item(fw.State(), {"out_lan_scan": (5, 300)}, "enforce")
+        rule = {x["k"]: x["v"] for x in r["detail"]}
+        self.assertTrue(rule["out_lan_scan"].startswith("allowed, 5 pkt | a port / service scan"))
+        self.assertIn("for the scan's own scope only", rule["out_lan_scan"])
+        self.assertEqual(r["v"], "1 allow / 0 deny")
+
     def test_alert_advice(self):
         """Checks carry box / why / check for the alert detail (2026-11-28)."""
         c = fw._advise({"key": "mode", "sev": "warn", "title": "mode observe", "detail": "",

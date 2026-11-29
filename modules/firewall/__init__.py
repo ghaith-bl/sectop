@@ -86,7 +86,7 @@ SEV = {
 }
 # allowed traffic: counted, never raises status
 ALLOWED = {"out_dns_vpn", "out_wg", "out_vpn_api", "out_router_admin", "out_lan_allow",
-           "out_new", "fwd_vm_new"}
+           "out_lan_scan", "out_new", "fwd_vm_new"}
 AUDIT_ONLY = {"out_new", "fwd_vm_new"}          # every new flow: audit box, no event
 LOG_ONLY = {"in_noise", "in_lan", "in_vpn"}     # hostfw logs, firewalld zone decides
 # blocked in every mode: their chain has its own reject / drop, no jump enforce
@@ -149,6 +149,8 @@ MATCH = {
     "out_vpn_api": "uid 0 tcp 443 to the VPN API (set vpn_api4) on the uplink",
     "out_router_admin": "router web UI while opened (hostfw router-open)",
     "out_lan_allow": "explicit LAN exceptions (set lan_allow4)",
+    "out_lan_scan": "the LAN port scan's own scope (set lan_scan_cg) to the devices under scan "
+                    "(set lan_scan4), while a scan runs (lan-scan.py --ports)",
     "out_new": "first packets of every new host flow via the tunnel",
     "fwd_vm_new": "first packets of every new VM flow via the tunnel",
     "out_dns": "any other tcp/udp 53, 853 (not the VPN resolver)",
@@ -1776,6 +1778,8 @@ RULE = {
                          "(hostfw router-open)", "any program"),
     "out_lan_allow": ("anything", "LAN addresses set as exceptions (lan_allow4)",
                       "any program"),
+    "out_lan_scan": ("a port / service scan (nmap)", "the LAN devices under scan, while it runs "
+                     "(lan-scan.py --ports)", "the scan's own scope only"),
     "out_new": ("the first packets of each new connection", "outside, via the tunnel",
                 "any program"),
     "fwd_vm_new": ("the first packets of each new VM connection", "outside, via the tunnel",
