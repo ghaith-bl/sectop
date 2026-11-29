@@ -36,7 +36,7 @@ MAX_PANELS = 8
 MAX_ITEMS = 50
 MAX_COLUMNS = 12
 MAX_ROWS = 200
-MAX_DETAIL = 40          # k / v pairs per table row, shown on enter
+MAX_DETAIL = 40          # k / v pairs per table row / kv item, shown on enter
 MAX_SPARK = 120
 MAX_SPARK_CELL = 60      # values in a spark cell (a cell is at most MAX_STR chars)
 MAX_EVENTS = 100
@@ -149,6 +149,8 @@ def _kv(p: dict, w: str) -> dict:
                 "sev": _choice(it, "sev", SEVS, wi, "ok")}
         _tone(it, item, wi)
         _ip(it, item, wi)
+        if "detail" in it:               # shown on enter, like a table row's (2026-11-28)
+            item["detail"] = _detail(it, wi)
         items.append(item)
     return {"items": items}
 

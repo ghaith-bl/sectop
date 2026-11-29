@@ -49,7 +49,8 @@ SLOW = netd.FW_SLOW      # endpoint, live fwmark, wg_fwmark set, kill switch tab
 HS_STALE = 180           # WireGuard rejects keys after 180 s
 HOLD = None              # alert (and counter row color) after new packets: by severity
                          # (core/alerts.py EVENT_HOLD), option `hold` = seconds for all
-WINDOW = 600.0           # hostfw item `blocked`: new not-allowed packets, last 10 min
+WINDOW = 600.0           # hostfw item `blocked 10m`: new not-allowed packets, last 10 min
+BLOCKED_KEY = "blocked 10m"
 MAX_PEERS = 200          # remote addresses kept, least recently seen out first
 MAX_APPS = 100           # programs kept (programs box), least recently seen out first
 MAX_APP_PEERS = 50       # remote addresses kept per program
@@ -1670,7 +1671,7 @@ def _blocked(st: State, deltas: dict, now: float, live: str) -> dict:
         st.blocked.popleft()
     t_in, t_out, t_fwd = (sum(b[i] for b in st.blocked) for i in (1, 2, 3))
     v = f"{t_in} in / {t_out} out" + (f" / {t_fwd} fwd" if t_fwd else "")
-    return _item("blocked", f"{v}, last {WINDOW / 60:g} min")
+    return _item(BLOCKED_KEY, v)
 
 
 # Alert detail per check (Snapshot check fields box / why / check, 2026-11-28): key
@@ -1762,6 +1763,151 @@ def _advise(c: dict, live: str) -> dict:
     return out
 
 
+# hostfw rules list (2026-11-28): counter -> (what it matches, to where, for whom), in
+# plain words; from hostfw.nft (silverblue-privacy-hardening firewall/docs/rules.md) and
+# MATCH. Verdict and count come live (_verdict, the counter).
+RULE = {
+    "out_dns_vpn": ("DNS, tcp/udp 53 and 853", "the VPN's resolver, via the tunnel",
+                    "any program"),
+    "out_wg": ("the VPN's relay packets (WireGuard, VPN mark)", "the VPN relay, on the uplink",
+               "the VPN daemon"),
+    "out_vpn_api": ("https, tcp 443", "the VPN API address, on the uplink", "root (uid 0)"),
+    "out_router_admin": ("the router's web page", "the router, while opened "
+                         "(hostfw router-open)", "any program"),
+    "out_lan_allow": ("anything", "LAN addresses set as exceptions (lan_allow4)",
+                      "any program"),
+    "out_new": ("the first packets of each new connection", "outside, via the tunnel",
+                "any program"),
+    "fwd_vm_new": ("the first packets of each new VM connection", "outside, via the tunnel",
+                   "VMs"),
+    "out_dns": ("DNS, tcp/udp 53 and 853", "any resolver but the VPN's", "any program"),
+    "out_disco": ("discovery: NetBIOS, SSDP, WS-Discovery, NAT-PMP, mDNS, LLMNR, Steam",
+                  "the LAN / multicast", "any program"),
+    "out_share": ("file sharing: FTP, RPC, SMB, AFP, NFS, TFTP", "anywhere but the VM bridge",
+                  "any program"),
+    "out_lan": ("anything", "private, link-local, CGNAT, multicast, broadcast addresses "
+                "(not the router, not an exception)", "any program"),
+    "out_leak": ("anything else", "outside, on the uplink around the tunnel", "any program"),
+    "out_noscope": ("new connections", "anywhere", "apps in GNOME Shell's cgroup "
+                    "(no scope of their own)"),
+    "out_split": ("anything", "around the tunnel (split tunneling), not to a VM bridge",
+                  "programs started with mullvad-exclude"),
+    "fwd_vm_lan": ("VM traffic", "the LAN / uplink, not via the tunnel", "VMs"),
+    "fwd_in": ("new forwarded traffic", "onward, through this host",
+               "anything that is not a VM"),
+    "in_noise": ("LAN broadcast / multicast", "this host, from the LAN", "LAN devices"),
+    "in_disco": ("discovery ports (as out_disco)", "this host, any interface", "anyone"),
+    "in_lan": ("new connections", "this host, from the LAN", "LAN devices"),
+    "in_vpn": ("new connections", "this host, from the tunnel", "anyone via the VPN"),
+}
+VERDICT_WORD = {"allow": "allowed", "block": "blocked", "zone": "dropped (firewalld zone)",
+                "pass": "logged only (observe)", "deny": "deny, mode unknown"}
+SIDES = (("out", "out: this host to elsewhere"), ("fwd", "forward: through this host (VMs)"),
+         ("in", "in: to this host"))
+MAX_RULES = 32              # rule lines in the detail (MAX_DETAIL with the side headers)
+
+
+def _rules_item(st: State, counters: dict, live: str) -> dict:
+    """hostfw item `rules`: what each counter allows or blocks; enter = the list."""
+    order = {n: i for i, n in enumerate(RULE)}
+    names = sorted(counters, key=lambda n: (order.get(n, len(order)), n))
+    verdicts = {n: _verdict(n, live, st.noscope) for n in names}
+    n_by = collections.Counter(VERDICT_WORD[v] for v in verdicts.values())
+    n_allow = sum(1 for v in verdicts.values() if v == "allow")
+    value = f"{n_allow} allow / {len(names) - n_allow} deny"
+    detail = [{"k": "counts", "v": f"{len(names)} counters: "
+               + ", ".join(f"{c} {w}" for w, c in n_by.most_common())},
+              {"k": "deny", "v": "not allowed: blocked, dropped or logged, by the mode"}]
+    shown = 0
+    for side, head in SIDES:
+        mine = [n for n in names if _side(n) == side]
+        if not mine:
+            continue
+        mine.sort(key=lambda n: (verdicts[n] != "allow", order.get(n, len(order)), n))
+        detail.append({"k": "", "v": head})
+        for n in mine:
+            if shown >= MAX_RULES:
+                break
+            what, where, whom = RULE.get(n, (st.comments.get(n) or "not known to sectop",
+                                            "-", "-"))
+            pkts = counters[n][0]
+            line = (f"{VERDICT_WORD[verdicts[n]]}, {pkts} pkt | {what} | to {where} | "
+                    f"for {whom}")
+            item = {"k": n, "v": line}
+            if verdicts[n] != "allow" and pkts and kind_sev(n):
+                item["sev"] = "info"                   # not allowed and seen: stands out
+            detail.append(item)
+            shown += 1
+    if shown < len(names):
+        detail.append({"k": "", "v": f"+{len(names) - shown} more: the counters box"})
+    detail.append({"k": "count", "v": "packets since the table was loaded (this boot)"})
+    return {"k": "rules", "v": value, "sev": "ok", "detail": detail}
+
+
+MODE_WORD = {"enforce": "enforce = not allowed traffic is blocked (rejected) and logged",
+             "observe": "observe = not allowed traffic is only logged, not blocked",
+             "unknown": "unknown = the enforce chain is neither empty (observe) nor one "
+                        "reject rule (enforce)"}
+CHECK_STATUS = "sudo hostfw status (mode, rollback, sets, counters)"
+
+
+def _explain(it: dict, live: str, noscope: str) -> dict:
+    """A hostfw kv item + detail: meaning, this value in plain words, what to check
+    (2026-11-28, enter on the row). Item not changed; the rules item has its own."""
+    k, v = it["k"], it["v"]
+    if it.get("detail"):
+        return it
+    lines = []
+    if k == "table":
+        lines = [("meaning", "hostfw's own nftables table (inet hostfw): this host's egress "
+                             "filter, on top of the firewalld zone"),
+                 ("this value", "loaded = its rules are in the kernel" if v == "loaded"
+                  else f"{v} = no hostfw rules now, only the firewalld zone filters"),
+                 ("check", CHECK_STATUS)]
+    elif k == "mode":
+        lines = [("meaning", "what hostfw does with traffic it does not allow"),
+                 ("this value", MODE_WORD.get(v, v)),
+                 ("check", "sudo hostfw status; to enforce: sudo hostfw enforce, then "
+                           "sudo hostfw confirm within 3 min")]
+    elif k == "noscope":
+        lines = [("meaning", "out_noscope's own switch: new connections of apps in GNOME "
+                             "Shell's cgroup (no scope of their own)"),
+                 ("this value", {"enforce": "enforce = those are blocked and logged",
+                                 "observe": "observe = those are only logged"}.get(
+                                     v, "- = this ruleset has no such switch")),
+                 ("check", "sudo hostfw noscope status")]
+    elif k == "boot mode":
+        lines = [("meaning", "/etc/hostfw/mode: the mode hostfw loads at boot (saved by "
+                             "hostfw confirm)"),
+                 ("this value", "- = no file: hostfw not set up for boot" if v == "-"
+                  else (f"{v} = same as now" if v == live else
+                        f"{v} = differs from now ({live}): after a reboot it is {v}")),
+                 ("check", "keep the live mode for boot: sudo hostfw confirm")]
+    elif k == "rollback":
+        lines = [("meaning", "/run/hostfw/rollback: an undo waiting after hostfw enforce / "
+                             "apply, unless confirmed"),
+                 ("this value", "- = nothing waiting" if v == "-"
+                  else f"{v} (not confirmed in time: hostfw runs the undo)"),
+                 ("check", "keep the change: sudo hostfw confirm; " + CHECK_STATUS)]
+    elif k == "log reader":
+        lines = [("meaning", "sectop's reader of the kernel log lines hostfw writes "
+                             "(HFW- prefix): the audit, programs and peers boxes"),
+                 ("this value", "ok = reading" if v == "ok" else
+                  f"{v} (counts still work, lines may be missing)"),
+                 ("check", "systemctl status sectop.service")]
+    elif k == BLOCKED_KEY:
+        lines = [("meaning", "new packets of not-allowed counters in the last 10 min, by "
+                             "direction (in, out, fwd = VMs); LAN noise (in_noise, in_disco) "
+                             "not counted"),
+                 ("this value", v + ", last 10 min" + ("" if live == "enforce" else
+                                     f"; mode {live}: the out ones were logged, not blocked")),
+                 ("check", "the counters box: rows with +new, enter = their log card; the "
+                           "alerts box says which counter")]
+    if not lines:
+        return it
+    return {**it, "detail": [{"k": a, "v": b} for a, b in lines]}
+
+
 # --- module API -----------------------------------------------------------
 
 def init(cfg: dict) -> State:
@@ -1819,10 +1965,14 @@ def collect(st: State, ctx) -> dict:
                    lambda e: ("warn", e))
     _new_checks(st, deltas, up, vpn_in, now, checks, live, wall)
     fw_items.append(_safe(lambda: _blocked(st, deltas, now, live), "counters", checks,
-                          lambda e: _item("blocked", e, "warn")))
+                          lambda e: _item(BLOCKED_KEY, e, "warn")))
     table = _safe(lambda: _counter_panel(st, counters, deltas, now, live), "counters", checks,
                   lambda e: None)
 
+    if counters is not None:
+        fw_items.append(_safe(lambda: _rules_item(st, counters, live), "counters", checks,
+                              lambda e: _item("rules", e, "warn")))
+    fw_items = [_explain(it, live, st.noscope) for it in fw_items]
     panels.append({"id": "hostfw", "title": "hostfw", "type": "kv", "items": fw_items,
                    "sev": worst(*(i["sev"] for i in fw_items))})
     panels.append({"id": "vpn", "title": "vpn", "type": "kv", "items": vpn_items,

@@ -699,8 +699,13 @@ class _Box:
         d = self.data
         if self.kind == "kv" and i < len(d["items"]):
             it = d["items"][i]
-            return [(it["k"], it["v"], _pair_style(it["sev"])),
-                    ("severity", it["sev"], _sev_word(it["sev"]))]
+            out = [(it["k"], it["v"], _pair_style(it["sev"])),
+                   ("severity", it["sev"], _sev_word(it["sev"]))]
+            if it.get("detail"):
+                out += [("", "")] + [(x["k"], x["v"], x.get("style")
+                                      or _pair_style(x.get("sev", "ok")))
+                                     for x in it["detail"]]
+            return out
         if self.kind == "table" and i < len(self.view) and d.get("detail_only"):
             return [(it["k"], it["v"], it.get("style") or _pair_style(it.get("sev", "ok")))
                     for it in self.view[i].get("detail", ())]    # log card packet: fields
@@ -920,11 +925,11 @@ def _source(view, a: dict, stampfmt) -> list:
 
 def _alert_row(a: dict, acks: dict, stampfmt, view=()) -> dict:
     """An engine alert (core/alerts.py active()) as a row of the alerts view / box.
-    Detail: what happened, why its colour, what to check, the box line it comes from
-    (2026-11-28), then the engine's record."""
+    Detail (after the cells: what, state): its detail lines, why its colour, what to
+    check, the box line it comes from (2026-11-28), then the engine's record."""
     state = "noise" if a.get("noise") else ("acked" if acked(a, acks) else a["state"])
     sev = a["sev"]
-    detail = [{"k": "what", "v": a["title"], "sev": sev}]
+    detail = []                       # the row's cells (shown first) say what and state
     for n, line in enumerate(str(a.get("detail") or "").splitlines()):
         detail.append({"k": "detail" if n == 0 else "", "v": line, "sev": sev})
     detail.append({"k": "why", "v": a.get("why") or SEV_WHY.get(sev, sev)})
@@ -932,7 +937,7 @@ def _alert_row(a: dict, acks: dict, stampfmt, view=()) -> dict:
         f"the {a['module']} boxes, their {sev} lines; ! = every {sev} line, all screens")})
     detail += _source(view, a, stampfmt)
     detail += [{"k": "", "v": ""}, {"k": "alert", "v": a["key"]},
-               {"k": "state", "v": state}, {"k": "count", "v": str(a["count"])},
+               {"k": "count", "v": str(a["count"])},
                {"k": "first", "v": stampfmt(a["first"])},
                {"k": "since", "v": stampfmt(a["since"])},
                {"k": "last", "v": stampfmt(a["last"])},

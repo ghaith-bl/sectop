@@ -183,11 +183,21 @@ see below), peers (table, see below), audit (table, see below; `width` full: a r
 own at the bottom, it has the most columns and gets the leftover lines). Core's alerts
 box comes after out_leak (screen 1, docs/module-interface.md, Screen).
 
-- hostfw item `blocked` (2026-11-28, was the blocked / tick spark): new packets of the
-  not-allowed counters (deny and zone kinds; not the hidden in_noise / in_disco, not the
-  allowed ones) in the last 10 min, by direction from the counter name:
-  `N in / M out, last 10 min`, ` / K fwd` (forwarded, VMs) when not 0. Always ok: the
-  alerts say which counter. In observe the out ones were logged, not blocked.
+- hostfw item `blocked 10m` (2026-11-28, was the blocked / tick spark): new packets of
+  the not-allowed counters (deny and zone kinds; not the hidden in_noise / in_disco, not
+  the allowed ones) in the last 10 min, by direction from the counter name:
+  `N in / M out`, ` / K fwd` (forwarded, VMs) when not 0. Always ok: the alerts say
+  which counter. In observe the out ones were logged, not blocked.
+- hostfw rows, `enter` (2026-11-28, `_explain`): meaning, this value in plain words
+  (`mode enforce = not allowed traffic is blocked (rejected) and logged`), check (the
+  hostfw / systemctl command). Values in the box stay short.
+- hostfw item `rules` (`_rules_item`): `A allow / D deny` (deny = not allowed: blocked,
+  dropped or logged, by the mode). `enter` = every counter of the table, grouped out /
+  forward / in, allowed first: `<counter>  <verdict>, <pkts> pkt | <what> | to <where> |
+  for <whom>`. what / where / whom from `RULE` (plain words of hostfw.nft and MATCH),
+  verdict live (`_verdict`: allowed, blocked, dropped (firewalld zone), logged only
+  (observe)), pkts since the table was loaded. A not-allowed counter with packets: info
+  colour. A counter sectop does not know: its rule comment. Max 32 lines (+N more).
 - Alert detail (check fields `box` / `why` / `check`, `_advise`): `new:<kind>` -> box
   `counters|<kind>` (the counter row), why = what that kind means (out_leak by context:
   may have left / blocked attempt / pre-connect; in_vpn info: late replies), check = its

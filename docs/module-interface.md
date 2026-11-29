@@ -145,6 +145,10 @@ without one the footer says `c: no program on this line`. Not shown. Only names 
 sure: a pid read later than its record counts only when the process started before it
 (2026-10-26).
 
+`detail` optional on kv items (2026-11-28), as on table rows: k / v pairs (max 40,
+`sev` optional), shown on `enter` after the item and its severity (hostfw rows: meaning,
+this value, check; the rules list).
+
 `ip` optional on kv items and table rows: the address of that line (a valid IPv4 / IPv6
 address, stored normalized). Core can look it up on key `w` (whois, see Screen).
 
@@ -318,7 +322,8 @@ A condition that is not true any more is left out.
   outside typing clears the focused box's filter. Cursor back to line 0 on each change.
   Max 60 chars.
 - `enter`: detail of the selected line in one overlay box: table row = column / cell pairs,
-  severity, row `detail`; kv item, spark values, event fields. Long values wrap.
+  severity, row `detail`; kv item + its `detail`, spark values, event fields. Long values
+  wrap.
   Real IPs: the detail is opened on purpose, so it is not masked. While mask is on the
   title says `real IPs shown` (screenshots of the detail show them). Secrets stay masked
   while mask is on (see Display safety).

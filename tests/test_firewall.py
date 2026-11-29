@@ -558,7 +558,8 @@ class TestCollect(Base):
                           "noscope": ("-", "ok"),            # older ruleset: no switch
                           "boot mode": ("enforce", "ok"), "rollback": ("-", "ok"),
                           "log reader": ("ok", "ok"),
-                          "blocked": ("0 in / 0 out, last 10 min", "ok")})
+                          "blocked 10m": ("0 in / 0 out", "ok"),
+                          "rules": ("7 allow / 10 deny", "ok")})
         v = self.items(s, "vpn")
         self.assertEqual(v["tunnel"], ("wg0-mullvad up", "ok"))
         self.assertEqual(v["endpoint"], ("203.0.113.129:56910", "ok"))
@@ -722,18 +723,73 @@ class TestCollect(Base):
         for name in ("out_lan", "in_noise", "out_wg", "out_dns", "out_new"):
             self.bump(name, 3)
         s = self.collect()
-        self.assertEqual(self.items(s, "hostfw")["blocked"], ("0 in / 6 out, last 10 min", "ok"))
+        self.assertEqual(self.items(s, "hostfw")["blocked 10m"], ("0 in / 6 out", "ok"))
         self.tick(300)
         self.bump("in_lan", 2)
         self.bump("fwd_vm_lan", 1)
-        self.assertEqual(self.items(self.collect(), "hostfw")["blocked"][0],
-                         "2 in / 6 out / 1 fwd, last 10 min")
+        self.assertEqual(self.items(self.collect(), "hostfw")["blocked 10m"][0],
+                         "2 in / 6 out / 1 fwd")
         self.tick(300)                                   # the first tick is 10 min old now
-        self.assertEqual(self.items(self.collect(), "hostfw")["blocked"][0],
-                         "2 in / 0 out / 1 fwd, last 10 min")
+        self.assertEqual(self.items(self.collect(), "hostfw")["blocked 10m"][0],
+                         "2 in / 0 out / 1 fwd")
         self.tick(300)
-        self.assertEqual(self.items(self.collect(), "hostfw")["blocked"][0],
-                         "0 in / 0 out, last 10 min")
+        self.assertEqual(self.items(self.collect(), "hostfw")["blocked 10m"][0],
+                         "0 in / 0 out")
+
+    def test_hostfw_rows_explained(self):
+        """Every hostfw row has a detail (enter): meaning, this value, check (2026-11-28)."""
+        s = self.collect()
+        hf = next(p for p in s["panels"] if p["id"] == "hostfw")
+        for it in hf["items"]:
+            keys = [d["k"] for d in it["detail"]]
+            if it["k"] != "rules":
+                self.assertEqual(keys, ["meaning", "this value", "check"], it["k"])
+        d = {it["k"]: {x["k"]: x["v"] for x in it["detail"]} for it in hf["items"]}
+        self.assertEqual(d["mode"]["this value"], fw.MODE_WORD["enforce"])
+        self.assertEqual(d["boot mode"]["this value"], "enforce = same as now")
+        self.assertIn("sudo hostfw confirm", d["rollback"]["check"])
+        it = fw._explain({"k": "boot mode", "v": "observe", "sev": "info"}, "enforce", "-")
+        self.assertIn("after a reboot it is observe", it["detail"][1]["v"])
+        it = fw._explain({"k": "blocked 10m", "v": "0 in / 3 out", "sev": "ok"},
+                         "observe", "-")
+        self.assertIn("logged, not blocked", it["detail"][1]["v"])
+        self.assertEqual(fw._explain({"k": "other", "v": "x", "sev": "ok"}, "enforce", "-"),
+                         {"k": "other", "v": "x", "sev": "ok"})
+
+    def test_rules_list(self):
+        """hostfw item rules: per counter direction, verdict, count, what, where, whom."""
+        self.add_counters("in_lan", "fwd_vm_lan")
+        self.collect()
+        self.tick()
+        self.bump("out_dns", 2)
+        s = self.collect()
+        it = next(i for i in next(p for p in s["panels"] if p["id"] == "hostfw")["items"]
+                  if i["k"] == "rules")
+        lines = [(x["k"], x["v"]) for x in it["detail"]]
+        self.assertTrue(lines[0][1].startswith("17 counters: 7 allowed, 7 blocked"))
+        heads = [v for k, v in lines if k == ""]
+        self.assertEqual(heads[0], "out: this host to elsewhere")
+        self.assertIn("in: to this host", heads)
+        self.assertIn("forward: through this host (VMs)", heads)
+        rule = dict(lines)
+        self.assertRegex(rule["out_dns"], r"^blocked, [0-9]+ pkt \| DNS")
+        self.assertIn("| for any program", rule["out_dns"])
+        self.assertTrue(rule["out_dns_vpn"].startswith("allowed, "))
+        self.assertTrue(rule["in_lan"].startswith("dropped (firewalld zone)"))
+        self.assertEqual(next(x for x in it["detail"] if x["k"] == "out_dns")["sev"], "info")
+        self.assertNotIn("sev", next(x for x in it["detail"] if x["k"] == "out_dns_vpn"))
+        out = [k for k, _v in lines[lines.index(("", "out: this host to elsewhere")) + 1:
+                                    lines.index(("", "forward: through this host (VMs)"))]]
+        self.assertEqual(out[0], "out_dns_vpn")               # allowed first in a side
+        self.assertEqual(lines[-1][0], "count")
+        self.assertLessEqual(len(it["detail"]), 40)
+        # observe: deny rules logged only
+        r = fw._rules_item(fw.State(), {"out_dns": (1, 9), "odd_one": (0, 0)}, "observe")
+        rule = {x["k"]: x["v"] for x in r["detail"]}
+        self.assertTrue(rule["out_dns"].startswith("logged only (observe), 1 pkt"))
+        self.assertIn("not known to sectop", rule["odd_one"])
+        self.assertEqual(r["v"], "0 allow / 2 deny")
+        self.assertEqual(r["detail"][0]["v"], "2 counters: 2 logged only (observe)")
 
     def test_alert_advice(self):
         """Checks carry box / why / check for the alert detail (2026-11-28)."""

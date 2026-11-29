@@ -1504,6 +1504,7 @@ class TestAlertsBox(unittest.TestCase):
         lines = [text(line) for line in f.lines]
         order = [next(i for i, t in enumerate(lines) if t.lstrip(BV + " ").startswith(k))
                  for k in ("what", "detail", "why", "check", "source", "line", "alert")]
+        self.assertEqual(sum(1 for t in lines if t.lstrip(BV + " ").startswith("what ")), 1)
         self.assertEqual(order, sorted(order))
         self.assertTrue(find(f.lines, "a DNS leak attempt"))
         self.assertTrue(find(f.lines, "firewall/conns  Connections"))
@@ -1545,6 +1546,29 @@ class TestAlertsBox(unittest.TestCase):
         f = self.draw()
         self.assertTrue(find(f.lines, "a DNS leak attempt") or find(f.lines, "mode observe"))
         self.assertTrue(find(f.lines, "source"))
+
+
+class TestKvDetail(unittest.TestCase):
+    """kv item detail (2026-11-28, hostfw rows): enter shows it after the value."""
+
+    def test_enter_on_a_kv_row(self):
+        m = mod()
+        m["panels"][0]["items"][0]["detail"] = [
+            {"k": "meaning", "v": "what hostfw does with not allowed traffic"},
+            {"k": "out_dns", "v": "blocked, 2 pkt | DNS", "sev": "info"}]
+        ui = UI(len(SCR))
+        ui.update(frame([m], ui=ui, width=120))
+        ui.focus[0] = "firewall/mode"
+        ui.update(frame([m], ui=ui, width=120))
+        ui.key(10)
+        f = frame([m], ui=ui, width=120)
+        self.assertEqual(ui.detail, "firewall/mode")
+        self.assertTrue(find(f.lines, "what hostfw does with not allowed traffic"))
+        self.assertEqual(part(f.lines, "blocked, 2 pkt")[1], "info")
+        lines = [text(line) for line in f.lines]
+        i_sev = next(i for i, t in enumerate(lines) if "severity" in t)
+        i_mean = next(i for i, t in enumerate(lines) if "meaning" in t)
+        self.assertLess(i_sev, i_mean)
 
 
 class TestSparkColumn(unittest.TestCase):

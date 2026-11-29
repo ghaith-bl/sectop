@@ -295,6 +295,17 @@ class TestChecks(unittest.TestCase):
         self.assertEqual(out["checks"][1]["n"], 7)
         self.assertEqual(validate(snap2())["checks"], [])
 
+    def test_kv_item_detail(self):
+        out = validate(snap(v=2, checks=[], panels=[{"id": "p", "title": "t", "type": "kv", "items": [
+            {"k": "a", "v": "1", "detail": [{"k": "meaning", "v": "m"},
+                                            {"k": "x", "v": "y", "sev": "warn"}]},
+            {"k": "b", "v": "2"}]}]))["panels"][0]["items"]
+        self.assertEqual(out[0]["detail"], [{"k": "meaning", "v": "m"},
+                                            {"k": "x", "v": "y", "sev": "warn"}])
+        self.assertNotIn("detail", out[1])
+        self.assertInvalid(snap(v=2, checks=[], panels=[{"id": "p", "title": "t", "type": "kv", "items": [
+            {"k": "a", "v": "1", "detail": [{"k": 1, "v": "m"}]}]}]))
+
     def test_alert_detail_fields(self):
         """why / check / box (2026-11-28): optional, copied; box printable ASCII."""
         out = validate(snap2({"key": "a", "sev": "warn", "title": "t", "why": "w",
