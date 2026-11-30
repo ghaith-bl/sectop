@@ -15,7 +15,8 @@
 # whois), its name in the posture default (wheel, sectop, mullvad: "@admin"). The desktop
 # user (GNOME session) gets the user helper sectop-user@NAME.service and no sectop group;
 # its home's start places are watched by sectop-home@NAME.service (user sectop-home).
-# One account: no --desktop-user, both are the sudo user.
+# One account: no --desktop-user, both are the sudo user. No --desktop-user while another
+# user's helper is enabled (two accounts, installed before): that desktop user is kept.
 #
 # Why: code a service runs must not be writable by my user (docs/architecture.md,
 # Privilege split). git archive HEAD -> /usr/local/lib/sectop, root-owned.
@@ -367,6 +368,24 @@ check_desktop() {  # $1 = desktop user, $2 = admin
   fi
 }
 
+# the desktop user of the install before: kept when --desktop-user is not given, so an
+# update run from the admin's account does not move the user helper and the home watch to
+# the admin (host 2026-11-30: an update without --desktop-user did)
+kept_desktop() {  # $1 = sudo user -> the other desktop user with an enabled helper, or ""
+  local f n
+  local -a names=()
+  for f in "$UNIT_DIR"/multi-user.target.wants/sectop-user@*.service; do
+    [[ -e $f || -L $f ]] || continue
+    n=${f##*/sectop-user@}
+    n=${n%.service}
+    if [[ $n =~ $USER_RE ]]; then names+=("$n"); fi
+  done
+  if (( ${#names[@]} == 1 )) && [[ ${names[0]} != "$1" ]]; then
+    printf '%s\n' "${names[0]}"
+  fi
+  return 0
+}
+
 main() {
   [[ $EUID -eq 0 ]] || die "run with sudo"
   [[ ${1:-} == --remove ]] && { remove; return; }
@@ -384,6 +403,12 @@ main() {
   local user=${SUDO_USER:-} repo
   [[ $user =~ $USER_RE && $user != root ]] \
     || die "run with sudo from your login (SUDO_USER missing or root)"
+  if [[ -z $desktop ]]; then
+    desktop=$(kept_desktop "$user")
+    if [[ -n $desktop ]]; then
+      log "desktop user: $desktop, as in the install before (another one: --desktop-user NAME)"
+    fi
+  fi
   desktop=${desktop:-$user}
   check_desktop "$desktop" "$user"
   repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)

@@ -58,7 +58,9 @@ socket, auditd + rule key root_cmds, nft / ss / ip, table inet hostfw, wg, resto
   (user helper; optional: without it sockets from GNOME Shell's shared cgroup stay
   `org.gnome.Shell/?`). A helper instance of another user is stopped and disabled.
 - `--desktop-user NAME`: login account (uid >= 1000), not root. Warnings when NAME is in
-  wheel or sectop.
+  wheel or sectop. Not given while one other user's helper is enabled (two accounts,
+  installed before): that user stays the desktop user (an update from the admin's account
+  does not move the helper and the home watch to the admin).
 - SELinux labels: restorecon on everything it wrote.
 - First install: the admin is new in group sectop -> log out and in once.
 

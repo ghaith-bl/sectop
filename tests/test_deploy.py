@@ -287,6 +287,40 @@ class TestInstallScript(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(os.access(p, os.X_OK))
 
+    def test_desktop_user_kept(self):
+        """No --desktop-user while one other user's helper is enabled: that user is kept
+        (host 2026-11-30: an update from the admin moved the helper to the admin)."""
+        bash = shutil.which("bash")
+        if bash is None:
+            self.skipTest("no bash")
+        with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
+            text = f.read()
+        start = text.index("kept_desktop() {")
+        fn = text[start:text.index("\n}\n", start) + 3]
+        re_line = next(ln for ln in text.splitlines() if ln.startswith("USER_RE="))
+        main = text[text.index("main() {"):]
+        self.assertLess(main.index('desktop=$(kept_desktop "$user")'),
+                        main.index("desktop=${desktop:-$user}"))
+        with tempfile.TemporaryDirectory() as d:
+            wants = os.path.join(d, "multi-user.target.wants")
+            os.mkdir(wants)
+
+            def kept(sudo_user, *names):
+                for n in os.listdir(wants):
+                    os.unlink(os.path.join(wants, n))
+                for n in names:
+                    os.symlink("/nonexistent", os.path.join(wants, f"sectop-user@{n}.service"))
+                script = f"UNIT_DIR={d}\n{re_line}\n{fn}\nkept_desktop {sudo_user}\n"
+                r = subprocess.run([bash, "-c", script], capture_output=True, text=True,
+                                   timeout=30)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                return r.stdout.strip()
+            self.assertEqual(kept("admin", "daily"), "daily")       # two accounts: kept
+            self.assertEqual(kept("daily", "daily"), "")            # one account
+            self.assertEqual(kept("admin"), "")                     # first install
+            self.assertEqual(kept("admin", "daily", "other"), "")   # not clear: the sudo user
+            self.assertEqual(kept("admin", "Bad*Name"), "")
+
     def test_lan_accept(self):
         """--lan-accept (step 11b2a): root-owned code asks, both files relabeled, the usage
         line names it."""
