@@ -1,0 +1,69 @@
+# sectop lan listener: the devices on the LAN from what they broadcast (ARP, DHCP, mDNS,
+# SSDP, NetBIOS, LLMNR, WS-Discovery, IPv6 router / neighbor messages), for the
+# collector's lan box (core/lanwatch.py, core/lanparse.py, docs/modules/lan.md).
+# Listen only: one packet socket on the uplink with a kernel filter, receive only; no IP
+# socket is allowed (IPAddressDeny=any, no AF_INET*). CAP_NET_RAW and nothing else.
+# Writes /run/sectop-lanwatch/devices.json (tmpfs) for the collector, never the disk.
+# docs/architecture.md (Privilege split), docs/install.md
+[Unit]
+Description=sectop lan listener (devices on the LAN, receive only, CAP_NET_RAW only)
+Documentation=file:/usr/local/lib/sectop/docs/modules/lan.md
+After=network-pre.target
+Before=sectop.service
+
+[Service]
+Type=exec
+User=sectop-lanwatch
+# primary group sectop-feed: the runtime dir and the file get it, the collector reads
+# them (SupplementaryGroups=). No member has it.
+Group=sectop-feed
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/sectop/bin/sectop-lanwatch
+Restart=on-failure
+RestartSec=5s
+RestartSteps=5
+RestartMaxDelaySec=5min
+# /run/sectop-lanwatch: sectop-lanwatch:sectop-feed 0750, made by systemd
+RuntimeDirectory=sectop-lanwatch
+RuntimeDirectoryMode=0750
+UMask=0027
+# the collector's state: never needed here ('-': fine when missing)
+InaccessiblePaths=-/run/sectop
+
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+
+# strict: every path read-only; reads /proc/net/route, /sys/class/net/<dev>/address
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# AF_PACKET: the listening socket; AF_NETLINK: the Wi-Fi name (nl80211, no privilege)
+RestrictAddressFamilies=AF_PACKET AF_NETLINK
+IPAddressDeny=any
+MemoryMax=64M
+TasksMax=4
+# a broadcast storm costs at most a fifth of one CPU
+CPUQuota=20%
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

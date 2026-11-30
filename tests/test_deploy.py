@@ -7,13 +7,14 @@ import sys
 import tempfile
 import unittest
 
-from core import app, collector, homed, idsd, lookup, netd, userd
+from core import app, collector, homed, idsd, lanwatch, lookup, netd, userd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEPLOY = os.path.join(ROOT, "deploy")
 PREFIX = "/usr/local/lib/sectop/"
 SERVICES = ("sectop.service", "sectop-net.service", "sectop-whois@.service",
-            "sectop-user@.service", "sectop-home@.service", "sectop-ids.service")
+            "sectop-user@.service", "sectop-home@.service", "sectop-ids.service",
+            "sectop-lanwatch.service")
 
 
 def unit(name: str) -> dict:
@@ -45,8 +46,10 @@ class TestUnits(unittest.TestCase):
         self.assertNotIn("m", {ln[0] for ln in lines})        # members: install.sh only
         users = {ln[1]: ln[2] for ln in lines if ln[0] == "u"}
         self.assertEqual(users, {"sectop": "-:sectop", "sectop-net": "-:sectop",
-                                 "sectop-home": "-:sectop-feed", "sectop-ids": "-:sectop-feed"})
-        self.assertEqual((homed.OWNER, idsd.OWNER), ("sectop-home", "sectop-ids"))
+                                 "sectop-home": "-:sectop-feed", "sectop-ids": "-:sectop-feed",
+                                 "sectop-lanwatch": "-:sectop-feed"})
+        self.assertEqual((homed.OWNER, idsd.OWNER, lanwatch.OWNER),
+                         ("sectop-home", "sectop-ids", "sectop-lanwatch"))
         self.assertEqual((app.COLLECTOR_USER, netd.NET_USER), ("sectop", "sectop-net"))
         c, n = svc("sectop.service"), svc("sectop-net.service")
         self.assertEqual((c["User"], c["Group"], n["User"], n["Group"]),
@@ -78,6 +81,9 @@ class TestUnits(unittest.TestCase):
         n = svc("sectop-net.service")
         self.assertEqual((n["AmbientCapabilities"], n["CapabilityBoundingSet"]),
                          ("CAP_NET_ADMIN", "CAP_NET_ADMIN"))
+        lw = svc("sectop-lanwatch.service")
+        self.assertEqual((lw["AmbientCapabilities"], lw["CapabilityBoundingSet"]),
+                         ("CAP_NET_RAW", "CAP_NET_RAW"))
         for name in ("sectop.service", "sectop-whois@.service", "sectop-user@.service",
                      "sectop-home@.service", "sectop-ids.service"):
             s = svc(name)
@@ -107,7 +113,7 @@ class TestUnits(unittest.TestCase):
         self.assertEqual(svc("sectop.service")["ProtectProc"], "default")
         self.assertEqual(svc("sectop-user@.service")["ProtectProc"], "default")
         for name in ("sectop-net.service", "sectop-whois@.service", "sectop-home@.service",
-                     "sectop-ids.service"):
+                     "sectop-ids.service", "sectop-lanwatch.service"):
             self.assertEqual(svc(name)["ProtectProc"], "invisible", name)
         self.assertNotIn("CAP_SYS_PTRACE", svc("sectop.service").get("CapabilityBoundingSet",
                                                                       ""))
@@ -144,7 +150,7 @@ class TestUnits(unittest.TestCase):
         """2026-11-06: a helper that can never start was restarted every 5 s (169 times
         in 30 min). Long-running units back off to 5 min instead of giving up."""
         for name in ("sectop.service", "sectop-net.service", "sectop-user@.service",
-                     "sectop-home@.service", "sectop-ids.service"):
+                     "sectop-home@.service", "sectop-ids.service", "sectop-lanwatch.service"):
             s = svc(name)
             self.assertEqual((s["Restart"], s["RestartSec"], s["RestartSteps"],
                               s["RestartMaxDelaySec"]),
@@ -185,6 +191,31 @@ class TestUnits(unittest.TestCase):
         before = unit("sectop-ids.service")["Unit"]["Before"][-1].split()
         self.assertEqual(before, ["sectop.service"])
 
+    def test_lan_listener_unit(self):
+        """sectop-lanwatch.service (step L1): system user sectop-lanwatch, group sectop-feed,
+        CAP_NET_RAW only; a packet socket and netlink (the Wi-Fi name), never an IP socket
+        (receive only); host network namespace (the uplink); tmpfs output only."""
+        h = svc("sectop-lanwatch.service")
+        self.assertEqual((h["User"], h["Group"], h["RuntimeDirectory"],
+                          h["RuntimeDirectoryMode"], h["UMask"]),
+                         (lanwatch.OWNER, lanwatch.GROUP, "sectop-lanwatch", "0750", "0027"))
+        self.assertEqual(lanwatch.RUN_DIR, "/run/sectop-lanwatch")
+        self.assertTrue(h["ExecStart"].endswith("/bin/sectop-lanwatch"))
+        self.assertNotIn("SupplementaryGroups", h)                # never group sectop
+        self.assertNotIn("DynamicUser", h)
+        self.assertNotIn("PrivateNetwork", h)                     # the uplink is in the host netns
+        self.assertEqual((h["IPAddressDeny"], h["RestrictAddressFamilies"]),
+                         ("any", "AF_PACKET AF_NETLINK"))
+        self.assertEqual(h["InaccessiblePaths"], "-" + os.path.dirname(collector.STATE_PATH))
+        for k in ("ReadWritePaths", "StateDirectory", "CacheDirectory", "LogsDirectory",
+                  "BindPaths", "BindReadOnlyPaths"):
+            self.assertNotIn(k, h)                                # writes nothing to disk
+        self.assertEqual((h["CPUQuota"], h["MemoryMax"]), ("20%", "64M"))
+        before = unit("sectop-lanwatch.service")["Unit"]["Before"][-1].split()
+        self.assertEqual(before, ["sectop.service"])
+        c = svc("sectop.service")
+        self.assertIn(lanwatch.GROUP, c["SupplementaryGroups"].split())   # the reader
+
     def test_user_helper_hides_reader_paths(self):
         """2026-11-05 account split: the helper runs as the desktop user, who must not
         read the collector's state. Never a socket file in InaccessiblePaths=: SELinux
@@ -211,7 +242,8 @@ class TestLaunchers(unittest.TestCase):
         r = self.run_bin("sectop", "--help")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("usage: sectop [SCREEN]", r.stdout)
-        for name in ("sectop-collector", "sectop-net", "sectop-user", "sectop-ids"):
+        for name in ("sectop-collector", "sectop-net", "sectop-user", "sectop-ids",
+                     "sectop-lanwatch"):
             r = self.run_bin(name, "x")                         # args refused before anything
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertIn(f"usage: {name}", r.stderr)
@@ -224,7 +256,7 @@ class TestLaunchers(unittest.TestCase):
 
     def test_executable_and_shebang(self):
         for name in ("sectop", "sectop-collector", "sectop-net", "sectop-user", "sectop-home",
-                     "sectop-ids", "sectop-lan"):
+                     "sectop-ids", "sectop-lan", "sectop-lanwatch"):
             p = os.path.join(ROOT, "bin", name)
             self.assertTrue(os.access(p, os.X_OK), name)
             with open(p, encoding="ascii") as f:
@@ -232,6 +264,20 @@ class TestLaunchers(unittest.TestCase):
 
 
 class TestInstallScript(unittest.TestCase):
+    def test_lan_listener_started_and_removed(self):
+        """install.sh: sectop-lanwatch.service enabled + (re)started with the others, before
+        the collector; --remove stops + disables it."""
+        with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
+            text = f.read()
+        units = text[text.index("install_units() {"):text.index("\n}\n", text.index("install_units() {"))]
+        for verb in ("enable", "restart"):
+            line = units[units.index(f"  systemctl {verb} "):]
+            line = line[:line.index('"$watch"')]
+            self.assertLess(line.index("sectop-lanwatch.service"), line.index("sectop.service"), verb)
+        self.assertIn("for u in sectop-lanwatch.service sectop-net.service", units)
+        rm = text[text.index("remove() {"):text.index("\n}\n", text.index("remove() {"))]
+        self.assertIn("sectop-ids.service sectop-lanwatch.service >/dev/null", rm)
+
     def test_bash_syntax(self):
         bash = shutil.which("bash")
         if bash is None:
@@ -343,7 +389,8 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn('rm -f "$UNIT_DIR/sectop.service.d/ids.conf"', text)
         self.assertNotIn("SupplementaryGroups=suricata", text)
         self.assertLess(text.index("  ids_old_dropin\n"), text.index("  systemctl daemon-reload\n  #"))
-        self.assertLess(text.index("  ids_helper\n"), text.index("  systemctl enable sectop-net"))
+        self.assertLess(text.index("  ids_helper\n"),
+                        text.index("  systemctl enable sectop-lanwatch.service sectop-net"))
         with tempfile.TemporaryDirectory() as d:
             fake = os.path.join(d, "bin")
             os.mkdir(fake)

@@ -10,6 +10,7 @@ sectop runs as separate parts (docs/architecture.md, Privilege split):
 | sectop-user@<desktop user>.service | desktop user, group sectop-feed (unit `Group=`) | no capabilities, no network; reads its own processes' fds in GNOME Shell's cgroup | /run/sectop-user/<desktop user>/socks.json |
 | sectop-home@<desktop user>.service | sectop-home, group sectop-feed | no capabilities, no network; lstat + list of the desktop home's start places (ACL entries the desktop user sets), never file content | /run/sectop-home/<desktop user>/report.json |
 | sectop-ids.service (only when Suricata's group suricata exists) | sectop-ids, group sectop-feed + suricata | no capabilities, no network; reads Suricata's eve.json, read only, counts alerts per rule + source | /run/sectop-ids/summary.json |
+| sectop-lanwatch.service | sectop-lanwatch, group sectop-feed | CAP_NET_RAW only; one receive-only packet socket on the uplink with a kernel filter (ARP, DHCP, mDNS, SSDP, NetBIOS-NS, LLMNR, WS-Discovery, ICMPv6 RA / NS / NA); no IP socket (`IPAddressDeny=any`, `RestrictAddressFamilies=AF_PACKET AF_NETLINK`), nothing written to disk | /run/sectop-lanwatch/devices.json |
 | sectop (UI) | admin (the sudo user), no sudo | group sectop: reads /run/sectop, connects to the whois socket | nothing |
 
 Two accounts (admin on the text console, daily user in GNOME, no sudo):

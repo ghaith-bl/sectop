@@ -41,10 +41,13 @@ Public IPs masked (key m), the way the screens start.
 
 ## Security model
 
-- Six services (five without Suricata), none as root: `sectop-net` (CAP_NET_ADMIN only, no network: `nft`,
+- Seven services (six without Suricata), none as root: `sectop-net` (CAP_NET_ADMIN only, no network: `nft`,
   `wg`), `sectop` collector (group systemd-journal; no capabilities, no network),
   `sectop-ids` (only with Suricata: user sectop-ids, group suricata, reads eve.json read
   only, counts the alerts and DHCP answers for the collector; no capabilities, no network),
+  `sectop-lanwatch` (user sectop-lanwatch, CAP_NET_RAW only: listens on the uplink for what
+  LAN devices broadcast, through a kernel filter; receive only, no IP socket, writes to
+  /run only),
   `sectop-whois@` (dynamic user, network only, one RDAP lookup per connection),
   `sectop-user@<desktop user>` (no capabilities, no network, group sectop-feed only:
   names the processes in GNOME Shell's shared cgroup, display only),

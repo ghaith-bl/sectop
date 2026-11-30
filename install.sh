@@ -25,7 +25,7 @@ set -euo pipefail
 DEST=/usr/local/lib/sectop
 BIN=/usr/local/bin/sectop
 UNIT_DIR=/etc/systemd/system
-UNITS=(sectop-net.service sectop.service sectop-whois.socket sectop-whois@.service sectop-user@.service sectop-home@.service sectop-ids.service)
+UNITS=(sectop-net.service sectop.service sectop-whois.socket sectop-whois@.service sectop-user@.service sectop-home@.service sectop-ids.service sectop-lanwatch.service)
 SYSUSERS=/etc/sysusers.d/sectop.conf
 CONF=/etc/sectop
 SETUID_LIST=$CONF/setuid-known.txt
@@ -39,7 +39,7 @@ relabel() { if command -v restorecon >/dev/null; then restorecon -R "$@"; fi; }
 
 remove() {
   systemctl disable --now sectop.service sectop-net.service sectop-whois.socket \
-    sectop-ids.service >/dev/null 2>&1 || true
+    sectop-ids.service sectop-lanwatch.service >/dev/null 2>&1 || true
   local inst
   for inst in $(systemctl list-units --all --plain --no-legend 'sectop-user@*.service' \
                   'sectop-home@*.service' | awk '{print $1}'); do
@@ -56,8 +56,10 @@ remove() {
   rm -rf "$DEST"
   rm -f "$SYSUSERS"
   log "removed: units, $DEST, $BIN, $SYSUSERS"
-  log "kept: $CONF (config, lists, lan.key); users sectop, sectop-net, sectop-home, sectop-ids and groups sectop, sectop-feed"
+  log "kept: $CONF (config, lists, lan.key); users sectop, sectop-net, sectop-home, sectop-ids,"
+  log "  sectop-lanwatch and groups sectop, sectop-feed"
   log "  (by hand: userdel sectop; userdel sectop-net; userdel sectop-home; userdel sectop-ids;"
+  log "  userdel sectop-lanwatch;"
   log "  groupdel sectop; groupdel sectop-feed; the desktop user: setfacl -R -x u:sectop-home"
   log "  on its home)"
 }
@@ -149,7 +151,7 @@ install_users() {  # $1 = admin (only member of group sectop added here)
   mv "$SYSUSERS.tmp" "$SYSUSERS"
   relabel "$SYSUSERS"
   systemd-sysusers "$SYSUSERS"
-  log "users: $(id sectop), $(id sectop-net), $(id sectop-home)"
+  log "users: $(id sectop), $(id sectop-net), $(id sectop-home), $(id sectop-lanwatch)"
 }
 
 put_default() {    # $1 = watch | posture: deploy/$1.toml -> $CONF/$1.toml when missing
@@ -286,9 +288,12 @@ install_units() {  # $1 = desktop user: its user helper + home watch
     log "$inst stopped + disabled (desktop user is now $1)"
   done
   ids_helper
-  systemctl enable sectop-net.service sectop.service sectop-whois.socket "$helper" "$watch" >/dev/null
-  systemctl restart sectop-net.service sectop.service sectop-whois.socket "$helper" "$watch"
-  for u in sectop-net.service sectop.service sectop-whois.socket "$helper" "$watch"; do
+  # sectop-lanwatch before the collector restarts: its first file is there sooner
+  systemctl enable sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket \
+    "$helper" "$watch" >/dev/null
+  systemctl restart sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket \
+    "$helper" "$watch"
+  for u in sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket "$helper" "$watch"; do
     if systemctl is-active --quiet "$u"; then
       log "$u active"
     else
@@ -387,6 +392,7 @@ main() {
     log "UI: $user is new in group sectop: log out and in once, then: sectop"
   fi
   log "check: systemd-analyze security sectop.service sectop-net.service sectop-whois@x.service"
+  log "       systemd-analyze security sectop-ids.service sectop-lanwatch.service"
   log "       systemd-analyze security sectop-user@$desktop.service sectop-home@$desktop.service"
   if [[ ! -e $CONF/lan-known.txt ]]; then
     log "lan box: on your own network, its router as trusted once: sudo ./install.sh --lan-accept"

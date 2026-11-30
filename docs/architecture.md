@@ -623,6 +623,9 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
                          -> /run/sectop-home/<daily>/report.json
     sectop-ids           user sectop-ids, group sectop-feed + suricata (eve.json, read
                          only), no caps, no network -> /run/sectop-ids/summary.json
+    sectop-lanwatch      user sectop-lanwatch, group sectop-feed, CAP_NET_RAW only,
+                         receive-only packet socket on the uplink, no IP socket
+                         -> /run/sectop-lanwatch/devices.json
     sectop (UI)          admin user, no sudo, group sectop: reads /run/sectop/state.json
 
 - Collector = system service started by systemd, not from my login. loginuid stays
@@ -657,6 +660,17 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
   `/etc/sectop/lan-known.txt` (root:sectop 0640), written only by root
   (`install.sh --lan-accept`, as `--home-accept`): the collector stays without a
   writable state on disk.
+- LAN devices (2026-11-30, step L1, docs/modules/lan.md): seeing the other devices needs
+  raw frames (CAP_NET_RAW), so a unit of its own, `sectop-lanwatch.service`, holds that
+  capability and nothing else; the collector stays without capabilities. Passive only
+  (NIST SP 800-115 s.4, the arpwatch precedent): one AF_PACKET socket opened with
+  protocol 0, a classic BPF filter attached + locked (SO_LOCK_FILTER), then bound to the
+  uplink; this host's own frames dropped (PACKET_IGNORE_OUTGOING + the filter's packet
+  type test). `RestrictAddressFamilies=AF_PACKET AF_NETLINK` + `IPAddressDeny=any`: it
+  cannot open an IP socket. Parsing of hostile frames happens in this process only, with
+  every length checked (core/lanparse.py); the collector validates its file again. MACs
+  of devices stay on this machine, in /run (Ghaith 2026-11-29: shown in the device
+  detail); no Wi-Fi name in the file.
 - Output: `RuntimeDirectory=sectop`, mode 0750 -> `/run/sectop/state.json` (write +
   rename). The admin in group `sectop`, read only. File, not socket: one-way, less code.
   Written after every collect and every 5 s. No update for 3 x `interval` of the state

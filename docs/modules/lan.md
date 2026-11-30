@@ -5,7 +5,8 @@ answer for it, does a second DHCP server hand out addresses. Two of the four red
 of step 11 (design 2026-11-24: tunnel leak, rogue DHCP, router MAC change, scan of this
 laptop; the other two are Suricata rules, docs/modules/ids.md).
 Code: modules/lan/__init__.py (collector), core/lan.py (reading, ids, accept),
-core/idsd.py + core/eve.py (DHCP answers counted by sectop-ids.service).
+core/idsd.py + core/eve.py (DHCP answers counted by sectop-ids.service),
+core/lanwatch.py + core/lanparse.py (devices: sectop-lanwatch.service, below).
 Tests: tests/test_lan.py.
 
 ## What it can see (and cannot)
@@ -96,6 +97,65 @@ at its next collect.
 | dhcp | servers that answered in the last 24 h: last, 24 h, hour, where (interface), server, is (the router / this host / fine (config) / NOT the router / NOT this host / before this network / another network) |
 
 Header: `Wi-Fi <id8>: router accepted | DHCP <n> server(s)`; `CHANGED` / `ROGUE` when red.
+
+## Devices: the lan listener (sectop-lanwatch.service, step L1)
+
+Who is on the network, from what devices say to everyone (passive discovery, NIST SP
+800-115 s.4; the arpwatch precedent). Listen only: never a frame sent.
+Code: core/lanwatch.py (socket, filter, device list, file), core/lanparse.py (parsers).
+Tests: tests/test_lanwatch.py (filter in an interpreter and, as root, in the kernel on
+`lo`), tests/test_lanparse.py (every protocol, odd frames, 4000 mutated frames).
+The lan box shows it from step L2; until then: the file below.
+
+- Socket: AF_PACKET on the uplink only (same choice as above: never a tunnel or a
+  bridge), protocol 0 until the filter is attached and locked, then bound. A new socket
+  and a new device list when the uplink device, router, subnet or Wi-Fi name changes
+  (checked every 5 s; the Wi-Fi name only as a hash, in memory).
+- Kernel filter (classic BPF, core/lanwatch.py `_program`): this host's own frames
+  dropped (packet type OUTGOING, and PACKET_IGNORE_OUTGOING); ARP; IPv4 UDP 67 / 68
+  (DHCP, also unicast to this host); IPv4 UDP sent to a group address on 137, 1900,
+  3702, 5353, 5355; IPv6 sent to a group address: ICMPv6 133..136, UDP on those ports.
+  Fragments, TCP and everything else stay in the kernel. This host's own traffic (the
+  tunnel, the browser) never reaches the process.
+- At most 2000 frames parsed per second (a broadcast storm), `CPUQuota=20%`,
+  `MemoryMax=64M`.
+
+| protocol | what it gives |
+|---|---|
+| ARP | address <-> MAC of every device that asks for an address (most ask for the router); gratuitous ARP; ARP sender != frame sender |
+| DHCP (67 / 68) | client (chaddr, not the frame sender): host name (option 12), FQDN (81), vendor class (60, e.g. `android-dhcp-14`), parameter list (55, an OS fingerprint), requested address; server: who answers (frame MAC + address, option 54), the address given (ACK) |
+| mDNS (5353) | host name (A / AAAA for its own address), instance names (`Living Room TV`), model (TXT `md` / `model` / `am` / `ty`), service types (`_googlecast._tcp`), what it asks for, names it answers for |
+| SSDP (1900) | SERVER header (OS / UPnP stack), LOCATION host:port (an open HTTP port), device / service types (`InternetGatewayDevice` = UPnP on the router) |
+| NetBIOS-NS (137) | names a device registers (host, workgroup), names asked, positive answers |
+| LLMNR (5355) | names asked (`wpad`), names answered |
+| WS-Discovery (3702) | Hello / Probe: device types (`NetworkVideoTransmitter` = an IP camera, printers, computers), XAddrs host:port. Regular expressions on 4 KiB, never an XML parser |
+| ICMPv6 | router advertisements (sender, lifetime, prefixes, DNS servers), NS / NA / DAD addresses |
+
+File: `/run/sectop-lanwatch/devices.json` (0640 sectop-lanwatch:sectop-feed, dir 0750;
+replaced whole, every 2 s when something changed, else every 30 s):
+- `up` (dev, gw, subnet) or null + `note`; `since` = this network's list started
+- `stats`: frames, parsed, bad, skipped (rate), kernel packets / drops, per protocol
+- `devices` (max 256, newest first; the oldest goes): mac, random (locally administered
+  bit), first, last, n, how (per protocol), ips (max 8, also other subnets: a guest
+  network whose broadcasts reach this one), ip6, names [name, how], info (model, server,
+  location, vendor, prl, workgroup, wsd), tags, asks
+- `rules` (counters for step L3's rules): flips (an address with 2+ MACs), garp (per MAC:
+  last hour, most in 60 s), mismatch (ARP sender != frame sender), dhcp_servers,
+  dhcp_discover (per minute: count, distinct MACs; now and max of the last hour),
+  answers (per device + protocol: names answered, with the address), ra (router
+  advertisements per sender)
+
+Names from the network are hostile: control / format characters (bidi, zero width)
+removed, max 64 characters, max 16 per device. The UI sanitizes again.
+
+Limits:
+- Only what reaches this laptop: broadcasts, multicasts, ARP. A quiet device (asleep, no
+  broadcast) is not seen; a device behind client isolation is seen only through what the
+  router passes on (some routers pass a guest Wi-Fi's mDNS / SSDP to the main one, but
+  not its ARP replies). The router's client list stays the full list.
+- A phone with a random MAC per network shows as a new device when it changes its MAC.
+- Kept since the network came up (or the unit started): /run, gone at reboot. The
+  accepted device list (step L2) is the lasting part.
 
 ## Limits
 
