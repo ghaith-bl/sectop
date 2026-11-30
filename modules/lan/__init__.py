@@ -26,8 +26,17 @@ landev.py checks every field): row "devices" in the lan box and the devices box,
 MAC, addresses, names, model, how seen, its port scan, the scan commands for its address.
 My devices per network: /etc/sectop/lan-devices.txt (ids only, root:sectop 0640,
 `sudo ./install.sh --lan-devices-accept`): a device not in it on a network that has a
-list = yellow (new), no alert. MACs of devices are shown in the devices box detail only
+list = yellow (new; step L3: one alert per network). MACs only in the devices box detail
 (local, Ghaith 2026-11-29); never the router's MAC elsewhere, never a Wi-Fi name.
+
+Attack rules (step L3, 2026-11-30): core/lanrules.py turns the listener's counters into
+signs of an attack (MITRE ATT&CK mapped): ARP spoofing of the router or of a device, a
+DHCP server that is not the router, DHCP starvation, name poisoning (Responder-type),
+rogue IPv6 router adverts, a flood of MACs; here also new devices on a network with my
+list, Suricata alerts whose source is a LAN device, risky open services from the last
+port scan. Red = act now (alert), yellow = look at it (alert, or row only where said).
+The rules box lists every hit (enter: why, what to check, source), the devices box marks
+the device (column signs), the help (?) lists every rule.
 
 Sources: core/lan.py (/proc/net/route, /proc/net/arp, /proc/net/fib_trie, the Wi-Fi name
 through nl80211), /etc/sectop/lan.key + lan-known.txt (root-owned, read again when they
@@ -45,9 +54,10 @@ import pwd
 import re
 import time
 
-from core import lan, landev, oui, statefile
+from core import lan, landev, lanrules, oui, statefile
 from core.config import ConfigError
 from core.module import box_ref
+from modules import ids as idsmod
 
 NAME = "lan"
 INTERVAL = 5.0
@@ -73,9 +83,18 @@ RISK_SEV = {"high": "warn", "medium": "info", "info": "ok"}
 _TAG = re.compile(r"[0-9a-f]{16}")
 _PORT = re.compile(r"(tcp|udp)/\d{1,5}")
 RANK = {"crit": 3, "warn": 2, "info": 1, "ok": 0}
-DEV_COLUMNS = ["last", "address", "name", "maker", "how", "is"]
-DEV_TYPES = ["age", "text", "text", "text", "text", "text"]
+DEV_COLUMNS = ["last", "address", "name", "maker", "how", "is", "signs"]
+DEV_TYPES = ["age", "text", "text", "text", "text", "text", "text"]
 THOROUGH_CMD = "sudo tools/lan-scan.py --thorough"
+RULE_COLUMNS = ["last", "rule", "ATT&CK", "what"]
+RULE_TYPES = ["age", "text", "text", "text"]
+RULE_HOLD = 600.0                # a rule's state check: its counters look back an hour
+MAX_RULE_CHECKS = 30
+MAX_GROUPS = 200
+SHORT = {"arp_router": "arp", "arp_flip": "arp", "arp_claims": "arp", "garp_burst": "arp",
+         "arp_forged": "arp", "dhcp_server": "dhcp", "dhcp_starve": "dhcp",
+         "name_poison": "names", "ra_rogue": "ipv6", "name_change": "name",
+         "ids_signs": "ids", "new_device": "new", "risky_ports": "ports"}
 
 
 class Session:
@@ -107,6 +126,9 @@ class State:
         self.devices, self.devices_owner, self.oui_paths = devices, devices_owner, oui_paths
         self.devs, self.devs_m, self.devs_note = None, None, ""
         self.known_devices, self.kdev, self.kdev_m, self.kdev_note = known_devices, {}, (), ""
+        self.groups = []                # ids alert groups (sources: LAN devices' signs)
+        self.rule_n = {}                # check key -> count reported (n = new ones)
+        self.new_seen = {}              # network id -> NEW device ids already counted
 
 
 def _ips(v) -> set:
@@ -248,7 +270,7 @@ def check_dhcp(items) -> list:
 def load_summary(st: State) -> None:
     m = _mtime(st.summary)
     if not m:
-        st.sum_m, st.dhcp = None, []
+        st.sum_m, st.dhcp, st.groups = None, [], []
         st.sum_note = "no ids summary: DHCP not watched (Suricata / sectop-ids off?)"
         return
     if m == st.sum_m:
@@ -258,9 +280,24 @@ def load_summary(st: State) -> None:
         if not isinstance(d, dict):
             raise ValueError("not an object")
         st.dhcp, st.sum_note, st.sum_m = check_dhcp(d.get("dhcp")), "", m
+        st.groups = check_groups(d.get("groups"))
     except (statefile.StateError, ValueError) as e:
-        st.sum_m, st.dhcp = None, []
+        st.sum_m, st.dhcp, st.groups = None, [], []
         st.sum_note = f"ids summary (dhcp): {e}"[:200]
+
+
+def check_groups(items) -> list:
+    """The summary's alert groups (modules/ids checks): only what the devices box needs.
+    A bad group is dropped (the ids box reports the file)."""
+    out = []
+    for i, g in enumerate(items[:MAX_GROUPS] if isinstance(items, list) else []):
+        try:
+            g = idsmod.check_group(g, f"groups[{i}]")
+        except ValueError:
+            continue
+        if g["src"] and g["n24"]:
+            out.append(g)
+    return out
 
 
 def router_tag(mac: str) -> str:
@@ -402,18 +439,34 @@ def _maker(st: State, mac: str) -> tuple:
     return (oui.short(name) if name else "?"), oui.describe(mac, st.oui_paths)
 
 
-def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list) -> tuple:
-    """-> (rows, counts {seen, mine, new}, has list)."""
+def _worse(a: str, b: str) -> str:
+    return a if RANK.get(a, 0) >= RANK.get(b, 0) else b
+
+
+def ids_signs(st: State, d: dict) -> list:
+    """Suricata alert groups whose source is one of this device's addresses, worst first."""
+    mine = set(d["ips"]) | set(d["ip6"])
+    gs = [g for g in st.groups if g["src"] in mine]
+    return sorted(gs, key=lambda g: (-RANK.get(g["sev"], 0), -g["last"]))
+
+
+def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list, signs=None,
+                router_mac=None) -> tuple:
+    """-> (rows, counts {seen, mine, new}, has list, ids findings, NEW device ids).
+    signs: MAC -> rule findings on that device (core/lanrules.py). router_mac: the
+    router's trusted MAC; another device with the router's address is not the router."""
+    signs = signs or {}
     try:
         net = ipaddress.IPv4Network(s.up.subnet) if s.up.subnet else None
     except ValueError:
         net = None
     mine = {did: date for (n, did), date in st.kdev.items() if n == nid}
     scanned = {d["ip"]: d for d in scan_devs}
-    rows, n_mine, n_new = [], 0, 0
+    rows, n_mine, n_new, ids_found, new_ids = [], 0, 0, [], []
     for d in sorted(st.devs.devices, key=lambda d: d["last"], reverse=True):
         did = lan.mac_id(key, d["mac"])
-        router = s.up.gw in d["ips"]
+        claims_gw = s.up.gw in d["ips"]
+        router = claims_gw and (router_mac is None or d["mac"] == router_mac)
         here = [ip for ip in d["ips"] if _in(ip, net)]
         other = [ip for ip in d["ips"] if not _in(ip, net)]
         addr = (here or other or d["ip6"] or ["-"])[0]
@@ -425,6 +478,7 @@ def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list) -> tuple:
             status = {"k": "status", "v": f"in my devices list ({mine[did] or 'no date'})"}
         elif mine:
             n_new += 1
+            new_ids.append(did)
             is_, sev = "NEW", "warn"
             status = {"k": "status", "v": "NEW on this network: not in my devices list. "
                       "Mine: " + landev.ACCEPT_DEVICES + " (tty3); not mine: the router's "
@@ -435,12 +489,35 @@ def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list) -> tuple:
                       + landev.ACCEPT_DEVICES + " (tty3)", "sev": "info"}
         if router:
             is_ = "router" + ("" if is_ in ("seen", "mine") else f", {is_}")
+        elif claims_gw:
+            is_ += ", claims router"
         if other and not here:
             is_ += ", other net"
-        detail = [status,
-                  {"k": "device id", "v": did[:8] + " (HMAC of the MAC with lan.key)"},
-                  {"k": "MAC", "v": d["mac"]},
-                  {"k": "maker", "v": maker_line}]
+        detail = [status]
+        tags = set()                     # the signs column: rules that hit this device
+        for f in signs.get(d["mac"], [])[:6]:
+            detail.append({"k": f"sign {SHORT.get(f['rule'], f['rule'])}",
+                           "v": f"{lanrules.RULES[f['rule']]['title']}: {f['what']} "
+                                "(rules box)", "sev": f["sev"]})
+            tags.add(SHORT.get(f["rule"], f["rule"]))
+            sev = _worse(f["sev"], sev)
+        gs = ids_signs(st, d)
+        if gs:
+            worst = gs[0]["sev"]
+            n24 = sum(g["n24"] for g in gs)
+            ids_found.append((d, did, gs))
+            detail.append({"k": "sign ids", "v": f"{n24} Suricata alert(s) in 24 h from "
+                           f"this device, {len(gs)} rule(s) (ids box, w = whois)",
+                           "sev": worst if worst in ("crit", "warn") else "info"})
+            for g in gs[:3]:
+                detail.append({"k": f"  {g['sev']}", "v": f"{g['sig']} ({g['n24']}x)"[:120],
+                               "sev": g["sev"] if g["sev"] in ("crit", "warn") else "info"})
+            if worst in ("crit", "warn"):
+                tags.add("ids")
+                sev = _worse(worst, sev)
+        detail += [{"k": "device id", "v": did[:8] + " (HMAC of the MAC with lan.key)"},
+                   {"k": "MAC", "v": d["mac"]},
+                   {"k": "maker", "v": maker_line}]
         if here or other:
             detail.append({"k": "addresses", "v": ", ".join(here + other)})
         if other:
@@ -487,9 +564,11 @@ def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list) -> tuple:
         else:
             detail.append({"k": "scan", "v": "no IPv4 address seen yet"})
         rows.append({"cells": [f"{d['last']:.3f}", addr, name[:40], cell_maker[:24],
-                               ",".join(sorted(d["how"])), is_],
-                     "sev": sev, "id": did[:16], "detail": detail[:40]})
-    return rows, {"seen": len(rows), "mine": n_mine, "new": n_new}, bool(mine)
+                               ",".join(sorted(d["how"])), is_,
+                               ",".join(sorted(tags)) or "-"],
+                     "sev": sev, "id": did[:16], "detail": detail[:48]})
+    return (rows, {"seen": len(rows), "mine": n_mine, "new": n_new}, bool(mine), ids_found,
+            new_ids)
 
 
 # --- the look -------------------------------------------------------------------------------
@@ -528,21 +607,56 @@ def own_item(s) -> dict:
     return {"k": "this laptop", "v": f"{', '.join(mine[:2])}{more} on {s.up.dev}"}
 
 
-def devices_item(st: State, s, key: bytes, nid: str, scan_devs: list, now: float) -> tuple:
-    """Row "devices" of the lan box + the devices box rows."""
+def who_of(st: State, s, key: bytes, router_mac=None):
+    """who(mac) -> "device <id8> (<address>)": how rules name a device (never its MAC).
+    The router's address only for the router's MAC (another one may claim it)."""
+    try:
+        net = ipaddress.IPv4Network(s.up.subnet) if s.up.subnet else None
+    except ValueError:
+        net = None
+    addrs = {}
+    for d in st.devs.devices:
+        ips = [ip for ip in d["ips"] if ip != s.up.gw or d["mac"] == router_mac]
+        here = [ip for ip in ips if _in(ip, net)]
+        a = (here or ips or d["ip6"] or [""])[0]
+        if a:
+            addrs[d["mac"]] = a
+
+    def who(mac: str) -> str:
+        a = addrs.get(mac)
+        return f"device {lan.mac_id(key, mac)[:8]}" + (f" ({a})" if a else "")
+    return who
+
+
+def devices_item(st: State, s, key: bytes, nid: str, scan_devs: list, now: float,
+                 router_mac=None, rogue=()) -> tuple:
+    """Row "devices" of the lan box + the devices box rows + the rule parts (None when the
+    listener's list is not usable): (findings, ids findings, NEW device ids, has list)."""
     d = st.devs
     if d is None:
         if st.devs_note:
-            return {"k": "devices", "v": "list not read (note below)", "sev": "warn"}, []
+            return {"k": "devices", "v": "list not read (note below)", "sev": "warn"}, [], None
         return {"k": "devices", "v": "no list: sectop-lanwatch.service not running "
-                                     "(sudo ./install.sh)", "sev": "info"}, []
+                                     "(sudo ./install.sh)", "sev": "info"}, [], None
     if now - d.ts > landev.STALE:
         return {"k": "devices", "v": f"list {now - d.ts:.0f} s old: systemctl status "
-                                     "sectop-lanwatch", "sev": "warn"}, []
+                                     "sectop-lanwatch", "sev": "warn"}, [], None
     if d.up != s.up:
         return {"k": "devices", "v": "the listener is still on the network before "
-                                     "(a few seconds)", "sev": "info"}, []
-    rows, c, has_list = device_rows(st, s, key, nid, scan_devs)
+                                     "(a few seconds)", "sev": "info"}, [], None
+    mine = {did for (n, did) in st.kdev if n == nid}
+    mine_macs = {x["mac"] for x in d.devices if lan.mac_id(key, x["mac"]) in mine}
+    findings = lanrules.evaluate(d.rules, d.devices, s.up, router_mac, now,
+                                 who_of(st, s, key, router_mac), dhcp_ok=st.dhcp_ok,
+                                 skip_servers=rogue,
+                                 mine=mine_macs, since=d.since,
+                                 evicted=d.stats.get("evicted", 0))
+    signs = {}
+    for f in findings:
+        for m in f["macs"]:
+            signs.setdefault(m, []).append(f)
+    rows, c, has_list, ids_found, new_ids = device_rows(st, s, key, nid, scan_devs, signs,
+                                                        router_mac)
     since = st.clock(d.since) if d.since else "?"
     v = f"{c['seen']} seen since {since}"
     if has_list:
@@ -553,7 +667,105 @@ def devices_item(st: State, s, key: bytes, nid: str, scan_devs: list, now: float
         sev = "info"
     if d.note:
         v += f"; listener: {d.note}"
-    return {"k": "devices", "v": v, "sev": sev}, rows
+    return {"k": "devices", "v": v, "sev": sev}, rows, (findings, ids_found, new_ids, has_list)
+
+
+def _subject(f: dict, key: bytes, id8: str) -> str:
+    if f["subject"] == "net":
+        return id8
+    if lan.MAC_RE.fullmatch(f["subject"]):
+        return lan.mac_id(key, f["subject"])[:8]
+    return f["subject"]
+
+
+def _rule_detail(rule: str, what: str, sev: str, lines, alert: bool) -> list:
+    r = lanrules.RULES[rule]
+    out = [{"k": "rule", "v": f"{r['title']} ({r['attack']})"},
+           {"k": "what", "v": what, "sev": sev}]
+    out += [{"k": k, "v": v} for k, v in lines]
+    out += [{"k": "colour", "v": r["colour"]}, {"k": "why", "v": r["why"]},
+            {"k": "check", "v": r["check"]}, {"k": "source", "v": r["source"]},
+            {"k": "alert", "v": "yes (alerts view)" if alert else "no: row only"}]
+    return out
+
+
+def rule_rows(st: State, key: bytes, nid: str, parts: tuple, scan_devs: list) -> tuple:
+    """The rules box rows + the checks of the rules (step L3). -> (rows, checks)."""
+    findings, ids_found, new_ids, has_list = parts
+    id8 = nid[:8]
+    rows, checks, live = [], [], set()
+
+    def add(ck: str, f: dict, attack: str):
+        rows.append({"cells": [f"{f['last']:.3f}", f["rule"], attack, f["what"][:100]],
+                     "sev": f["sev"], "id": ck,
+                     "detail": _rule_detail(f["rule"], f["what"], f["sev"], f["lines"],
+                                            f["alert"])[:40]})
+
+    def alert(ck: str, f: dict, n: int):
+        r = lanrules.RULES[f["rule"]]
+        if len(checks) >= MAX_RULE_CHECKS:
+            return
+        text = "; ".join(f"{k}: {v}" for k, v in f["lines"])
+        checks.append({"key": ck, "sev": f["sev"], "title": f"LAN: {f['what']}"[:160],
+                       "detail": f"{r['title']} ({r['attack']}). {text}"[:300], "n": n,
+                       "hold": RULE_HOLD, **box_ref("rules", ck), "why": r["why"],
+                       "check": r["check"]})
+
+    for f in findings:
+        ck = f"{f['rule']}:{_subject(f, key, id8)}"
+        if ck in live:
+            continue                                # same rule + subject: the worst kept
+        live.add(ck)
+        add(ck, f, lanrules.RULES[f["rule"]]["attack"])
+        if f["alert"]:
+            prev = st.rule_n.get(ck, 0)
+            st.rule_n[ck] = f["n"]
+            alert(ck, f, f["n"] - prev if f["n"] >= prev else f["n"])
+    for d, did, gs in ids_found:                    # alerts: the ids box has them
+        worst = gs[0]["sev"]
+        addr = next((g["src"] for g in gs), "")
+        f = {"rule": "ids_signs", "sev": worst if worst in ("crit", "warn") else "info",
+             "what": f"device {did[:8]} ({addr}): {sum(g['n24'] for g in gs)} Suricata "
+                     f"alert(s) in 24 h, {len(gs)} rule(s)",
+             "lines": [(g["sev"], f"{g['sig']} ({g['n24']}x)"[:120]) for g in gs[:5]],
+             "last": max(g["last"] for g in gs), "alert": False}
+        add(f"ids_signs:{did[:8]}", f, lanrules.RULES["ids_signs"]["attack"])
+    if has_list and new_ids:
+        ck = f"new_device:{id8}"
+        live.add(ck)
+        before = st.new_seen.get(nid, set())
+        f = {"rule": "new_device", "sev": "warn",
+             "what": f"{len(new_ids)} new device(s) on network {id8} (devices box: NEW)",
+             "lines": [("device ids", ", ".join(x[:8] for x in new_ids[:8]))],
+             "last": max((x["last"] for x in st.devs.devices), default=0.0), "alert": True}
+        add(ck, f, "inventory")
+        alert(ck, f, len(set(new_ids) - before))
+        st.new_seen[nid] = set(new_ids)
+    else:
+        st.new_seen.pop(nid, None)
+    high = [(d["ip"], r) for d in scan_devs for r in d["risks"] if r[0] == "high"]
+    if high:
+        f = {"rule": "risky_ports", "sev": "warn",
+             "what": f"{len(high)} high-risk open service(s) in the last port scan "
+                     "(ports box)",
+             "lines": [(ip, f"{where}: {what}"[:120]) for ip, (_, where, what, _) in high[:5]],
+             "last": max(d["when"] for d in scan_devs), "alert": False}
+        add(f"risky_ports:{id8}", f, lanrules.RULES["risky_ports"]["attack"])
+    st.rule_n = {k: v for k, v in st.rule_n.items() if k in live}
+    rows.sort(key=lambda r: (-RANK.get(r["sev"], 0), -float(r["cells"][0])))
+    return rows, checks
+
+
+def rules_help() -> dict:
+    """The rules for the help (?): every rule, its colour and ATT&CK technique."""
+    items = []
+    for rid, r in lanrules.RULES.items():
+        c = r["colour"]
+        sev = "crit" if c.startswith("red") else ("warn" if c.startswith("yellow") else "info")
+        items.append({"k": rid, "v": f"{r['title']} ({r['attack']}): {c}", "sev": sev})
+    return {"id": "lan_rules", "title": "lan rules  attack signs on this network (MITRE "
+                                        "ATT&CK); red = act now, yellow = look at it",
+            "type": "kv", "items": items, "width": "help"}
 
 
 def _session(st: State, nid: str, now: float) -> Session:
@@ -581,6 +793,7 @@ def collect(st: State, ctx) -> dict:
     notes = [n for n in s.notes + [st.files_note, st.sum_note, st.kdev_note, st.devs_note] if n]
     status_sev = "ok"
     accepted = {}
+    router_mac = None                   # the router's MAC when trusted (rules need it)
 
     if s.up is None:
         items.append({"k": "network", "v": "none: no default route", "sev": "info"})
@@ -627,6 +840,8 @@ def collect(st: State, ctx) -> dict:
         # trusted now: accepted for this network, else the first one seen (an accept during
         # the run turns a changed one white)
         trusted = set(accepted) or {sess.first_mid}
+        if s.gw_mac and lan.mac_id(key, s.gw_mac) in trusted:
+            router_mac = s.gw_mac.lower()
         bad = sum(1 for m in sess.macs if m not in trusted)
         items.append({"k": "MACs seen", "v": f"{len(sess.macs)} this session, {bad} not trusted",
                       "sev": "crit" if bad else "ok"})
@@ -653,13 +868,14 @@ def collect(st: State, ctx) -> dict:
             status_sev = "info"
         summary = f"{kind} {id8}: router {state}"
 
-    rows, rogue = [], 0
+    rows, rogue, rogue_ips = [], 0, set()
     for g in sorted(st.dhcp, key=lambda g: g["last"], reverse=True):
         what, sev = judge(g, s, st.since, st.dhcp_ok)
         k = (g["iface"], g["server"])
         last, n24 = st.dhcp_seen.get(k, (None, 0))
         if sev == "crit":
             rogue += 1
+            rogue_ips.add(g["server"])          # the listener's rule: no second alert
             if last is None or g["last"] > last:
                 checks.append({
                     "key": f"dhcp_rogue:{g['iface'] or 'none'}:{g['server']}", "sev": "crit",
@@ -703,20 +919,38 @@ def collect(st: State, ctx) -> dict:
                           "sev": "warn" if nh else ("info" if nm else "ok")})
     if st.ports_note:
         notes.append(st.ports_note)
-    dev_panel, dev_new = [], 0
+    dev_panel, dev_new, rule_panel = [], 0, []
     if s.up is not None:
-        item, dev_panel = devices_item(st, s, key, nid, scan[2] if scan else [], now)
+        item, dev_panel, parts = devices_item(st, s, key, nid, scan[2] if scan else [], now,
+                                              router_mac, rogue_ips)
         items.append(item)
-        dev_new = sum(1 for r in dev_panel if r["sev"] == "warn")
+        dev_new = sum(1 for r in dev_panel if "NEW" in r["cells"][5])
+        if parts is None:
+            items.append({"k": "attack rules", "v": "not watched: no usable device list "
+                                                    "(row devices)", "sev": "info"})
+        else:
+            rule_panel, rchecks = rule_rows(st, key, nid, parts, scan[2] if scan else [])
+            checks += rchecks
+            nc = sum(1 for r in rule_panel if r["sev"] == "crit")
+            nw = sum(1 for r in rule_panel if r["sev"] == "warn")
+            v = (f"{nc} red, {nw} yellow (rules box)" if nc or nw else
+                 f"{len(lanrules.RULES) - 1} watched, none hit (help ?: the list)")
+            if router_mac is None:
+                v += "; router MAC not known yet: router rules wait"
+            items.append({"k": "attack rules", "v": v,
+                          "sev": "crit" if nc else ("warn" if nw else "ok")})
     items.append({"k": "DHCP 24 h", "v": f"{len(st.dhcp)} server(s), {rogue} rogue"
                   if not st.sum_note else "not watched (no ids summary)",
                   "sev": "crit" if rogue else ("info" if st.sum_note else "ok")})
     for n in notes:
         items.append({"k": "note", "v": n, "sev": "warn"})
 
-    if checks:
+    worst = max((RANK[c["sev"]] for c in checks), default=0)
+    rule_warn = any(r["sev"] == "warn" for r in rule_panel)
+    if worst >= RANK["crit"]:
         status = "crit"
-    elif any(n for n in s.notes + [st.files_note]) or dev_new:
+    elif worst >= RANK["warn"] or any(n for n in s.notes + [st.files_note]) or dev_new \
+            or rule_warn:
         status = "warn"
     elif status_sev == "info" or st.sum_note:
         status = "info"
@@ -725,6 +959,11 @@ def collect(st: State, ctx) -> dict:
     summary += f" | DHCP {len(st.dhcp)} server(s)" + (f", {rogue} ROGUE" if rogue else "")
     if dev_panel:
         summary += f" | {len(dev_panel)} device(s)" + (f", {dev_new} NEW" if dev_new else "")
+    if rule_panel:
+        nc = sum(1 for r in rule_panel if r["sev"] == "crit")
+        nw = sum(1 for r in rule_panel if r["sev"] == "warn")
+        if nc or nw:
+            summary += f" | rules {nc} red, {nw} yellow"
     panels = [
         {"id": "lan", "title": "lan  this network: router, its MAC, DHCP", "type": "kv",
          "items": items},
@@ -738,11 +977,18 @@ def collect(st: State, ctx) -> dict:
                                                  "names, ports, scan commands)",
                        "type": "table", "columns": list(DEV_COLUMNS),
                        "types": list(DEV_TYPES), "rows": dev_panel})
+    if rule_panel:
+        panels.append({"id": "rules", "title": f"rules  attack signs on this network: "
+                                               f"{len(rule_panel)} (enter: why, what to "
+                                               "check)",
+                       "type": "table", "columns": list(RULE_COLUMNS),
+                       "types": list(RULE_TYPES), "rows": rule_panel})
     if port_panel:
         panels.append({"id": "ports", "title": f"ports  last port scan of this network: "
                                                f"{len(port_panel)} device(s) (enter: what is "
                                                "open, what to do)",
                        "type": "table", "columns": list(PORT_COLUMNS),
                        "types": list(PORT_TYPES), "rows": port_panel})
+    panels.append(rules_help())
     return {"v": 2, "status": status, "summary": summary, "panels": panels, "events": [],
             "checks": checks[:50]}

@@ -6,8 +6,9 @@ of step 11 (design 2026-11-24: tunnel leak, rogue DHCP, router MAC change, scan 
 laptop; the other two are Suricata rules, docs/modules/ids.md).
 Code: modules/lan/__init__.py (collector), core/lan.py (reading, ids, accept),
 core/idsd.py + core/eve.py (DHCP answers counted by sectop-ids.service),
-core/lanwatch.py + core/lanparse.py (devices: sectop-lanwatch.service, below).
-Tests: tests/test_lan.py.
+core/lanwatch.py + core/lanparse.py (devices: sectop-lanwatch.service, below),
+core/lanrules.py (attack rules, step L3, below).
+Tests: tests/test_lan.py, tests/test_landev.py, tests/test_lanrules.py.
 
 ## What it can see (and cannot)
 
@@ -107,17 +108,19 @@ accepted; the router's client list shows and blocks it.
 
 | devices box | rule |
 |---|---|
-| a device not in my list, on a network that has a list | yellow row `NEW`, lan row `N NEW` yellow, header `N NEW`; no alert (L3 adds the attack rules) |
+| a device not in my list, on a network that has a list | yellow row `NEW`, lan row `N NEW` yellow, header `N NEW`; one yellow alert per network `new_device:<id8>` (step L3, count = devices new since the last collect) |
 | no list for this network | `seen`, info hint with the accept command |
+| a device with the router's address that is not the router's MAC | `claims router` (never `router`); the accept lists it as `CLAIMS the router's address: not the router, do not accept` |
 | a device whose IPv4 is outside this subnet | `other net`: another network (a guest Wi-Fi) whose broadcasts reach this one; no scan from here |
 
 ## Boxes
 
 | box | rows |
 |---|---|
-| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), DHCP 24 h (servers, rogue), notes |
+| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), devices, attack rules (N red, M yellow / none hit / not watched), DHCP 24 h (servers, rogue), notes |
+| rules | only when a rule hits (step L3): last, rule, ATT&CK, what (the device as `device <id8> (<address>)`, never a MAC). Worst first. Enter: rule, what, its counters, colour, why, check, source, alert yes / row only |
 | ports | only when this network has a scan: one row per device: scanned, address, device (router / maker), open, risky; yellow = a high risk, white-ish info = medium. Enter: device, OS guess, scan date + plan, open ports (service, product; 16 shown, the rest in the report on the host), UDP open\|filtered count, change since the scan before (new open ports yellow), each risk with "what to do". No alert: a scan is a snapshot the owner runs, not a live event |
-| devices | from the lan listener, newest first: last seen, address (this subnet first), name (mDNS friendly / instance name, DHCP host name, NetBIOS, mDNS host, then the model), maker (OUI list; random MAC), how (protocols), is (router / mine / NEW / seen, other net). Enter: status (mine since / NEW + what to do), device id (8 hex), MAC, maker, addresses, other net, IPv6, names with how, model, server, web page (SSDP / WSD host:port), DHCP vendor / options, workgroup, announces (service types), asks for, seen (per protocol), first / last, its port scan (open, risks), the scan commands for its address (`sudo tools/lan-scan.py --ports <ip>`, `--thorough <ip>`, hardening repo, tty3) |
+| devices | from the lan listener, newest first: last seen, address (this subnet first), name (mDNS friendly / instance name, DHCP host name, NetBIOS, mDNS host, then the model), maker (OUI list; random MAC), how (protocols), is (router / mine / NEW / seen, other net, claims router), signs (rules that hit this device: arp, dhcp, names, ipv6, name, ids; the row takes the worst colour). Enter: status (mine since / NEW + what to do), signs (each rule hit, Suricata alerts from its addresses with the 3 worst rules), device id (8 hex), MAC, maker, addresses, other net, IPv6, names with how, model, server, web page (SSDP / WSD host:port), DHCP vendor / options, workgroup, announces (service types), asks for, seen (per protocol), first / last, its port scan (open, risks), the scan commands for its address (`sudo tools/lan-scan.py --ports <ip>`, `--thorough <ip>`, hardening repo, tty3) |
 | dhcp | servers that answered in the last 24 h: last, 24 h, hour, where (interface), server, is (the router / this host / fine (config) / NOT the router / NOT this host / before this network / another network) |
 
 Header: `Wi-Fi <id8>: router accepted | DHCP <n> server(s)`; `CHANGED` / `ROGUE` when red.
@@ -183,6 +186,51 @@ Limits:
 - A phone with a random MAC per network shows as a new device when it changes its MAC.
 - Kept since the network came up (or the unit started): /run, gone at reboot. The
   accepted device list (step L2) is the lasting part.
+
+## Attack rules (step L3)
+
+What a device on the LAN can do to this network and its devices, from what reaches this
+laptop (the plan of 2026-11-29: the techniques security vendors see most, MITRE ATT&CK).
+Code: core/lanrules.py (pure: counters + devices -> findings; every field of the
+listener's `rules` part checked again, bad parts dropped), modules/lan (alerts, rules
+box, device signs). The help (`?`) lists every rule with its colour.
+
+Red = act now (an attack technique plainly at work), yellow = look at it (unusual, can
+be harmless). Each hit: state check `<rule>:<device id8 | address | network id8>`, held
+10 min (the counters look back one hour), `box` = its rules box row. A device is named
+`device <id8> (<address>)`: no MAC in a row, an alert or the rules box. The router's MAC
+for the rules = the router MAC row's trusted one (accepted, else the first seen this
+run); not known yet: the rules that need it wait (lan row says so).
+
+| rule | ATT&CK | what | colour |
+|---|---|---|---|
+| arp_router | T1557.002 | another MAC claims the router's address while the router does (both within 5 min) | red |
+| arp_flip | T1557.002 | an address claimed by two MACs at the same time (a later device with an address the first left: fine, DHCP reuse) | yellow; red when one is the router's MAC |
+| arp_claims | T1557.002 | one MAC claims 3+ addresses of this subnet in the last hour | yellow; red: the router's MAC with 2+ |
+| garp_burst | T1557.002 | 10+ gratuitous ARPs in 60 s from one MAC (RFC 5227: a host announces twice; spoofing tools every 1-2 s) | yellow |
+| arp_forged | T1557.002 | ARP sender MAC != frame sender (a Wi-Fi extender / mesh node that translates MACs does this too) | yellow |
+| dhcp_server | T1557.003 | a DHCP OFFER / ACK / NAK from a MAC that is not the router's: address in this subnet or the router's address | red |
+| dhcp_server | T1557.003 | the same, server address of another network (a guest Wi-Fi's own server whose answers the router passes on?) | yellow |
+| dhcp_starve | T1557.003 | DISCOVERs from 20+ distinct MACs in one minute (last hour) | yellow; red at 60 |
+| name_poison | T1557.001 | a device answers (mDNS / LLMNR / NBNS, sent to everyone) for wpad, or for a name another active device owns, pointing it to itself (Responder) | red |
+| name_poison | T1557.001 | a device answers for many names: mDNS 10, LLMNR / NBNS 3 | yellow |
+| ra_rogue | T1557 | IPv6 router advertisement with a router lifetime from a MAC that is not the router's | red; yellow when the MAC is next to the router's (same first 5 bytes: its other interface?) |
+| ra_rogue | T1557 | lifetime 0 but a DNS server (RDNSS) from a non-router | yellow (lifetime 0 without DNS: a smart-home hub, not counted) |
+| new_device | inventory | devices not in my list on a network that has one | yellow, one alert per network |
+| name_change | inventory | a device of mine announces a second name of one kind (DHCP host name, mDNS host, NetBIOS) | yellow row, no alert |
+| mac_flood | T1557 | 20+ new MACs within 10 min (list older than that), or the listener's list full (devices pushed out) | yellow |
+| ids_signs | T1046 T1190 T1210 T1110 | Suricata alerts (ids box) whose source is the device's address: scans, exploits, brute force, malware traffic toward this laptop | the alert's own colour, on the device; no second alert (the ids box has it) |
+| risky_ports | T1190 surface | a high-risk open service in the last port scan | yellow row, no alert (a snapshot) |
+| evil_twin | T1557.004 | fake access point with my Wi-Fi name | not watched yet (step 7: Wi-Fi scan) |
+
+- Not twice: a DHCP server the Suricata rule (`dhcp_rogue`) already flags is skipped by
+  `dhcp_server`; `dhcp_ok` in the config counts for both.
+- Thresholds are sectop's own design unless a source is named; they are constants at the
+  top of core/lanrules.py.
+- Limits: only what reaches this laptop (broadcasts, multicasts, ARP, DHCP to this host).
+  LLMNR and most NBNS answers are sent to the asker only: not seen. DHCPv6 (mitm6's main
+  way) is not parsed. A spoofer that copies the router's MAC exactly is caught by the
+  router MAC rows, not here. Names and MACs are what devices claim, not proof.
 
 ## Limits
 

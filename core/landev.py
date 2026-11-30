@@ -20,7 +20,7 @@ import pwd
 import sys
 import time
 
-from core import lan, statefile
+from core import lan, lanrules, statefile
 from core.config import read_file
 from core.sanitize import display
 
@@ -43,7 +43,7 @@ ACCEPT_DEVICES = "sudo ./install.sh --lan-devices-accept"
 
 class Devices:
     """The listener's file, checked."""
-    __slots__ = ("ts", "since", "up", "note", "stats", "devices", "dropped")
+    __slots__ = ("ts", "since", "up", "note", "stats", "devices", "dropped", "rules")
 
 
 def _num(v, what: str) -> float:
@@ -139,6 +139,7 @@ def check_devices(doc) -> Devices:
     good = [x for x in (check_device(d) for d in devs[:MAX_DEVICES]) if x]
     out.dropped = min(len(devs), MAX_DEVICES) - len(good)
     out.devices = good
+    out.rules = lanrules.check_rules(doc.get("rules"))     # step L3: bad parts dropped
     return out
 
 
@@ -251,7 +252,10 @@ def accept_devices(key_path: str = lan.KEY, known_path: str = KNOWN_DEVICES,
         if did not in mine:
             new.append(did)
         addr = (d["ips"] or d["ip6"] or ["-"])[0]
-        role = " (router)" if s.up.gw in d["ips"] else ""
+        role = ""
+        if s.up.gw in d["ips"]:          # another MAC with the router's address: ARP spoofing?
+            role = (" (router)" if s.gw_mac and d["mac"] == s.gw_mac.lower() else
+                    " (CLAIMS the router's address: not the router, do not accept)")
         name = best_name(d) or "-"
         out(f"  {k:3}  {state:4}  {display(addr, width=39):15}  "
             f"{display(name, width=30):30}  {','.join(sorted(d['how']))}{role}")

@@ -110,7 +110,10 @@ class DevicesBoxTest(unittest.TestCase):
         self.assertEqual(rs[GW]["cells"][5], "router")
         self.assertEqual(rs[GUEST]["cells"][5], "NEW, other net")
         self.assertEqual(snap["status"], "warn")
-        self.assertEqual(snap["checks"], [])                  # yellow, no alert
+        # step L3: one yellow alert per network with NEW devices, n = the new ones
+        self.assertEqual([(c["key"][:11], c["sev"], c["n"]) for c in snap["checks"]],
+                         [("new_device:", "warn", 2)])
+        self.assertEqual(r.collect()["checks"][0]["n"], 0)    # the same ones: nothing new
         self.assertIn("2 NEW", snap["summary"])
         self.assertEqual(detail(rs[TV])["device id"][:8], lan.mac_id(key, TV_MAC)[:8])
 
@@ -249,6 +252,18 @@ class AcceptDevicesTest(unittest.TestCase):
         self.lines.clear()
         self.assertEqual(self.do_accept(), 0)
         self.assertIn("nothing new", self.lines[-1])
+
+    def test_router_impostor_marked(self):
+        """step L3: a device that claims the router's address is not shown as the router."""
+        self.write_key()
+        fake = arp("00:00:02:00:00:0b", 2, "00:00:02:00:00:0b", GW, "ff:ff:ff:ff:ff:ff", GW)
+        doc = lanwatch.make_doc(self.now, T0 - 200, UP, inventory(self.now, extra=[fake]), "",
+                                {})
+        statefile.write(self.devices, doc, 0o640)
+        self.assertEqual(self.do_accept("0\n"), 0)
+        text = "\n".join(self.lines)
+        self.assertEqual(text.count("(router)"), 1)
+        self.assertIn("(CLAIMS the router's address: not the router, do not accept)", text)
 
     def test_no_changes_on_no(self):
         self.write_key()
