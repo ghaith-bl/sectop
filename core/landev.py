@@ -32,7 +32,8 @@ KNOWN_DEVICES_MAX = 256 << 10
 MAX_KNOWN_DEVICES = 4000
 MAX_DEVICES = 256
 STALE = 90.0                     # the listener writes every 30 s at least
-PROTOS = ("arp", "dhcp", "mdns", "llmnr", "nbns", "ssdp", "wsd", "icmp6")
+PROTOS = ("arp", "dhcp", "mdns", "llmnr", "nbns", "ssdp", "wsd", "icmp6", "igmp", "mld", "udp",
+          "ip", "l2")
 INFO_KEYS = ("model", "server", "location", "vendor", "prl", "workgroup", "wsd", "ssdp")
 # the name shown in a table: the friendliest first
 NAME_ORDER = ("mdns name", "mdns service", "dhcp host name", "netbios", "mdns host",

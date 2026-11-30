@@ -136,11 +136,12 @@ Shown in the lan box (row `devices`) and the devices box (step L2, above).
   and a new device list when the uplink device, router, subnet or Wi-Fi name changes
   (checked every 5 s; the Wi-Fi name only as a hash, in memory).
 - Kernel filter (classic BPF, core/lanwatch.py `_program`): this host's own frames
-  dropped (packet type OUTGOING, and PACKET_IGNORE_OUTGOING); ARP; IPv4 UDP 67 / 68
-  (DHCP, also unicast to this host); IPv4 UDP sent to a group address on 137, 1900,
-  3702, 5353, 5355; IPv6 sent to a group address: ICMPv6 133..136, UDP on those ports.
-  Fragments, TCP and everything else stay in the kernel. This host's own traffic (the
-  tunnel, the browser) never reaches the process.
+  dropped (packet type OUTGOING, and PACKET_IGNORE_OUTGOING); kept: ARP, any frame sent
+  to a group address (broadcast / multicast: what every device on the LAN receives),
+  IPv4 UDP 67 / 68 sent to this host (DHCP). Everything else sent to this host stays in
+  the kernel: this host's own traffic (the tunnel, the browser) never reaches the
+  process. 2026-11-30: the first filter kept 7 group ports only; a TV that sent none of
+  them (in hostfw's in_noise, not in the list) was missed.
 - At most 2000 frames parsed per second (a broadcast storm), `CPUQuota=20%`,
   `MemoryMax=64M`.
 
@@ -154,6 +155,7 @@ Shown in the lan box (row `devices`) and the devices box (step L2, above).
 | LLMNR (5355) | names asked (`wpad`), names answered |
 | WS-Discovery (3702) | Hello / Probe: device types (`NetworkVideoTransmitter` = an IP camera, printers, computers), XAddrs host:port. Regular expressions on 4 KiB, never an XML parser |
 | ICMPv6 | router advertisements (sender, lifetime, prefixes, DNS servers), NS / NA / DAD addresses |
+| anything else to a group address | the sender (MAC, address) + a tag: `igmp` / `mld` with the groups it joins, `udp` with `udp/<port> to <group>` (a vendor's discovery port), `ip` (`ip proto ...`, fragments), `l2` (LLDP, IEEE 1905 mesh, STP / LLC, other ethertypes). No payload |
 
 File: `/run/sectop-lanwatch/devices.json` (0640 sectop-lanwatch:sectop-feed, dir 0750;
 replaced whole, every 2 s when something changed, else every 30 s):

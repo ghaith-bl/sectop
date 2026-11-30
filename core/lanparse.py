@@ -17,7 +17,8 @@ What is kept of a frame: addresses (MAC, IPv4, IPv6), names a device gives itsel
 answers for, model / maker / server strings, the service types it announces, DHCP
 fields. No other payload.
 
-Protocols (the classic BPF filter in core/lanwatch.py lets only these through):
+Protocols (the classic BPF filter in core/lanwatch.py: ARP, DHCP, and frames sent to a group
+address; nothing else sent to this host):
   ARP                      who has which address; gratuitous ARP; ARP sender != frame sender
   DHCP      udp 67 / 68    client: host name (12, 81), vendor class (60), parameter list
                            (55); server: who answers (54), the address given (yiaddr)
@@ -27,6 +28,8 @@ Protocols (the classic BPF filter in core/lanwatch.py lets only these through):
   SSDP      udp 1900       SERVER header, LOCATION host:port, device / service types
   WSD       udp 3702       WS-Discovery Hello / Probe(Match): Types, XAddrs
   ICMPv6    133..136       router advertisements (rogue RA: mitm6), NS / NA addresses
+  anything else sent to a group address: the sender + a tag (IGMP / MLD groups it joins,
+  udp/<port>, ip proto, a layer 2 ethertype such as LLDP or IEEE 1905)
 """
 
 import ipaddress
@@ -597,8 +600,82 @@ def parse_icmp6(s: Seen, src6: str, d: bytes):
 
 # --- a whole frame ------------------------------------------------------------------------
 
+# other traffic sent to everyone (a group address): the sender is a device too, even when
+# its protocol is not one of the above (step L1 fix, 2026-11-30: a TV that only sends IGMP
+# reports or a vendor's UDP discovery port). Kept: who, its address, a short tag.
+ETHERTYPES = {0x88CC: "lldp", 0x893A: "ieee1905 (mesh / easymesh)", 0x888E: "eapol",
+              0x88E1: "homeplug av", 0x8912: "homeplug", 0x8899: "realtek rrcp",
+              0x0842: "wake-on-lan", 0x9000: "loopback test", 0x8100: "vlan", 0x88A8: "vlan",
+              0x8863: "pppoe discovery", 0x88F7: "ptp", 0x22F0: "avb", 0x890D: "802.11r"}
+IGMP, HOPOPT = 2, 0
+MLD = (130, 131, 132, 143)
+IP_PROTOS = {1: "icmp", 2: "igmp", 6: "tcp", 17: "udp", 47: "gre", 89: "ospf", 103: "pim",
+             112: "vrrp"}
+
+
+def igmp_groups(d: bytes) -> list:
+    """IGMP v1 / v2 report (0x12 / 0x16): its group; v3 report (0x22): the records' groups."""
+    if len(d) < 8:
+        return []
+    if d[0] in (0x12, 0x16):
+        return [ip4(d[4:8])]
+    if d[0] != 0x22:
+        return []
+    out, i = [], 8
+    for _ in range(min(struct.unpack_from("!H", d, 6)[0], 8)):
+        if i + 8 > len(d):
+            break
+        aux, nsrc = d[i + 1], struct.unpack_from("!H", d, i + 2)[0]
+        out.append(ip4(d[i + 4:i + 8]))
+        i += 8 + 4 * nsrc + 4 * aux
+    return out
+
+
+def _other4(s: Seen, p: bytes):
+    """Any other IPv4 frame sent to a group address: sender, address, a tag."""
+    if len(p) < 20 or p[0] >> 4 != 4:
+        return None
+    s.ip = ip4(p[12:16])
+    proto = p[9]
+    v = ipv4(p)
+    if proto == IGMP:
+        s.proto = "igmp"
+        for g in (igmp_groups(v[3]) if v else [])[:4]:
+            s.tags.add("joins " + g)
+    elif proto == UDP and v is not None and udp(v[3]) is not None:
+        s.proto = "udp"
+        s.tags.add(f"udp/{udp(v[3])[1]} to {v[1]}")
+    else:
+        s.proto = "ip"
+        s.tags.add(f"ip proto {IP_PROTOS.get(proto, proto)}")
+    return s
+
+
+def _other6(s: Seen, v):
+    src6, dst6, nh, d = v
+    if nh == HOPOPT and len(d) >= 8:                 # MLD comes behind a hop-by-hop header
+        n = (d[1] + 1) * 8
+        nh, d = d[0], d[n:]
+    if nh == ICMP6 and d and d[0] in MLD:
+        s.proto = "mld"
+        if d[0] == 143 and len(d) >= 28:             # MLDv2 report: the first record's group
+            s.tags.add("joins " + ip6(d[12:28]))
+        elif d[0] in (131, 132) and len(d) >= 24:
+            s.tags.add("joins " + ip6(d[8:24]))
+    elif nh == UDP and udp(d) is not None:
+        s.proto = "udp"
+        s.tags.add(f"udp/{udp(d)[1]} to {dst6}")
+    elif nh == ICMP6 and d:
+        s.proto = "icmp6"
+        s.tags.add(f"icmp6 type {d[0]}")
+    else:
+        s.proto = "ip"
+        s.tags.add(f"ip proto {IP_PROTOS.get(nh, nh)}")
+    return s
+
+
 def parse(frame: bytes):
-    """One Ethernet frame -> Seen, or None (not one of the protocols, or odd)."""
+    """One Ethernet frame -> Seen, or None (odd, or unicast that is not ARP / DHCP)."""
     e = ether(frame)
     if e is None:
         return None
@@ -606,42 +683,48 @@ def parse(frame: bytes):
     if is_group(src):
         return None                                  # a group address never sends
     s_mac, d_mac = mac_str(src), mac_str(dst)
+    group = is_group(dst)
     try:
         if etype == ETH_ARP:
             return parse_arp(Seen(s_mac, d_mac, "arp"), src, dst, p)
         if etype == ETH_IP4:
             v = ipv4(p)
-            if v is None or v[2] != UDP:
-                return None
-            u = udp(v[3])
-            if u is None:
-                return None
-            sport, dport, body = u
-            proto = PORTS.get(dport) or PORTS.get(sport)
-            if proto is None:
-                return None
-            s = Seen(s_mac, d_mac, proto)
-            if proto != "dhcp":
-                s.ip = v[0]
-            return _udp_body(s, proto, v[0], body)
+            u = udp(v[3]) if v is not None and v[2] == UDP else None
+            proto = None if u is None else (PORTS.get(u[1]) or PORTS.get(u[0]))
+            if proto is not None and (group or proto == "dhcp"):
+                s = Seen(s_mac, d_mac, proto)
+                if proto != "dhcp":
+                    s.ip = v[0]
+                r = _udp_body(s, proto, v[0], u[2])
+                if r is not None or proto == "dhcp":
+                    return r
+            return _other4(Seen(s_mac, d_mac, "ip"), p) if group else None
         if etype == ETH_IP6:
             v = ipv6(p)
-            if v is None:
+            if v is None or not group:
                 return None
             s = Seen(s_mac, d_mac, "icmp6")
             if v[0] != "::":
                 s.ip6 = v[0]
-            if v[2] == ICMP6:
+            if v[2] == ICMP6 and v[3] and v[3][0] in (133, 134, 135, 136):
                 return parse_icmp6(s, v[0], v[3])
             if v[2] == UDP:
                 u = udp(v[3])
-                if u is None:
-                    return None
-                proto = PORTS.get(u[1]) or PORTS.get(u[0])
-                if proto is None or proto == "dhcp":
-                    return None
-                s.proto = proto
-                return _udp_body(s, proto, "", u[2])
+                proto = None if u is None else (PORTS.get(u[1]) or PORTS.get(u[0]))
+                if proto is not None and proto != "dhcp":
+                    s.proto = proto
+                    r = _udp_body(s, proto, "", u[2])
+                    if r is not None:
+                        return r
+                    s = Seen(s_mac, d_mac, "udp")
+                    if v[0] != "::":
+                        s.ip6 = v[0]
+            return _other6(s, v)
+        if group:                                    # not IP: a layer 2 protocol
+            s = Seen(s_mac, d_mac, "l2")
+            s.tags.add("802.3 llc (stp ...)" if etype < 0x0600 else
+                       ETHERTYPES.get(etype, f"ethertype 0x{etype:04x}"))
+            return s
     except (ValueError, IndexError, struct.error):
         return None
     return None

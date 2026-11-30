@@ -9,11 +9,13 @@ How:
 - one AF_PACKET socket bound to the uplink only (core/lan.py uplink(): never a tunnel,
   never a VM bridge), opened with protocol 0 (nothing queued) and bound only after a
   classic BPF filter is attached and locked (SO_LOCK_FILTER): the kernel passes only
-  ARP; DHCP (udp 67 / 68); and, sent to a group address, mDNS (5353), SSDP (1900),
-  NetBIOS-NS (137), LLMNR (5355), WS-Discovery (3702), IPv6 UDP on those ports and
-  ICMPv6 133..136 (router / neighbor messages). Frames this host sends are dropped in
-  the filter and by PACKET_IGNORE_OUTGOING. So this host's own traffic (the tunnel, the
-  browser) never reaches this process.
+  ARP, frames sent to a group address (broadcast / multicast: what every device on the
+  LAN receives anyway: mDNS, SSDP, NetBIOS, LLMNR, WS-Discovery, IGMP / MLD, a vendor's
+  discovery port, LLDP ...) and DHCP sent to this host (udp 67 / 68). Frames this host
+  sends are dropped in the filter and by PACKET_IGNORE_OUTGOING; everything else sent to
+  this host is dropped too. So this host's own traffic (the tunnel, the browser) never
+  reaches this process. (2026-11-30: first filter kept 7 group ports only; a TV that sent
+  none of them was not seen.)
 - each frame: core/lanparse.py (headers + names only, no payload kept)
 - per network (uplink device, router address, subnet, Wi-Fi name in memory only): a
   device list keyed by MAC, since this network came up; the answer-side counters for the
@@ -97,21 +99,25 @@ JEQ, JSET, JGE, JGT = 0x15, 0x45, 0x35, 0x25
 RET = 0x06
 SKF_AD_PKTTYPE = 0xFFFFF000 + 4  # SKF_AD_OFF + SKF_AD_PKTTYPE: the frame's packet type
 
-GROUP_PORTS = (137, 1900, 3702, 5353, 5355)
 DHCP_PORTS = (67, 68)
 
 
 def _program() -> list:
-    """The filter as (code, jt, jf, k) with jt / jf as label names or None (next)."""
+    """The filter as (code, jt, jf, k) with jt / jf as label names or None (next).
+    Kept: ARP; any frame sent to a group address (broadcast / multicast: every device on
+    the LAN gets it); IPv4 UDP 67 / 68 (DHCP, also sent to this host only). Dropped: this
+    host's own frames, and everything else sent to this host (its own traffic)."""
     p = [
         (LD_W_ABS, None, None, SKF_AD_PKTTYPE),
         (JEQ, "drop", None, PACKET_OUTGOING),       # this host's own frames
         (LD_H_ABS, None, None, 12),                 # ethertype
-        (JEQ, "keep", None, 0x0806),
-        (JEQ, "v4", None, 0x0800),
-        (JEQ, "v6", "drop", 0x86DD),
-        # IPv4: UDP, not a fragment
-        ("v4", LD_B_ABS, None, None, 23),
+        (JEQ, "keep", None, 0x0806),                # ARP
+        (LD_B_ABS, None, None, 0),
+        (JSET, "keep", None, 1),                    # sent to a group address
+        (LD_H_ABS, None, None, 12),
+        (JEQ, None, "drop", 0x0800),
+        # sent to this host: only DHCP (IPv4 UDP, not a fragment, port 67 / 68)
+        (LD_B_ABS, None, None, 23),
         (JEQ, None, "drop", 17),
         (LD_H_ABS, None, None, 20),
         (JSET, "drop", None, 0x3FFF),
@@ -120,26 +126,7 @@ def _program() -> list:
     ]
     p += [(JEQ, "keep", None, port) for port in DHCP_PORTS]
     p += [(LD_H_IND, None, None, 16)]               # destination port
-    p += [(JEQ, "keep", None, port) for port in DHCP_PORTS]
-    p += [(LD_B_ABS, None, None, 0), (JSET, None, "drop", 1),   # sent to a group address
-          (LD_H_IND, None, None, 14)]
-    p += [(JEQ, "keep", None, port) for port in GROUP_PORTS]
-    p += [(LD_H_IND, None, None, 16)]
-    p += [(JEQ, "keep", None, port) for port in GROUP_PORTS[:-1]]
-    p += [(JEQ, "keep", "drop", GROUP_PORTS[-1])]
-    # IPv6 (no extension headers): sent to a group address; ICMPv6 133..136 or UDP ports
-    p += [("v6", LD_B_ABS, None, None, 0), (JSET, None, "drop", 1),
-          (LD_B_ABS, None, None, 20),
-          (JEQ, "udp6", None, 17),
-          (JEQ, None, "drop", 58),
-          (LD_B_ABS, None, None, 54),
-          (JGE, None, "drop", 133),
-          (JGT, "drop", "keep", 136),
-          ("udp6", LD_H_ABS, None, None, 54)]
-    p += [(JEQ, "keep", None, port) for port in GROUP_PORTS]
-    p += [(LD_H_ABS, None, None, 56)]
-    p += [(JEQ, "keep", None, port) for port in GROUP_PORTS[:-1]]
-    p += [(JEQ, "keep", "drop", GROUP_PORTS[-1])]
+    p += [(JEQ, "keep", None, DHCP_PORTS[0]), (JEQ, "keep", "drop", DHCP_PORTS[1])]
     p += [("keep", RET, None, None, 0xFFFF),
           ("drop", RET, None, None, 0)]
     return p

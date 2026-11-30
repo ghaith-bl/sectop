@@ -185,7 +185,8 @@ class TestNbns(unittest.TestCase):
 
     def test_bad_encoding(self):
         bad = dns(0x2910, questions=[b"\x20" + b"z" * 32 + b"\0" + struct.pack("!HH", 32, 1)])
-        self.assertIsNone(P.parse(self.frame(bad)))
+        s = P.parse(self.frame(bad))
+        self.assertEqual((s.proto, s.names), ("udp", []))
         self.assertIsNone(P.nb_decode(b"A" * 31))
 
 
@@ -209,7 +210,10 @@ class TestSsdp(unittest.TestCase):
         self.assertEqual((s.info, s.tags), ({"ssdp": "byebye"}, set()))
 
     def test_not_ssdp(self):
-        self.assertIsNone(P.parse(udp4_frame(A, TV, "239.255.255.250", 1900, 1900, b"\x00\x01junk")))
+        """Not SSDP: the sender is still a device (a generic udp entry)."""
+        s = P.parse(udp4_frame(A, TV, "239.255.255.250", 1900, 1900, b"\x00\x01junk"))
+        self.assertEqual((s.proto, s.ip, s.tags, s.info), ("udp", TV,
+                                                         {"udp/1900 to 239.255.255.250"}, {}))
 
 
 class TestWsd(unittest.TestCase):
@@ -252,36 +256,70 @@ class TestIcmp6(unittest.TestCase):
         self.assertEqual(s.ip6, "fe80::42")
 
     def test_other_types_and_zero_option(self):
-        self.assertIsNone(P.parse(self.frame("fe80::1", bytes((128, 0, 0, 0)) + b"\0" * 4)))
+        s = P.parse(self.frame("fe80::1", bytes((128, 0, 0, 0)) + b"\0" * 4))
+        self.assertEqual((s.proto, s.tags, s.ra), ("icmp6", {"icmp6 type 128"}, None))
         ra = bytes((134, 0, 0, 0, 64, 0, 0, 30)) + b"\0" * 8 + b"\x03\x00" + b"\0" * 30
         self.assertEqual(P.parse(self.frame("fe80::1", ra)).ra["prefixes"], [])
 
 
 class TestFrames(unittest.TestCase):
+    def test_other_group_traffic(self):
+        """Anything sent to a group address names its sender (2026-11-30: a TV that sent
+        none of the known protocols); headers only."""
+        m = dns(0x8400)
+        s = P.parse(udp4_frame(A, TV, "224.0.0.251", 53, 53, m))
+        self.assertEqual((s.proto, s.ip, s.tags), ("udp", TV, {"udp/53 to 224.0.0.251"}))
+        tcp = eth(group_mac("224.0.0.251"), A, 0x0800, ip4(TV, "224.0.0.251", 6, b"\0" * 20))
+        self.assertEqual(P.parse(tcp).tags, {"ip proto tcp"})
+        frag = eth(group_mac("224.0.0.251"), A, 0x0800,
+                   ip4(TV, "224.0.0.251", 17, udp(5353, 5353, m), frag=0x2000))
+        self.assertEqual((P.parse(frag).proto, P.parse(frag).ip), ("ip", TV))
+        lldp = P.parse(eth(BCAST, A, 0x88CC, b"\0" * 40))
+        self.assertEqual((lldp.proto, lldp.tags, lldp.ip), ("l2", {"lldp"}, ""))
+        self.assertEqual(P.parse(eth(BCAST, A, 0x0026, b"\0" * 40)).tags, {"802.3 llc (stp ...)"})
+        self.assertEqual(P.parse(eth(BCAST, A, 0x1234, b"\0" * 40)).tags, {"ethertype 0x1234"})
+        v6 = eth(group_mac("ff02::1:2"), A, 0x86DD, ip6("fe80::1", "ff02::1:2", 17,
+                                                         udp(546, 547, b"\0" * 8)))
+        self.assertEqual((P.parse(v6).proto, P.parse(v6).tags, P.parse(v6).ip6),
+                         ("udp", {"udp/547 to ff02::1:2"}, "fe80::1"))
+
+    def test_igmp_mld(self):
+        v2 = ip4(TV, "239.255.255.250", 2, bytes((0x16, 0, 0, 0, 239, 255, 255, 250)))
+        s = P.parse(eth(group_mac("239.255.255.250"), A, 0x0800, v2))
+        self.assertEqual((s.proto, s.ip, s.tags), ("igmp", TV, {"joins 239.255.255.250"}))
+        rec = bytes((4, 0, 0, 0, 224, 0, 0, 251))           # v3: one record, mDNS group
+        v3 = ip4(TV, "224.0.0.22", 2, bytes((0x22, 0, 0, 0, 0, 0, 0, 1)) + rec)
+        self.assertEqual(P.parse(eth(group_mac("224.0.0.22"), A, 0x0800, v3)).tags,
+                         {"joins 224.0.0.251"})
+        grp = bytes.fromhex("ff0200000000000000000000000000fb")
+        mld2 = bytes((143, 0, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0)) + grp
+        hbh = bytes((58, 0, 5, 2, 0, 0, 1, 0))             # hop-by-hop: router alert
+        f = eth(group_mac("ff02::16"), A, 0x86DD, ip6("fe80::42", "ff02::16", 0, hbh + mld2))
+        s = P.parse(f)
+        self.assertEqual((s.proto, s.ip6, s.tags), ("mld", "fe80::42", {"joins ff02::fb"}))
+        self.assertEqual(P.igmp_groups(b"\x22\0\0\0\0\0\xff\xff"), [])   # cut records
+
     def test_not_ours(self):
         m = dns(0x8400)
         self.assertIsNone(P.parse(b"\0" * 13))
-        self.assertIsNone(P.parse(udp4_frame(A, TV, "224.0.0.251", 53, 53, m)))    # port 53
-        tcp = eth(group_mac("224.0.0.251"), A, 0x0800, ip4(TV, "224.0.0.251", 6, b"\0" * 20))
-        self.assertIsNone(P.parse(tcp))
-        frag = eth(group_mac("224.0.0.251"), A, 0x0800,
-                   ip4(TV, "224.0.0.251", 17, udp(5353, 5353, m), frag=0x2000))
-        self.assertIsNone(P.parse(frag))
         src_group = udp4_frame(group_mac("224.0.0.251"), TV, "224.0.0.251", 5353, 5353, m)
         self.assertIsNone(P.parse(src_group))               # a group address never sends
-        self.assertIsNone(P.parse(eth(BCAST, A, 0x88CC, b"\0" * 40)))   # LLDP
-        v6dhcp = eth(group_mac("ff02::1:2"), A, 0x86DD, ip6("fe80::1", "ff02::1:2", 17,
-                                                             udp(546, 547, b"\0" * 8)))
-        self.assertIsNone(P.parse(v6dhcp))
+        me = "02:00:00:00:00:09"
+        self.assertIsNone(P.parse(udp4_frame(A, TV, ME, 5353, 5353, m, dst_mac=me)))
+        self.assertIsNone(P.parse(udp4_frame(A, TV, ME, 443, 50000, b"x" * 30, dst_mac=me)))
+        self.assertIsNone(P.parse(eth(me, A, 0x88CC, b"\0" * 40)))
+        self.assertIsNone(P.parse(eth(me, A, 0x86DD, ip6("fe80::1", "fe80::2", 17,
+                                                          udp(5353, 5353, m)))))
 
     def test_ip_length_checks(self):
         good = udp4_frame(A, TV, "224.0.0.251", 5353, 5353, dns(0x8400))
-        self.assertIsNotNone(P.parse(good))
-        self.assertIsNone(P.parse(good[:14 + 20 + 4]))      # udp header cut
-        bad_len = good[:16] + b"\xff\xff" + good[18:]       # ip total length > frame
-        self.assertIsNone(P.parse(bad_len))
-        bad_ihl = good[:14] + b"\x44" + good[15:]
-        self.assertIsNone(P.parse(bad_ihl))
+        self.assertEqual(P.parse(good).proto, "mdns")
+        for bad in (good[:14 + 20 + 4],                     # udp header cut
+                    good[:16] + b"\xff\xff" + good[18:],     # ip total length > frame
+                    good[:14] + b"\x44" + good[15:]):         # header length 16
+            s = P.parse(bad)
+            self.assertEqual((s.proto, s.ip), ("ip", TV))   # the sender, nothing parsed
+        self.assertIsNone(P.parse(good[:14 + 19]))           # not even an IPv4 header
 
     def test_fuzz_never_raises(self):
         """Random and mutated frames: None or a Seen, never an exception."""
