@@ -8,6 +8,7 @@
 #   sudo ./install.sh --setuid-accept       new setuid / setgid programs seen: on my list
 #   sudo ./install.sh --home-accept         start places in the desktop home as now: accepted
 #   sudo ./install.sh --lan-accept          this network's router: trusted (lan box)
+#   sudo ./install.sh --lan-devices-accept  the devices seen now on this network: mine
 #   sudo ./install.sh --remove              stop + remove units, code, launcher, sysusers file
 #
 # Users: the one running sudo is the admin: member of group sectop (reads the UI state,
@@ -269,6 +270,18 @@ lan_accept() {
   return "$rc"
 }
 
+# --lan-devices-accept: the devices sectop-lanwatch sees now on this network as mine
+# (core/landev.py accept_devices: list, numbered question; ids only in the file).
+# Needs the key: the router's accept first. root:sectop 0640.
+lan_devices_accept() {
+  [[ -d $CONF ]] || die "no $CONF: install first"
+  [[ -f $DEST/bin/sectop-lan ]] || die "no $DEST/bin/sectop-lan: install first"
+  local rc=0
+  /usr/bin/python3 -I -B "$DEST/bin/sectop-lan" --devices-accept || rc=$?
+  [[ -f $CONF/lan-devices.txt ]] && relabel "$CONF/lan-devices.txt"
+  return "$rc"
+}
+
 install_units() {  # $1 = desktop user: its user helper + home watch
   local u inst helper=sectop-user@$1.service watch=sectop-home@$1.service
   for u in "${UNITS[@]}"; do
@@ -361,12 +374,13 @@ main() {
   [[ ${1:-} == --setuid-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --setuid-accept"; setuid_accept; return; }
   [[ ${1:-} == --home-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --home-accept"; home_accept; return; }
   [[ ${1:-} == --lan-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --lan-accept"; lan_accept; return; }
+  [[ ${1:-} == --lan-devices-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --lan-devices-accept"; lan_devices_accept; return; }
   local desktop=""
   if [[ ${1:-} == --desktop-user ]]; then
     [[ $# -eq 2 ]] || die "usage: sudo $0 --desktop-user NAME"
     desktop=$2; shift 2
   fi
-  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --remove | --setuid-accept | --home-accept | --lan-accept]"
+  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --remove | --setuid-accept | --home-accept | --lan-accept | --lan-devices-accept]"
   local user=${SUDO_USER:-} repo
   [[ $user =~ $USER_RE && $user != root ]] \
     || die "run with sudo from your login (SUDO_USER missing or root)"
@@ -396,6 +410,9 @@ main() {
   log "       systemd-analyze security sectop-user@$desktop.service sectop-home@$desktop.service"
   if [[ ! -e $CONF/lan-known.txt ]]; then
     log "lan box: on your own network, its router as trusted once: sudo ./install.sh --lan-accept"
+  fi
+  if [[ ! -e $CONF/lan-devices.txt ]]; then
+    log "devices box: my devices on this network, once they were seen: sudo ./install.sh --lan-devices-accept"
   fi
   if [[ ! -e $CONF/home-known.txt ]]; then
     log "home watch: $desktop's account gives sectop-home read access (docs/install.md, Home"

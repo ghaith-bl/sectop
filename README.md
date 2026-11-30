@@ -166,6 +166,7 @@ terminal, else the 8 basic colors.
     sudo ./install.sh --setuid-accept   # new setuid / setgid programs seen: on my list
     sudo ./install.sh --home-accept     # start places in the desktop home as now: accepted
     sudo ./install.sh --lan-accept      # this network's router: trusted (lan box)
+    sudo ./install.sh --lan-devices-accept   # the devices seen now on this network: mine
 
 First install: log out and in once (the sudo user joins group sectop).
 

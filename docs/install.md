@@ -142,6 +142,18 @@ root:sectop 0640, ids only (HMAC-SHA256, no MAC, no Wi-Fi name). A replaced rout
 accept again on that network. silverblue-privacy-hardening's AIDE watches `/etc/sectop`:
 both files show up once after the first accept.
 
+## LAN: my devices
+
+The devices box (docs/modules/lan.md, My devices) lists what sectop-lanwatch.service
+sees. Once my devices were all seen on a network I trust:
+
+    sudo ./install.sh --lan-devices-accept
+
+Needs the router's accept first (the key). Shows every device seen (mine / NEW), asks
+`1 accept the NEW ones / 0 stop`; `/etc/sectop/lan-devices.txt` (root:sectop 0640, ids
+only). A device seen later that is not in it: a yellow `NEW` row. AIDE shows the file
+after each accept.
+
 A DHCP server that is fine besides the router (a Pi-hole):
 `[modules.lan] dhcp_ok = ["<address>"]` in `/etc/sectop/config.toml`.
 

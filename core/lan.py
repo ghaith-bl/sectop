@@ -499,8 +499,11 @@ def accept(key_path: str = KEY, known_path: str = KNOWN, tty: str = "/dev/tty",
 
 def main(argv: list | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if argv != ["--accept"]:
-        print("usage: sectop-lan --accept   (root: sudo ./install.sh --lan-accept)",
-              file=sys.stderr)
-        return 2
-    return accept()
+    if argv == ["--accept"]:
+        return accept()
+    if argv == ["--devices-accept"]:
+        from core import landev          # it imports this module
+        return landev.accept_devices()
+    print("usage: sectop-lan --accept | --devices-accept   (root: sudo ./install.sh "
+          "--lan-accept | --lan-devices-accept)", file=sys.stderr)
+    return 2

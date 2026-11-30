@@ -249,7 +249,7 @@ class TestLaunchers(unittest.TestCase):
             self.assertIn(f"usage: {name}", r.stderr)
         r = self.run_bin("sectop-lan", "x")                     # --accept only
         self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("usage: sectop-lan --accept", r.stderr)
+        self.assertIn("usage: sectop-lan --accept | --devices-accept", r.stderr)
         r = self.run_bin("sectop-home", "x", "y")               # one user name only
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("usage: sectop-home USER", r.stderr)
@@ -296,7 +296,17 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn('/usr/bin/python3 -I -B "$DEST/bin/sectop-lan" --accept', body)
         self.assertIn('"$CONF/lan.key" "$CONF/lan-known.txt"', body)
         self.assertIn('[[ ${1:-} == --lan-accept ]] && { [[ $# -eq 1 ]]', text)
-        self.assertIn("| --lan-accept]", text)
+        self.assertIn("| --lan-accept | --lan-devices-accept]", text)
+
+    def test_lan_devices_accept(self):
+        """--lan-devices-accept (step L2): root-owned code asks, the list relabeled."""
+        with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
+            text = f.read()
+        start = text.index("lan_devices_accept() {")
+        body = text[start:text.index("\n}\n", start)]
+        self.assertIn('/usr/bin/python3 -I -B "$DEST/bin/sectop-lan" --devices-accept', body)
+        self.assertIn('relabel "$CONF/lan-devices.txt"', body)
+        self.assertIn('[[ ${1:-} == --lan-devices-accept ]] && { [[ $# -eq 1 ]]', text)
 
     def test_creates_dirs_it_writes_to(self):
         """Silverblue has no /etc/sysusers.d (2026-10-20 install: 'No such file')."""

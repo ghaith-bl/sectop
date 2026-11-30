@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -IB
-"""sectop lan accept, root: sudo ./install.sh --lan-accept (core/lan.py accept()).
+"""sectop lan accepts, root: sudo ./install.sh --lan-accept | --lan-devices-accept (core/lan.py).
 
 -I: no PYTHON* environment, no user site, no current directory on sys.path.
 So the package path is set here: the directory above bin/ (symlinks resolved).
