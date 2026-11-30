@@ -165,8 +165,9 @@ replaced whole, every 2 s when something changed, else every 30 s):
   bit), first, last, n, how (per protocol), ips (max 8, also other subnets: a guest
   network whose broadcasts reach this one), ip6, names [name, how], info (model, server,
   location, vendor, prl, workgroup, wsd), tags, asks
-- `rules` (counters for step L3's rules): flips (an address with 2+ MACs), garp (per MAC:
-  last hour, most in 60 s), mismatch (ARP sender != frame sender), dhcp_servers,
+- `rules` (counters for step L3's rules): flips (an address with 2+ MACs), claims (a MAC
+  with 2+ addresses, last hour), garp (per MAC: last hour, most in 60 s), mismatch (ARP
+  sender != frame sender, max 256 senders), dhcp_servers,
   dhcp_discover (per minute: count, distinct MACs; now and max of the last hour),
   answers (per device + protocol: names answered, with the address), ra (router
   advertisements per sender)

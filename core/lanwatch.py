@@ -19,8 +19,8 @@ How:
 - each frame: core/lanparse.py (headers + names only, no payload kept)
 - per network (uplink device, router address, subnet, Wi-Fi name in memory only): a
   device list keyed by MAC, since this network came up; the answer-side counters for the
-  detection rules (step L3): ARP (an address with two MACs, gratuitous ARP bursts, ARP
-  sender != frame sender), DHCP servers and DISCOVER rates, who answers which names
+  detection rules (step L3, core/lanrules.py): ARP (an address with two MACs, a MAC with
+  many addresses, gratuitous ARP bursts, ARP sender != frame sender), DHCP servers and DISCOVER rates, who answers which names
   (mDNS / LLMNR / NBNS), IPv6 router advertisements
 - every INTERVAL s (when something changed, else every ALIVE s):
   /run/sectop-lanwatch/devices.json, dir 0750 sectop-lanwatch:sectop-feed, file 0640
@@ -361,8 +361,11 @@ class Inventory:
     def _arp(self, s, now: float) -> None:
         op, sha, spa, _, _, grat, mism = s.arp
         if mism:
-            e = self.mismatch.setdefault(s.mac, {"sha": sha, "n": 0, "last": now})
-            e["sha"], e["n"], e["last"] = sha, e["n"] + 1, now
+            e = self.mismatch.get(s.mac)
+            if e is None and len(self.mismatch) < MAX_DEVICES:   # a flood of frame MACs
+                e = self.mismatch[s.mac] = {"sha": sha, "n": 0, "last": now}
+            if e is not None:
+                e["sha"], e["n"], e["last"] = sha, e["n"] + 1, now
         if grat:
             q = self.garp.get(sha)
             if q is None:
@@ -454,8 +457,17 @@ class Inventory:
         disc = {"now": len(per.get(minute, [])), "now_macs": len(set(per.get(minute, []))),
                 "max": max((len(v) for v in per.values()), default=0),
                 "max_macs": max((len(set(v)) for v in per.values()), default=0)}
+        per_mac = {}                                  # mac -> {ip: last}, last hour
+        for ip, m in self.ip_macs.items():
+            for mac, e in m.items():
+                if e[1] > now - HOUR:
+                    per_mac.setdefault(mac, {})[ip] = e[1]
+        claims = [{"mac": mac, "ips": sorted(ips, key=ips.get, reverse=True)[:MAX_IPS],
+                   "last": max(ips.values())}
+                  for mac, ips in sorted(per_mac.items()) if len(ips) > 1][:MAX_DEVICES]
         return {
             "flips": flips,
+            "claims": claims,
             "garp": sorted(garp, key=lambda g: g["last"], reverse=True),
             "mismatch": [{"mac": mac, **e} for mac, e in sorted(self.mismatch.items())],
             "dhcp_servers": [{"mac": mac, "ip": ip, "server_id": e["server_id"],

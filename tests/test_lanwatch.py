@@ -295,6 +295,27 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(r["mismatch"], [{"mac": B, "sha": A, "n": 1, "last": T0 + 30}])
         self.assertEqual(inv.doc_rules(T0 + 3700)["garp"], [])  # older than an hour
 
+    def test_claims_one_mac_many_addresses(self):
+        """step L3: a MAC with 2+ addresses in the last hour (core/lanrules.py arp_claims)."""
+        inv = self.inv()
+        feed(inv, arp(A, 1, A, TV, "00:00:00:00:00:00", GW))
+        for k, ip in enumerate(("192.168.8.50", "192.168.8.51")):
+            feed(inv, arp(B, 2, B, ip, BCAST, ip), now=T0 + k)
+        r = inv.doc_rules(T0 + 10)
+        self.assertEqual(r["claims"], [{"mac": B, "ips": ["192.168.8.51", "192.168.8.50"],
+                                        "last": T0 + 1}])
+        self.assertEqual(inv.doc_rules(T0 + 3700)["claims"], [])   # older than an hour
+
+    def test_mismatch_capped(self):
+        """A flood of forged frame MACs cannot grow the mismatch table without end."""
+        inv = self.inv()
+        with mock.patch.object(W, "MAX_DEVICES", 4):
+            for k in range(10):
+                feed(inv, arp(f"00:00:03:00:01:{k:02x}", 1, A, TV, "00:00:00:00:00:00", GW))
+        self.assertEqual(len(inv.mismatch), 4)
+        feed(inv, arp("00:00:03:00:01:00", 1, A, TV, "00:00:00:00:00:00", GW), now=T0 + 5)
+        self.assertEqual(inv.mismatch["00:00:03:00:01:00"]["n"], 2)   # a known one still counts
+
     def test_discover_rate(self):
         inv = self.inv()
         self.assertEqual(T0 % 60, 0)                            # T0 starts a minute
