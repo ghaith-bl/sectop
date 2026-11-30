@@ -41,7 +41,9 @@ All read only, every 5 s, in the collector (user sectop, no capability, no netwo
     cable (no Wi-Fi name: cable).
   - router id = HMAC(key, `mac1` MAC)
 - The box and the alerts show the first 8 hex digits of the network id, the router's
-  address (a private address) and the device name. Never a MAC, never a Wi-Fi name.
+  address (a private address) and the device name. Never a Wi-Fi name. A MAC only in the
+  devices box detail (step L2: the devices on my own LAN, local, my decision 2026-11-29),
+  never in a row, an alert or the lan box.
 - `/etc/sectop/lan.key`: 32 random bytes (hex), root:sectop 0640, made by the first
   accept. Without it the ids are made with a random key of this run (not kept).
 - `/etc/sectop/lan-known.txt`: `<network id> <router id> <date>` lines, root:sectop
@@ -88,12 +90,34 @@ first accept makes the key. More than one router per network is fine (a replaced
 router: accept the new one; the old one stays accepted). The collector reads the list
 at its next collect.
 
+## My devices (step L2)
+
+The devices box lists what sectop-lanwatch sees on this network (section below). To mark
+the devices I know as mine on a network I trust, when they were all seen:
+
+    sudo ./install.sh --lan-devices-accept
+
+Root-owned code (`sectop-lan --devices-accept`, core/landev.py accept_devices()) needs
+the key (the router's accept first), reads the listener's file (owner sectop-lanwatch,
+the same network as now, at most 90 s old), shows every device (number, mine / NEW,
+address, name, protocols, router), then asks `1 accept the NEW ones / 0 stop`.
+`/etc/sectop/lan-devices.txt` (root:sectop 0640): `<network id> <device id> <date>`,
+device id = HMAC(key, `mac1` MAC), no MAC / name / address. A device I do not know: not
+accepted; the router's client list shows and blocks it.
+
+| devices box | rule |
+|---|---|
+| a device not in my list, on a network that has a list | yellow row `NEW`, lan row `N NEW` yellow, header `N NEW`; no alert (L3 adds the attack rules) |
+| no list for this network | `seen`, info hint with the accept command |
+| a device whose IPv4 is outside this subnet | `other net`: another network (a guest Wi-Fi) whose broadcasts reach this one; no scan from here |
+
 ## Boxes
 
 | box | rows |
 |---|---|
 | lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), DHCP 24 h (servers, rogue), notes |
 | ports | only when this network has a scan: one row per device: scanned, address, device (router / maker), open, risky; yellow = a high risk, white-ish info = medium. Enter: device, OS guess, scan date + plan, open ports (service, product; 16 shown, the rest in the report on the host), UDP open\|filtered count, change since the scan before (new open ports yellow), each risk with "what to do". No alert: a scan is a snapshot the owner runs, not a live event |
+| devices | from the lan listener, newest first: last seen, address (this subnet first), name (mDNS friendly / instance name, DHCP host name, NetBIOS, mDNS host, then the model), maker (OUI list; random MAC), how (protocols), is (router / mine / NEW / seen, other net). Enter: status (mine since / NEW + what to do), device id (8 hex), MAC, maker, addresses, other net, IPv6, names with how, model, server, web page (SSDP / WSD host:port), DHCP vendor / options, workgroup, announces (service types), asks for, seen (per protocol), first / last, its port scan (open, risks), the scan commands for its address (`sudo tools/lan-scan.py --ports <ip>`, `--thorough <ip>`, hardening repo, tty3) |
 | dhcp | servers that answered in the last 24 h: last, 24 h, hour, where (interface), server, is (the router / this host / fine (config) / NOT the router / NOT this host / before this network / another network) |
 
 Header: `Wi-Fi <id8>: router accepted | DHCP <n> server(s)`; `CHANGED` / `ROGUE` when red.
@@ -105,7 +129,7 @@ Who is on the network, from what devices say to everyone (passive discovery, NIS
 Code: core/lanwatch.py (socket, filter, device list, file), core/lanparse.py (parsers).
 Tests: tests/test_lanwatch.py (filter in an interpreter and, as root, in the kernel on
 `lo`), tests/test_lanparse.py (every protocol, odd frames, 4000 mutated frames).
-The lan box shows it from step L2; until then: the file below.
+Shown in the lan box (row `devices`) and the devices box (step L2, above).
 
 - Socket: AF_PACKET on the uplink only (same choice as above: never a tunnel or a
   bridge), protocol 0 until the filter is attached and locked, then bound. A new socket

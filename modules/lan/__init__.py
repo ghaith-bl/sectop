@@ -20,6 +20,15 @@ do. The network is matched by the router's address and a tag of its MAC (SHA-256
 fixed prefix + the MAC from the ARP table). A high-risk service = yellow (worth fixing),
 no alert: the scan is a snapshot the owner runs, not a live event.
 
+Devices (step L2, 2026-11-30): the devices sectop-lanwatch.service sees on this network
+(core/lanwatch.py: what they broadcast), from /run/sectop-lanwatch/devices.json (core/
+landev.py checks every field): row "devices" in the lan box and the devices box, enter =
+MAC, addresses, names, model, how seen, its port scan, the scan commands for its address.
+My devices per network: /etc/sectop/lan-devices.txt (ids only, root:sectop 0640,
+`sudo ./install.sh --lan-devices-accept`): a device not in it on a network that has a
+list = yellow (new), no alert. MACs of devices are shown in the devices box detail only
+(local, Ghaith 2026-11-29); never the router's MAC elsewhere, never a Wi-Fi name.
+
 Sources: core/lan.py (/proc/net/route, /proc/net/arp, /proc/net/fib_trie, the Wi-Fi name
 through nl80211), /etc/sectop/lan.key + lan-known.txt (root-owned, read again when they
 change), /run/sectop-ids/summary.json. No MAC and no Wi-Fi name leaves the collector:
@@ -36,7 +45,7 @@ import pwd
 import re
 import time
 
-from core import lan, statefile
+from core import lan, landev, oui, statefile
 from core.config import ConfigError
 from core.module import box_ref
 
@@ -64,6 +73,9 @@ RISK_SEV = {"high": "warn", "medium": "info", "info": "ok"}
 _TAG = re.compile(r"[0-9a-f]{16}")
 _PORT = re.compile(r"(tcp|udp)/\d{1,5}")
 RANK = {"crit": 3, "warn": 2, "info": 1, "ok": 0}
+DEV_COLUMNS = ["last", "address", "name", "maker", "how", "is"]
+DEV_TYPES = ["age", "text", "text", "text", "text", "text"]
+THOROUGH_CMD = "sudo tools/lan-scan.py --thorough"
 
 
 class Session:
@@ -77,7 +89,8 @@ class Session:
 class State:
     def __init__(self, key_path=lan.KEY, known_path=lan.KNOWN, summary=SUMMARY,
                  etc_owner=0, summary_owner=None, look=lan.look, wall=time.time,
-                 dhcp_ok=(), ports=PORTS, clock=lambda ts: time.strftime("%H:%M", time.localtime(ts)),
+                 dhcp_ok=(), ports=PORTS, devices=landev.DEVICES, devices_owner=None,
+                 known_devices=landev.KNOWN_DEVICES, oui_paths=oui.PATHS, clock=lambda ts: time.strftime("%H:%M", time.localtime(ts)),
                  stamp=lambda ts: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))):
         self.key_path, self.known_path, self.summary = key_path, known_path, summary
         self.etc_owner, self.summary_owner = etc_owner, summary_owner
@@ -91,6 +104,9 @@ class State:
         self.sum_m, self.dhcp, self.sum_note = None, [], ""
         self.dhcp_seen = {}             # (iface, server) -> (last, n24) reported
         self.ports, self.ports_m, self.scans, self.ports_note = ports, None, [], ""
+        self.devices, self.devices_owner, self.oui_paths = devices, devices_owner, oui_paths
+        self.devs, self.devs_m, self.devs_note = None, None, ""
+        self.known_devices, self.kdev, self.kdev_m, self.kdev_note = known_devices, {}, (), ""
 
 
 def _ips(v) -> set:
@@ -147,6 +163,36 @@ def reload(st: State) -> None:
         st.files_note = f"lan key / list not used: {e}"[:200]
     if st.key != old:
         st.sessions.clear()             # other ids from here on
+        st.kdev_m = None                # device ids: read again with the new key
+
+
+def reload_devices(st: State) -> None:
+    """My devices list, read again when it (or the key) changed. No key: not used."""
+    m = _mtime(st.known_devices)
+    if m == st.kdev_m:
+        return
+    st.kdev_m = m
+    try:
+        st.kdev = landev.load_known(st.known_devices, st.etc_owner) if st.key else {}
+        st.kdev_note = ""
+    except (ConfigError, ValueError, OSError) as e:
+        st.kdev, st.kdev_note = {}, f"my devices list not used: {e}"[:200]
+
+
+def load_devs(st: State) -> None:
+    """The listener's file, read again when it changed (every 2 s while devices talk)."""
+    m = _mtime(st.devices)
+    if m == st.devs_m:
+        return
+    st.devs_m = m
+    if not m:
+        st.devs, st.devs_note = None, ""
+        return
+    try:
+        st.devs = landev.load_devices(st.devices, st.devices_owner)
+        st.devs_note = ""
+    except (ValueError, OSError) as e:
+        st.devs, st.devs_note = None, f"device list not used: {e}"[:200]
 
 
 def _summary_owner(st: State) -> int:
@@ -342,6 +388,110 @@ def port_rows(devs: list, stamp) -> list:
     return rows
 
 
+# --- devices (step L2) ----------------------------------------------------------------------
+
+def _in(ip: str, net) -> bool:
+    return net is not None and ipaddress.IPv4Address(ip) in net
+
+
+def _maker(st: State, mac: str) -> tuple:
+    """-> (table cell, detail line)."""
+    if oui.kind(mac) == "local":
+        return "random MAC", "random (locally administered): changes per network, no maker"
+    name = oui.maker(mac, st.oui_paths)
+    return (oui.short(name) if name else "?"), oui.describe(mac, st.oui_paths)
+
+
+def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list) -> tuple:
+    """-> (rows, counts {seen, mine, new}, has list)."""
+    try:
+        net = ipaddress.IPv4Network(s.up.subnet) if s.up.subnet else None
+    except ValueError:
+        net = None
+    mine = {did: date for (n, did), date in st.kdev.items() if n == nid}
+    scanned = {d["ip"]: d for d in scan_devs}
+    rows, n_mine, n_new = [], 0, 0
+    for d in sorted(st.devs.devices, key=lambda d: d["last"], reverse=True):
+        did = lan.mac_id(key, d["mac"])
+        router = s.up.gw in d["ips"]
+        here = [ip for ip in d["ips"] if _in(ip, net)]
+        other = [ip for ip in d["ips"] if not _in(ip, net)]
+        addr = (here or other or d["ip6"] or ["-"])[0]
+        cell_maker, maker_line = _maker(st, d["mac"])
+        name = landev.best_name(d) or "-"
+        if did in mine:
+            n_mine += 1
+            is_, sev = "mine", "ok"
+            status = {"k": "status", "v": f"in my devices list ({mine[did] or 'no date'})"}
+        elif mine:
+            n_new += 1
+            is_, sev = "NEW", "warn"
+            status = {"k": "status", "v": "NEW on this network: not in my devices list. "
+                      "Mine: " + landev.ACCEPT_DEVICES + " (tty3); not mine: the router's "
+                      "client list (block it there)", "sev": "warn"}
+        else:
+            is_, sev = "seen", "ok"
+            status = {"k": "status", "v": "no devices list for this network yet: "
+                      + landev.ACCEPT_DEVICES + " (tty3)", "sev": "info"}
+        if router:
+            is_ = "router" + ("" if is_ in ("seen", "mine") else f", {is_}")
+        if other and not here:
+            is_ += ", other net"
+        detail = [status,
+                  {"k": "device id", "v": did[:8] + " (HMAC of the MAC with lan.key)"},
+                  {"k": "MAC", "v": d["mac"]},
+                  {"k": "maker", "v": maker_line}]
+        if here or other:
+            detail.append({"k": "addresses", "v": ", ".join(here + other)})
+        if other:
+            detail.append({"k": "other net", "v": ", ".join(other) + f" not in {s.up.subnet}: "
+                           "another network whose broadcasts reach this one (a guest Wi-Fi?)",
+                           "sev": "info"})
+        if d["ip6"]:
+            detail.append({"k": "IPv6", "v": ", ".join(d["ip6"][:4])})
+        for nm, how in d["names"][:6]:
+            detail.append({"k": "name", "v": f"{nm} ({how})"})
+        labels = {"model": "model", "server": "server", "location": "web page",
+                  "vendor": "dhcp vendor", "workgroup": "workgroup", "wsd": "ws-discovery",
+                  "prl": "dhcp options", "ssdp": "ssdp"}
+        for k, label in labels.items():
+            if d["info"].get(k):
+                detail.append({"k": label, "v": d["info"][k]})
+        if d["tags"]:
+            detail.append({"k": "announces", "v": ", ".join(d["tags"][:6])
+                           + (f" +{len(d['tags']) - 6}" if len(d["tags"]) > 6 else "")})
+        if d["asks"]:
+            detail.append({"k": "asks for", "v": ", ".join(d["asks"][:4])})
+        detail.append({"k": "seen", "v": f"{d['n']}x: " + ", ".join(
+            f"{p} {c}" for p, c in sorted(d["how"].items()))})
+        detail.append({"k": "first / last", "v": f"{st.stamp(d['first'])} / {st.stamp(d['last'])}"})
+        sc = scanned.get(addr)
+        if sc is not None:
+            high = sum(1 for r in sc["risks"] if r[0] == "high")
+            detail.append({"k": "port scan", "v": f"{st.stamp(sc['when'])}: {len(sc['open'])} open, "
+                           f"{len(sc['risks'])} risk(s) (ports box)",
+                           "sev": "warn" if high else "ok"})
+            for level, where, what, _ in sc["risks"][:3]:
+                detail.append({"k": f"  {level} {where}", "v": what, "sev": RISK_SEV[level]})
+        else:
+            detail.append({"k": "port scan", "v": "not scanned yet"})
+        if here:
+            detail.append({"k": "scan quick", "v": f"{SCAN_CMD} {here[0]}"})
+            detail.append({"k": "  what", "v": "common tcp + udp ports, services, OS guess; a "
+                                               "few minutes (hardening repo, tty3, asks first)"})
+            detail.append({"k": "scan full", "v": f"{THOROUGH_CMD} {here[0]}"})
+            detail.append({"k": "  what", "v": "all 65535 tcp ports of this device, up to 45 min"})
+        elif other:
+            detail.append({"k": "scan", "v": "not from here (another network, isolated): join "
+                                             "that Wi-Fi first, then the scan commands"})
+        else:
+            detail.append({"k": "scan", "v": "no IPv4 address seen yet"})
+        rows.append({"cells": [f"{d['last']:.3f}", addr, name[:40], cell_maker[:24],
+                               ",".join(sorted(d["how"])), is_],
+                     "sev": sev, "id": did[:16], "detail": detail[:40]})
+    return rows, {"seen": len(rows), "mine": n_mine, "new": n_new}, bool(mine)
+
+
 # --- the look -------------------------------------------------------------------------------
 
 def judge(g: dict, s, since: float, ok: set) -> tuple:
@@ -378,6 +528,34 @@ def own_item(s) -> dict:
     return {"k": "this laptop", "v": f"{', '.join(mine[:2])}{more} on {s.up.dev}"}
 
 
+def devices_item(st: State, s, key: bytes, nid: str, scan_devs: list, now: float) -> tuple:
+    """Row "devices" of the lan box + the devices box rows."""
+    d = st.devs
+    if d is None:
+        if st.devs_note:
+            return {"k": "devices", "v": "list not read (note below)", "sev": "warn"}, []
+        return {"k": "devices", "v": "no list: sectop-lanwatch.service not running "
+                                     "(sudo ./install.sh)", "sev": "info"}, []
+    if now - d.ts > landev.STALE:
+        return {"k": "devices", "v": f"list {now - d.ts:.0f} s old: systemctl status "
+                                     "sectop-lanwatch", "sev": "warn"}, []
+    if d.up != s.up:
+        return {"k": "devices", "v": "the listener is still on the network before "
+                                     "(a few seconds)", "sev": "info"}, []
+    rows, c, has_list = device_rows(st, s, key, nid, scan_devs)
+    since = st.clock(d.since) if d.since else "?"
+    v = f"{c['seen']} seen since {since}"
+    if has_list:
+        v += f": {c['mine']} mine, {c['new']} NEW" if c["new"] else f": all {c['mine']} mine"
+        sev = "warn" if c["new"] else "ok"
+    else:
+        v += f" (my devices: {landev.ACCEPT_DEVICES}, tty3)"
+        sev = "info"
+    if d.note:
+        v += f"; listener: {d.note}"
+    return {"k": "devices", "v": v, "sev": sev}, rows
+
+
 def _session(st: State, nid: str, now: float) -> Session:
     sess = st.sessions.get(nid)
     if sess is None:
@@ -391,14 +569,16 @@ def collect(st: State, ctx) -> dict:
     now = st.wall()
     s = st.look()
     reload(st)
+    reload_devices(st)
     load_summary(st)
     load_ports(st)
+    load_devs(st)
     key = st.key or st.run_key
     nid = "" if s.up is None else lan.net_id(key, s.kind, s.ssid, s.up.subnet, s.up.gw)
     if nid != st.net:
         st.net, st.since = nid, now
     checks, items = [], []
-    notes = [n for n in s.notes + [st.files_note, st.sum_note] if n]
+    notes = [n for n in s.notes + [st.files_note, st.sum_note, st.kdev_note, st.devs_note] if n]
     status_sev = "ok"
     accepted = {}
 
@@ -523,6 +703,11 @@ def collect(st: State, ctx) -> dict:
                           "sev": "warn" if nh else ("info" if nm else "ok")})
     if st.ports_note:
         notes.append(st.ports_note)
+    dev_panel, dev_new = [], 0
+    if s.up is not None:
+        item, dev_panel = devices_item(st, s, key, nid, scan[2] if scan else [], now)
+        items.append(item)
+        dev_new = sum(1 for r in dev_panel if r["sev"] == "warn")
     items.append({"k": "DHCP 24 h", "v": f"{len(st.dhcp)} server(s), {rogue} rogue"
                   if not st.sum_note else "not watched (no ids summary)",
                   "sev": "crit" if rogue else ("info" if st.sum_note else "ok")})
@@ -531,13 +716,15 @@ def collect(st: State, ctx) -> dict:
 
     if checks:
         status = "crit"
-    elif any(n for n in s.notes + [st.files_note]):
+    elif any(n for n in s.notes + [st.files_note]) or dev_new:
         status = "warn"
     elif status_sev == "info" or st.sum_note:
         status = "info"
     else:
         status = "ok"
     summary += f" | DHCP {len(st.dhcp)} server(s)" + (f", {rogue} ROGUE" if rogue else "")
+    if dev_panel:
+        summary += f" | {len(dev_panel)} device(s)" + (f", {dev_new} NEW" if dev_new else "")
     panels = [
         {"id": "lan", "title": "lan  this network: router, its MAC, DHCP", "type": "kv",
          "items": items},
@@ -545,6 +732,12 @@ def collect(st: State, ctx) -> dict:
          "type": "table", "columns": list(DHCP_COLUMNS), "types": list(DHCP_TYPES),
          "rows": rows},
     ]
+    if dev_panel:
+        panels.append({"id": "devices", "title": f"devices  on this network, from what they "
+                                                 f"broadcast: {len(dev_panel)} (enter: MAC, "
+                                                 "names, ports, scan commands)",
+                       "type": "table", "columns": list(DEV_COLUMNS),
+                       "types": list(DEV_TYPES), "rows": dev_panel})
     if port_panel:
         panels.append({"id": "ports", "title": f"ports  last port scan of this network: "
                                                f"{len(port_panel)} device(s) (enter: what is "

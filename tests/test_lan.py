@@ -15,6 +15,7 @@ T0 = 1_800_000_000.0
 GW, ME, OTHER = "192.168.8.1", "192.168.8.23", "192.168.8.57"
 MAC_A, MAC_B = "02:00:00:00:00:01", "02:00:00:00:00:02"
 BRIDGE_HOST = "192.168.122.1"
+OUI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "oui.txt")
 
 ROUTE = """Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT
 wg0-mullvad\t00000000\t00000000\t0001\t0\t0\t0\t00000000\t0\t0\t0
@@ -85,6 +86,10 @@ class Rig:
         self.st = lanmod.State(key_path=self.key, known_path=self.known, summary=self.summary,
                                etc_owner=os.getuid(), summary_owner=os.getuid(),
                                ports=self.ports, look=lambda: self.view, wall=lambda: self.now, dhcp_ok=dhcp_ok,
+                               devices=os.path.join(self.d.name, "devices.json"),
+                               devices_owner=os.getuid(),
+                               known_devices=os.path.join(self.d.name, "lan-devices.txt"),
+                               oui_paths=(OUI,),
                                clock=lambda ts: f"C{ts:.0f}", stamp=lambda ts: f"T{ts:.0f}")
 
     def collect(self, dt=5.0):
