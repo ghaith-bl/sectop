@@ -117,7 +117,7 @@ accepted; the router's client list shows and blocks it.
 
 | box | rows |
 |---|---|
-| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), devices, attack rules (N red, M yellow / none hit / not watched), DHCP 24 h (servers, rogue), notes |
+| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), devices, attack rules (N red, M yellow / none hit / not watched; enter: every rule, its state, why, what to check), DHCP 24 h (servers, rogue), notes |
 | rules | only when a rule hits (step L3): last, rule, ATT&CK, what (the device as `device <id8> (<address>)`, never a MAC). Worst first. Enter: rule, what, its counters, colour, why, check, source, alert yes / row only |
 | ports | only when this network has a scan: one row per device: scanned, address, device (router / maker), open, risky; yellow = a high risk, white-ish info = medium. Enter: device, OS guess, scan date + plan, open ports (service, product; 16 shown, the rest in the report on the host), UDP open\|filtered count, change since the scan before (new open ports yellow), each risk with "what to do". No alert: a scan is a snapshot the owner runs, not a live event |
 | devices | from the lan listener, newest first: last seen, address (this subnet first), name (mDNS friendly / instance name, DHCP host name, NetBIOS, mDNS host, then the model), maker (OUI list; random MAC), how (protocols), is (router / mine / NEW / seen, other net, claims router), signs (rules that hit this device: arp, dhcp, names, ipv6, name, ids; the row takes the worst colour). Enter: status (mine since / NEW + what to do), signs (each rule hit, Suricata alerts from its addresses with the 3 worst rules), device id (8 hex), MAC, maker, addresses, other net, IPv6, names with how, model, server, web page (SSDP / WSD host:port), DHCP vendor / options, workgroup, announces (service types), asks for, seen (per protocol), first / last, its port scan (open, risks), the scan commands for its address (`sudo tools/lan-scan.py --ports <ip>`, `--thorough <ip>`, hardening repo, tty3) |
@@ -193,7 +193,9 @@ What a device on the LAN can do to this network and its devices, from what reach
 laptop (the plan of 2026-11-29: the techniques security vendors see most, MITRE ATT&CK).
 Code: core/lanrules.py (pure: counters + devices -> findings; every field of the
 listener's `rules` part checked again, bad parts dropped), modules/lan (alerts, rules
-box, device signs). The help (`?`) lists every rule with its colour.
+box, device signs). The help (`?`) lists every rule with its colour. Enter on the lan row
+`attack rules` (2026-12-01, like hostfw's `rules` item) lists every rule with its state now
+(quiet / HIT n (rules box) / not watched), its colour, why it exists and what to check.
 
 Red = act now (an attack technique plainly at work), yellow = look at it (unusual, can
 be harmless). Each hit: state check `<rule>:<device id8 | address | network id8>`, held

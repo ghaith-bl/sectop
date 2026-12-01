@@ -4,7 +4,7 @@
 import json
 import unittest
 
-from core import lan, lanrules as R, lanwatch, statefile
+from core import lan, lanrules as R, lanwatch, module, statefile
 from tests.lanframes import BCAST, arp, dhcp, dname, dns, opt, rr, udp4_frame
 from tests.test_lan import GW, MAC_A, T0, Rig, items
 from tests.test_landev import UP, panel, rows, write_devices
@@ -306,6 +306,12 @@ class ModuleTest(unittest.TestCase):
         self.assertEqual(snap["status"], "crit")
         v, sev = items(snap)["attack rules"]
         self.assertEqual((v, sev), ("1 red, 1 yellow (rules box)", "crit"))
+        d = {x["k"]: x for x in next(x for x in panel(snap, "lan")["items"]
+                                     if x["k"] == "attack rules")["detail"]}
+        self.assertEqual((d["arp_router"]["v"].split(" | ")[0], d["arp_router"]["sev"]),
+                         ("HIT 1x (rules box)", "crit"))
+        self.assertEqual(d["garp_burst"]["sev"], "warn")
+        self.assertEqual(d["arp_flip"]["v"].split(" | ")[0], "quiet")
         box = panel(snap, "rules")
         self.assertEqual([x["cells"][1] for x in box["rows"]], ["arp_router", "garp_burst"])
         d = {it["k"]: it["v"] for it in box["rows"][0]["detail"]}
@@ -329,7 +335,18 @@ class ModuleTest(unittest.TestCase):
         write_devices(r)
         snap = r.collect()
         self.assertEqual(items(snap)["attack rules"],
-                         (f"{len(R.RULES) - 1} watched, none hit (help ?: the list)", "ok"))
+                         (f"{len(R.RULES) - 1} watched, none hit (enter: the list)", "ok"))
+        # enter on the row: every rule, its state, why + check (Ghaith 2026-12-01)
+        it = next(x for x in panel(snap, "lan")["items"] if x["k"] == "attack rules")
+        d = it["detail"]
+        self.assertLessEqual(len(d), module.MAX_DETAIL)
+        keys = [x["k"] for x in d if x["k"] not in ("", "rules", "more")]
+        self.assertEqual(keys, list(R.RULES))
+        state = {x["k"]: x["v"].split(" | ")[0] for x in d if x["k"] in R.RULES}
+        self.assertEqual(state["evil_twin"], "not watched yet")
+        self.assertEqual({v for k, v in state.items() if k != "evil_twin"}, {"quiet"})
+        self.assertFalse(any("sev" in x for x in d))
+        self.assertTrue(all(x["v"].startswith("why: ") for x in d if x["k"] == ""))
         self.assertIsNone(panel(snap, "rules"))
         self.assertEqual(snap["checks"], [])
         h = panel(snap, "lan_rules")
@@ -349,8 +366,13 @@ class ModuleTest(unittest.TestCase):
 
     def test_no_listener_rules_not_watched(self):
         r = Rig(self)
-        self.assertEqual(items(r.collect())["attack rules"],
+        snap = r.collect()
+        self.assertEqual(items(snap)["attack rules"],
                          ("not watched: no usable device list (row devices)", "info"))
+        d = next(x for x in panel(snap, "lan")["items"] if x["k"] == "attack rules")["detail"]
+        self.assertIn("NOT watched now", d[0]["v"])
+        self.assertEqual({x["v"].split(" | ")[0] for x in d if x["k"] in R.RULES},
+                         {"not watched", "not watched yet"})
 
     def test_ids_alerts_from_a_device(self):
         """Suricata alerts whose source is a LAN device: a sign on it, no second alert."""

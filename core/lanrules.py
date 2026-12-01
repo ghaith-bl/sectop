@@ -106,7 +106,7 @@ RULES = {
         "colour": "red (yellow: DNS only, or a MAC next to the router's)",
         "why": "a device offers itself as an IPv6 router or DNS server (mitm6-type): "
                "devices with IPv6 on send it their traffic or DNS questions",
-        "check": "the device in the devices box; a smart-home hub (Thread) sends lifetime 0 "
+        "check": "the device in the devices box; a Thread hub (smart lights, sensors) sends lifetime 0 "
                  "adverts without DNS: not counted",
         "source": "lan listener: ICMPv6 router advertisements"},
     "new_device": {

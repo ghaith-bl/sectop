@@ -756,6 +756,42 @@ def rule_rows(st: State, key: bytes, nid: str, parts: tuple, scan_devs: list) ->
     return rows, checks
 
 
+def rules_detail(rule_panel: list, watched: bool, router_known: bool) -> list:
+    """The attack rules item's detail (enter on the row, like hostfw's rules item; Ghaith
+    2026-12-01): every rule, its state now, why it exists and what to check."""
+    hits = {}
+    for r in rule_panel:
+        rid = r["id"].split(":", 1)[0]
+        n, sev = hits.get(rid, (0, "ok"))
+        hits[rid] = (n + 1, r["sev"] if RANK.get(r["sev"], 0) > RANK.get(sev, 0) else sev)
+    n_watched = len(lanrules.RULES) - 1
+    head = (f"{len(lanrules.RULES)} rules, {n_watched} watched; red = act now, "
+            "yellow = look at it")
+    if not watched:
+        head += "; NOT watched now: no usable device list (row devices)"
+    elif not router_known:
+        head += "; router MAC not known yet: the router rules wait"
+    out = [{"k": "rules", "v": head}]
+    for rid, r in lanrules.RULES.items():
+        if rid == "evil_twin":
+            state, sev = "not watched yet", None
+        elif not watched:
+            state, sev = "not watched", None
+        elif rid in hits:
+            n, sev = hits[rid]
+            state = f"HIT {n}x (rules box)"
+        else:
+            state, sev = "quiet", None
+        line = {"k": rid, "v": f"{state} | {r['title']} ({r['attack']}) | {r['colour']}"}
+        if sev in ("crit", "warn", "info"):
+            line["sev"] = sev
+        out.append(line)
+        out.append({"k": "", "v": f"why: {r['why']}. check: {r['check']}"})
+    out.append({"k": "more", "v": "a hit: the rules box (enter: what, why, what to check); "
+                                  "the full table: docs/modules/lan.md"})
+    return out
+
+
 def rules_help() -> dict:
     """The rules for the help (?): every rule, its colour and ATT&CK technique."""
     items = []
@@ -927,18 +963,20 @@ def collect(st: State, ctx) -> dict:
         dev_new = sum(1 for r in dev_panel if "NEW" in r["cells"][5])
         if parts is None:
             items.append({"k": "attack rules", "v": "not watched: no usable device list "
-                                                    "(row devices)", "sev": "info"})
+                                                    "(row devices)", "sev": "info",
+                          "detail": rules_detail([], False, router_mac is not None)})
         else:
             rule_panel, rchecks = rule_rows(st, key, nid, parts, scan[2] if scan else [])
             checks += rchecks
             nc = sum(1 for r in rule_panel if r["sev"] == "crit")
             nw = sum(1 for r in rule_panel if r["sev"] == "warn")
             v = (f"{nc} red, {nw} yellow (rules box)" if nc or nw else
-                 f"{len(lanrules.RULES) - 1} watched, none hit (help ?: the list)")
+                 f"{len(lanrules.RULES) - 1} watched, none hit (enter: the list)")
             if router_mac is None:
                 v += "; router MAC not known yet: router rules wait"
             items.append({"k": "attack rules", "v": v,
-                          "sev": "crit" if nc else ("warn" if nw else "ok")})
+                          "sev": "crit" if nc else ("warn" if nw else "ok"),
+                          "detail": rules_detail(rule_panel, True, router_mac is not None)})
     items.append({"k": "DHCP 24 h", "v": f"{len(st.dhcp)} server(s), {rogue} rogue"
                   if not st.sum_note else "not watched (no ids summary)",
                   "sev": "crit" if rogue else ("info" if st.sum_note else "ok")})
