@@ -89,6 +89,7 @@ class Rig:
                                devices=os.path.join(self.d.name, "devices.json"),
                                devices_owner=os.getuid(),
                                known_devices=os.path.join(self.d.name, "lan-devices.txt"),
+                               router=os.path.join(self.d.name, "router-devices.json"),
                                oui_paths=(OUI,),
                                clock=lambda ts: f"C{ts:.0f}", stamp=lambda ts: f"T{ts:.0f}")
 

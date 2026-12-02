@@ -318,7 +318,7 @@ class ModuleTest(unittest.TestCase):
         self.assertEqual(d["rule"], "a second MAC claims the router's address (T1557.002)")
         self.assertIn("ARP spoofing", d["why"])
         bad = next(x for x in panel(snap)["rows"] if x["id"].startswith(bad8))
-        self.assertEqual((bad["cells"][5], bad["cells"][6], bad["sev"]),
+        self.assertEqual((bad["cells"][6], bad["cells"][7], bad["sev"]),
                          ("seen, claims router", "arp", "crit"))
         self.assertEqual(c["title"], f"LAN: device {bad8} claims the router's address {GW}")
         self.assertEqual(bad["detail"][1]["k"], "sign arp")
@@ -353,7 +353,7 @@ class ModuleTest(unittest.TestCase):
         self.assertEqual(h["width"], "help")
         self.assertEqual([it["k"] for it in h["items"]], list(R.RULES))
         self.assertEqual({it["k"]: it["sev"] for it in h["items"]}["arp_router"], "crit")
-        self.assertTrue(all(x["cells"][6] == "-" for x in panel(snap)["rows"]))
+        self.assertTrue(all(x["cells"][7] == "-" for x in panel(snap)["rows"]))
 
     def test_bad_rules_part_keeps_the_devices(self):
         r = Rig(self)
@@ -387,7 +387,7 @@ class ModuleTest(unittest.TestCase):
                         0o640)
         snap = r.collect()
         tv = rows(snap)["192.168.8.40"]
-        self.assertEqual((tv["cells"][6], tv["sev"]), ("ids", "warn"))
+        self.assertEqual((tv["cells"][7], tv["sev"]), ("ids", "warn"))
         signs = [it for it in tv["detail"] if it["k"] == "sign ids"]
         self.assertIn("4 Suricata alert(s) in 24 h", signs[0]["v"])
         box = panel(snap, "rules")

@@ -26,8 +26,19 @@ landev.py checks every field): row "devices" in the lan box and the devices box,
 MAC, addresses, names, model, how seen, its port scan, the scan commands for its address.
 My devices per network: /etc/sectop/lan-devices.txt (ids only, root:sectop 0640,
 `sudo ./install.sh --lan-devices-accept`): a device not in it on a network that has a
-list = yellow (new; step L3: one alert per network). MACs only in the devices box detail
-(local, Ghaith 2026-11-29); never the router's MAC elsewhere, never a Wi-Fi name.
+list = yellow (new; step L3: one alert per network). MACs only in the devices box (local,
+Ghaith 2026-11-29); never the router's MAC elsewhere, never a Wi-Fi name.
+
+The router's own list (step R4, 2026-12-02): the devices the router lists as connected
+when the hardening repo's `tools/lan-scan.py --router-tool` last ran on this network,
+from /var/lib/lan-scan/router-devices.json (root:sectop 0640, core/landev.py checks every
+field): row "router list" in the lan box (shown once the file exists). Merged into the
+devices box by MAC: the name set on the router comes first, "router" in the how column,
+the router's line (name, link, Wi-Fi network letter) in the detail. A device only the
+router lists (quiet, or on another Wi-Fi of the same router) gets its own row, and on a
+network with my devices list it is NEW like any other device (Ghaith 2026-12-02). The
+router's count of devices it remembers but that are not connected: a number only. The
+MAC is a column of the devices box and in its detail (Ghaith 2026-12-02: local devices).
 
 Attack rules (step L3, 2026-11-30): core/lanrules.py turns the listener's counters into
 signs of an attack (MITRE ATT&CK mapped): ARP spoofing of the router or of a device, a
@@ -47,7 +58,6 @@ Options ([modules.lan] in /etc/sectop/config.toml): `dhcp_ok` = list of IPv4 add
 DHCP servers that are fine besides the router (a Pi-hole, a second router).
 """
 
-import hashlib
 import ipaddress
 import os
 import pwd
@@ -83,8 +93,9 @@ RISK_SEV = {"high": "warn", "medium": "info", "info": "ok"}
 _TAG = re.compile(r"[0-9a-f]{16}")
 _PORT = re.compile(r"(tcp|udp)/\d{1,5}")
 RANK = {"crit": 3, "warn": 2, "info": 1, "ok": 0}
-DEV_COLUMNS = ["last", "address", "name", "maker", "how", "is", "signs"]
-DEV_TYPES = ["age", "text", "text", "text", "text", "text", "text"]
+DEV_COLUMNS = ["last", "address", "MAC", "name", "maker", "how", "is", "signs"]
+DEV_TYPES = ["age", "text", "text", "text", "text", "text", "text", "text"]
+DEV_IS = DEV_COLUMNS.index("is")
 THOROUGH_CMD = "sudo tools/lan-scan.py --thorough"
 RULE_COLUMNS = ["last", "rule", "ATT&CK", "what"]
 RULE_TYPES = ["age", "text", "text", "text"]
@@ -109,7 +120,8 @@ class State:
     def __init__(self, key_path=lan.KEY, known_path=lan.KNOWN, summary=SUMMARY,
                  etc_owner=0, summary_owner=None, look=lan.look, wall=time.time,
                  dhcp_ok=(), ports=PORTS, devices=landev.DEVICES, devices_owner=None,
-                 known_devices=landev.KNOWN_DEVICES, oui_paths=oui.PATHS, clock=lambda ts: time.strftime("%H:%M", time.localtime(ts)),
+                 known_devices=landev.KNOWN_DEVICES, oui_paths=oui.PATHS,
+                 router=landev.ROUTER_DEVICES, clock=lambda ts: time.strftime("%H:%M", time.localtime(ts)),
                  stamp=lambda ts: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))):
         self.key_path, self.known_path, self.summary = key_path, known_path, summary
         self.etc_owner, self.summary_owner = etc_owner, summary_owner
@@ -129,6 +141,7 @@ class State:
         self.groups = []                # ids alert groups (sources: LAN devices' signs)
         self.rule_n = {}                # check key -> count reported (n = new ones)
         self.new_seen = {}              # network id -> NEW device ids already counted
+        self.router, self.router_m, self.routers, self.router_note = router, None, [], ""
 
 
 def _ips(v) -> set:
@@ -302,7 +315,7 @@ def check_groups(items) -> list:
 
 def router_tag(mac: str) -> str:
     """Same as lan-scan.py's router_tag(): which network a scan summary is for."""
-    return hashlib.sha256(b"lan-scan-router1:" + mac.lower().encode()).hexdigest()[:16]
+    return landev.router_tag(mac)
 
 
 def _text(v, n: int = 80) -> str:
@@ -373,6 +386,31 @@ def load_ports(st: State) -> None:
         st.scans, st.ports_note = check_scans(d), ""
     except (statefile.StateError, ValueError) as e:
         st.scans, st.ports_note = [], f"port scan summary not used: {e}"[:200]
+
+
+def load_router(st: State) -> None:
+    """lan-scan's router devices file (root-owned), read again when it changed."""
+    m = _mtime(st.router)
+    if m == st.router_m:
+        return
+    st.router_m = m
+    try:
+        st.routers, st.router_note = landev.load_router(st.router, st.etc_owner), ""
+    except (ValueError, OSError) as e:
+        st.routers, st.router_note = [], f"router list not used: {e}"[:200]
+
+
+def router_item(st: State, s, rtr) -> dict:
+    """Row "router list" of the lan box, or None (no file: no router tool here)."""
+    if rtr is None:
+        if not st.routers:
+            return None
+        return {"k": "router list", "v": f"none for this network: {landev.ROUTER_TOOL} "
+                                         "(hardening repo, tty3)", "sev": "info"}
+    v = f"{st.stamp(rtr['when'])}: {len(rtr['devices'])} connected (devices box)"
+    if rtr["remembered"] is not None:
+        v += f", {rtr['remembered']} remembered, not connected (not listed)"
+    return {"k": "router list", "v": v}
 
 
 def scan_for(st: State, s):
@@ -450,12 +488,63 @@ def ids_signs(st: State, d: dict) -> list:
     return sorted(gs, key=lambda g: (-RANK.get(g["sev"], 0), -g["last"]))
 
 
+def _status(did: str, mine: dict) -> tuple:
+    """-> (is, sev, status detail line) of a device against my devices list."""
+    if did in mine:
+        return "mine", "ok", {"k": "status", "v": f"in my devices list ({mine[did] or 'no date'})"}
+    if mine:
+        return "NEW", "warn", {"k": "status", "v": "NEW on this network: not in my devices "
+                               "list. Mine: " + landev.ACCEPT_DEVICES + " (tty3); not mine: "
+                               "the router's client list (block it there)", "sev": "warn"}
+    return "seen", "ok", {"k": "status", "v": "no devices list for this network yet: "
+                          + landev.ACCEPT_DEVICES + " (tty3)", "sev": "info"}
+
+
+def _scan_detail(st: State, addr: str, here: list, other: list, scanned: dict) -> list:
+    """The port scan of the device + the scan commands for its address."""
+    out = []
+    sc = scanned.get(addr)
+    if sc is not None:
+        high = sum(1 for r in sc["risks"] if r[0] == "high")
+        out.append({"k": "port scan", "v": f"{st.stamp(sc['when'])}: {len(sc['open'])} open, "
+                    f"{len(sc['risks'])} risk(s) (ports box)", "sev": "warn" if high else "ok"})
+        for level, where, what, _ in sc["risks"][:3]:
+            out.append({"k": f"  {level} {where}", "v": what, "sev": RISK_SEV[level]})
+    else:
+        out.append({"k": "port scan", "v": "not scanned yet"})
+    if here:
+        out.append({"k": "scan quick", "v": f"{SCAN_CMD} {here[0]}"})
+        out.append({"k": "  what", "v": "common tcp + udp ports, services, OS guess; a "
+                                        "few minutes (hardening repo, tty3, asks first)"})
+        out.append({"k": "scan full", "v": f"{THOROUGH_CMD} {here[0]}"})
+        out.append({"k": "  what", "v": "all 65535 tcp ports of this device, up to 45 min"})
+    elif other:
+        out.append({"k": "scan", "v": "not from here (another network, isolated): join "
+                                      "that Wi-Fi first, then the scan commands"})
+    else:
+        out.append({"k": "scan", "v": "no IPv4 address seen yet"})
+    return out
+
+
+def _router_detail(st: State, r: dict, rtr: dict, only: bool) -> list:
+    v = landev.router_line(r) + f" ({st.stamp(rtr['when'])})"
+    out = [{"k": "router list", "v": v}]
+    if only:
+        out.append({"k": "  why here", "v": "connected to the router then, not heard by the "
+                    "listener since sectop started: a quiet device, or on another Wi-Fi of "
+                    "the router (net letter)", "sev": "info"})
+    return out
+
+
 def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list, signs=None,
-                router_mac=None) -> tuple:
-    """-> (rows, counts {seen, mine, new}, has list, ids findings, NEW device ids).
+                router_mac=None, rtr=None) -> tuple:
+    """-> (rows, counts {seen, mine, new, router}, has list, ids findings, NEW device ids).
     signs: MAC -> rule findings on that device (core/lanrules.py). router_mac: the
-    router's trusted MAC; another device with the router's address is not the router."""
+    router's trusted MAC; another device with the router's address is not the router.
+    rtr: the router's own list of this network (step R4), merged by MAC; its devices the
+    listener has not heard get their own rows (counts["router"])."""
     signs = signs or {}
+    rdevs = rtr["devices"] if rtr else {}
     try:
         net = ipaddress.IPv4Network(s.up.subnet) if s.up.subnet else None
     except ValueError:
@@ -471,22 +560,13 @@ def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list, signs=None,
         other = [ip for ip in d["ips"] if not _in(ip, net)]
         addr = (here or other or d["ip6"] or ["-"])[0]
         cell_maker, maker_line = _maker(st, d["mac"])
-        name = landev.best_name(d) or "-"
-        if did in mine:
-            n_mine += 1
-            is_, sev = "mine", "ok"
-            status = {"k": "status", "v": f"in my devices list ({mine[did] or 'no date'})"}
-        elif mine:
+        rd = rdevs.get(d["mac"])
+        name = (rd["name"] if rd and rd["name"] else landev.best_name(d)) or "-"
+        is_, sev, status = _status(did, mine)
+        n_mine += is_ == "mine"
+        if is_ == "NEW":
             n_new += 1
             new_ids.append(did)
-            is_, sev = "NEW", "warn"
-            status = {"k": "status", "v": "NEW on this network: not in my devices list. "
-                      "Mine: " + landev.ACCEPT_DEVICES + " (tty3); not mine: the router's "
-                      "client list (block it there)", "sev": "warn"}
-        else:
-            is_, sev = "seen", "ok"
-            status = {"k": "status", "v": "no devices list for this network yet: "
-                      + landev.ACCEPT_DEVICES + " (tty3)", "sev": "info"}
         if router:
             is_ = "router" + ("" if is_ in ("seen", "mine") else f", {is_}")
         elif claims_gw:
@@ -518,6 +598,8 @@ def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list, signs=None,
         detail += [{"k": "device id", "v": did[:8] + " (HMAC of the MAC with lan.key)"},
                    {"k": "MAC", "v": d["mac"]},
                    {"k": "maker", "v": maker_line}]
+        if rd:
+            detail += _router_detail(st, rd, rtr, False)
         if here or other:
             detail.append({"k": "addresses", "v": ", ".join(here + other)})
         if other:
@@ -542,33 +624,37 @@ def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list, signs=None,
         detail.append({"k": "seen", "v": f"{d['n']}x: " + ", ".join(
             f"{p} {c}" for p, c in sorted(d["how"].items()))})
         detail.append({"k": "first / last", "v": f"{st.stamp(d['first'])} / {st.stamp(d['last'])}"})
-        sc = scanned.get(addr)
-        if sc is not None:
-            high = sum(1 for r in sc["risks"] if r[0] == "high")
-            detail.append({"k": "port scan", "v": f"{st.stamp(sc['when'])}: {len(sc['open'])} open, "
-                           f"{len(sc['risks'])} risk(s) (ports box)",
-                           "sev": "warn" if high else "ok"})
-            for level, where, what, _ in sc["risks"][:3]:
-                detail.append({"k": f"  {level} {where}", "v": what, "sev": RISK_SEV[level]})
-        else:
-            detail.append({"k": "port scan", "v": "not scanned yet"})
-        if here:
-            detail.append({"k": "scan quick", "v": f"{SCAN_CMD} {here[0]}"})
-            detail.append({"k": "  what", "v": "common tcp + udp ports, services, OS guess; a "
-                                               "few minutes (hardening repo, tty3, asks first)"})
-            detail.append({"k": "scan full", "v": f"{THOROUGH_CMD} {here[0]}"})
-            detail.append({"k": "  what", "v": "all 65535 tcp ports of this device, up to 45 min"})
-        elif other:
-            detail.append({"k": "scan", "v": "not from here (another network, isolated): join "
-                                             "that Wi-Fi first, then the scan commands"})
-        else:
-            detail.append({"k": "scan", "v": "no IPv4 address seen yet"})
-        rows.append({"cells": [f"{d['last']:.3f}", addr, name[:40], cell_maker[:24],
-                               ",".join(sorted(d["how"])), is_,
-                               ",".join(sorted(tags)) or "-"],
+        detail += _scan_detail(st, addr, here, other, scanned)
+        how = sorted(d["how"]) + (["router"] if rd else [])
+        rows.append({"cells": [f"{d['last']:.3f}", addr, d["mac"], name[:40], cell_maker[:24],
+                               ",".join(how), is_, ",".join(sorted(tags)) or "-"],
                      "sev": sev, "id": did[:16], "detail": detail[:48]})
-    return (rows, {"seen": len(rows), "mine": n_mine, "new": n_new}, bool(mine), ids_found,
-            new_ids)
+    heard = {d["mac"] for d in st.devs.devices}
+    n_router = 0
+    for mac, rd in sorted(rdevs.items(), key=lambda kv: ipaddress.IPv4Address(kv[1]["ip"])):
+        if mac in heard:
+            continue
+        n_router += 1
+        did = lan.mac_id(key, mac)
+        is_, sev, status = _status(did, mine)
+        n_mine += is_ == "mine"
+        if is_ == "NEW":
+            n_new += 1
+            new_ids.append(did)
+        if rd["ip"] == s.up.gw and mac != router_mac:
+            is_ += ", claims router"
+        here = [rd["ip"]] if _in(rd["ip"], net) else []
+        cell_maker, maker_line = _maker(st, mac)
+        detail = [status, {"k": "device id", "v": did[:8] + " (HMAC of the MAC with lan.key)"},
+                  {"k": "MAC", "v": mac}, {"k": "maker", "v": maker_line}]
+        detail += _router_detail(st, rd, rtr, True)
+        detail.append({"k": "addresses", "v": rd["ip"]})
+        detail += _scan_detail(st, rd["ip"], here, [] if here else [rd["ip"]], scanned)
+        rows.append({"cells": [f"{rtr['when']:.3f}", rd["ip"], mac, (rd["name"] or "-")[:40],
+                               cell_maker[:24], "router", is_, "-"],
+                     "sev": sev, "id": did[:16], "detail": detail[:48]})
+    return (rows, {"seen": len(rows), "mine": n_mine, "new": n_new, "router": n_router},
+            bool(mine), ids_found, new_ids)
 
 
 # --- the look -------------------------------------------------------------------------------
@@ -629,7 +715,7 @@ def who_of(st: State, s, key: bytes, router_mac=None):
 
 
 def devices_item(st: State, s, key: bytes, nid: str, scan_devs: list, now: float,
-                 router_mac=None, rogue=()) -> tuple:
+                 router_mac=None, rogue=(), rtr=None) -> tuple:
     """Row "devices" of the lan box + the devices box rows + the rule parts (None when the
     listener's list is not usable): (findings, ids findings, NEW device ids, has list)."""
     d = st.devs
@@ -656,9 +742,11 @@ def devices_item(st: State, s, key: bytes, nid: str, scan_devs: list, now: float
         for m in f["macs"]:
             signs.setdefault(m, []).append(f)
     rows, c, has_list, ids_found, new_ids = device_rows(st, s, key, nid, scan_devs, signs,
-                                                        router_mac)
+                                                        router_mac, rtr)
     since = st.clock(d.since) if d.since else "?"
     v = f"{c['seen']} seen since {since}"
+    if c["router"]:
+        v += f" ({c['router']} from the router list only)"
     if has_list:
         v += f": {c['mine']} mine, {c['new']} NEW" if c["new"] else f": all {c['mine']} mine"
         sev = "warn" if c["new"] else "ok"
@@ -821,6 +909,7 @@ def collect(st: State, ctx) -> dict:
     load_summary(st)
     load_ports(st)
     load_devs(st)
+    load_router(st)
     key = st.key or st.run_key
     nid = "" if s.up is None else lan.net_id(key, s.kind, s.ssid, s.up.subnet, s.up.gw)
     if nid != st.net:
@@ -955,12 +1044,20 @@ def collect(st: State, ctx) -> dict:
                           "sev": "warn" if nh else ("info" if nm else "ok")})
     if st.ports_note:
         notes.append(st.ports_note)
+    rtr = None
+    if s.up is not None:
+        rtr = landev.router_for(st.routers, s.gw_mac, s.up.gw)
+        ritem = router_item(st, s, rtr)
+        if ritem:
+            items.append(ritem)
+    if st.router_note:
+        notes.append(st.router_note)
     dev_panel, dev_new, rule_panel = [], 0, []
     if s.up is not None:
         item, dev_panel, parts = devices_item(st, s, key, nid, scan[2] if scan else [], now,
-                                              router_mac, rogue_ips)
+                                              router_mac, rogue_ips, rtr)
         items.append(item)
-        dev_new = sum(1 for r in dev_panel if "NEW" in r["cells"][5])
+        dev_new = sum(1 for r in dev_panel if "NEW" in r["cells"][DEV_IS])
         if parts is None:
             items.append({"k": "attack rules", "v": "not watched: no usable device list "
                                                     "(row devices)", "sev": "info",
@@ -1011,8 +1108,9 @@ def collect(st: State, ctx) -> dict:
     ]
     if dev_panel:
         panels.append({"id": "devices", "title": f"devices  on this network, from what they "
-                                                 f"broadcast: {len(dev_panel)} (enter: MAC, "
-                                                 "names, ports, scan commands)",
+                                                 f"broadcast and the router's list: "
+                                                 f"{len(dev_panel)} (enter: names, router, "
+                                                 "ports, scan commands)",
                        "type": "table", "columns": list(DEV_COLUMNS),
                        "types": list(DEV_TYPES), "rows": dev_panel})
     if rule_panel:

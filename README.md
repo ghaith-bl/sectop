@@ -94,8 +94,10 @@ Public IPs masked (key m), the way the screens start.
   WireGuard (docs/modules/firewall.md)
 - lan (screen 1): the router's MAC per network against the routers I accepted (ARP
   spoofing, a fake router), the router's MAC on a second address, DHCP servers that are
-  not the router (rogue DHCP, from Suricata); ids only, never a MAC or a Wi-Fi name
-  (docs/modules/lan.md)
+  not the router (rogue DHCP, from Suricata); devices box: the devices on this network
+  (what they broadcast, plus the router's own list when the hardening repo's
+  `tools/lan-scan.py --router-tool` ran) with MAC and name; a MAC only in the devices
+  box, never a Wi-Fi name (docs/modules/lan.md)
 - ids (screen 1): Suricata alerts counted per rule + source (docs/modules/ids.md)
 - security: commands run as root after a login (sudo, pkexec, su, setuid programs), from
   the audit records in the journal, rated by `/etc/sectop/watch.toml` (crit / warn /

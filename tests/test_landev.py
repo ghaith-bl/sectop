@@ -40,6 +40,31 @@ def write_devices(r, inv=None, now=None, up=UP, note=""):
     statefile.write(r.st.devices, doc, 0o640)
 
 
+PRINTER_MAC, PRINTER = "02:00:00:00:00:03", "192.168.8.70"
+HOSTILE_MAC = "02:00:00:00:00:07"
+ARABIC = "\u0647\u0627\u062a\u0641 \u063a\u064a\u062b"
+
+
+def router_doc(tag="02572c2e8f186b74", gw=GW, when=T0 - 50, remembered=126):
+    """lan-scan's router-devices.json for this network (tag = router_tag(MAC_A))."""
+    good = [{"ip": TV, "mac": TV_MAC, "name": "Salon TV", "link": "2.4GHz", "net": "A"},
+            {"ip": PHONE, "mac": PHONE_MAC, "name": ARABIC, "link": "5GHz", "net": "B"},
+            {"ip": PRINTER, "mac": PRINTER_MAC, "name": "", "link": "lan", "net": ""}]
+    bad = [{"ip": "10.1.1.1", "mac": "02:00:00:00:00:08", "name": "x"},        # other net
+           {"ip": "192.168.8.71", "mac": ":".join(["02", "00", "00", "00", "00", "0E"]),
+            "name": "x"},                                                    # upper case
+           {"ip": "192.168.8.72", "mac": "x", "name": "x"}, "junk",
+           {"ip": "192.168.8.73", "mac": HOSTILE_MAC, "name": "a\x1b[31m\u202eb",
+            "link": "radio", "net": "AB"}]
+    return {"v": 1, "networks": {"aaaa1111": {
+        "router_tag": tag, "gw": gw, "subnet": UP.subnet, "when": when, "active": 3,
+        "remembered": remembered, "devices": good + bad}}}
+
+
+def write_router(r, doc=None, mode=0o640):
+    statefile.write(r.st.router, doc or router_doc(), mode)
+
+
 def panel(snap, pid="devices"):
     return next((p for p in snap["panels"] if p["id"] == pid), None)
 
@@ -75,10 +100,10 @@ class DevicesBoxTest(unittest.TestCase):
         self.assertEqual(sev, "info")
         rs = rows(snap)
         self.assertEqual(set(rs), {GW, TV, PHONE, GUEST})
-        self.assertEqual(rs[GW]["cells"][5], "router")
-        self.assertEqual(rs[TV]["cells"][2:5], ["Living Room", "random MAC", "mdns"])
-        self.assertEqual(rs[PHONE]["cells"][2:5], ["my-phone", "Example Maker", "arp,dhcp"])
-        self.assertEqual(rs[GUEST]["cells"][5], "seen, other net")
+        self.assertEqual(rs[GW]["cells"][6], "router")
+        self.assertEqual(rs[TV]["cells"][2:6], [TV_MAC, "Living Room", "random MAC", "mdns"])
+        self.assertEqual(rs[PHONE]["cells"][3:6], ["my-phone", "Example Maker", "arp,dhcp"])
+        self.assertEqual(rs[GUEST]["cells"][6], "seen, other net")
         self.assertTrue(all(x["sev"] == "ok" for x in rs.values()))
         d = detail(rs[TV])
         self.assertEqual(d["MAC"], TV_MAC)
@@ -105,10 +130,10 @@ class DevicesBoxTest(unittest.TestCase):
         self.assertEqual(items(snap)["devices"][1], "warn")
         self.assertIn(": 2 mine, 2 NEW", items(snap)["devices"][0])
         rs = rows(snap)
-        self.assertEqual((rs[TV]["cells"][5], rs[TV]["sev"]), ("mine", "ok"))
-        self.assertEqual((rs[PHONE]["cells"][5], rs[PHONE]["sev"]), ("NEW", "warn"))
-        self.assertEqual(rs[GW]["cells"][5], "router")
-        self.assertEqual(rs[GUEST]["cells"][5], "NEW, other net")
+        self.assertEqual((rs[TV]["cells"][6], rs[TV]["sev"]), ("mine", "ok"))
+        self.assertEqual((rs[PHONE]["cells"][6], rs[PHONE]["sev"]), ("NEW", "warn"))
+        self.assertEqual(rs[GW]["cells"][6], "router")
+        self.assertEqual(rs[GUEST]["cells"][6], "NEW, other net")
         self.assertEqual(snap["status"], "warn")
         # step L3: one yellow alert per network with NEW devices, n = the new ones
         self.assertEqual([(c["key"][:11], c["sev"], c["n"]) for c in snap["checks"]],
@@ -126,7 +151,7 @@ class DevicesBoxTest(unittest.TestCase):
         os.chmod(r.st.known_devices, 0o640)
         write_devices(r)
         rs = rows(r.collect())
-        self.assertEqual(rs[TV]["cells"][5], "seen")         # no list for this network
+        self.assertEqual(rs[TV]["cells"][6], "seen")         # no list for this network
 
     def test_stale_other_network_bad_file(self):
         r = Rig(self)
@@ -155,15 +180,16 @@ class DevicesBoxTest(unittest.TestCase):
         statefile.write(r.st.devices, doc, 0o640)
         snap = r.collect()
         row = rows(snap)["192.168.8.77"]
-        self.assertEqual(row["cells"][2], "bad[31mname")
-        self.assertEqual(row["cells"][4], "mdns")
+        self.assertEqual(row["cells"][3], "bad[31mname")
+        self.assertEqual(row["cells"][5], "mdns")
         d = detail(row)
         self.assertEqual(d["model"], "m")
         self.assertEqual(d["announces"], "ok")
         self.assertEqual(len(rows(snap)), 5)                  # the bad MAC dropped
 
-    def test_mac_only_in_the_devices_detail(self):
-        """2026-11-29: MACs in the devices box detail only; never a Wi-Fi name."""
+    def test_mac_only_in_the_devices_box(self):
+        """2026-11-29: MACs in the devices box only (2026-12-02: a column and the
+        detail); never a Wi-Fi name."""
         r = Rig(self)
         write_devices(r)
         snap = r.collect()
@@ -173,7 +199,8 @@ class DevicesBoxTest(unittest.TestCase):
             self.assertNotIn(secret, text)
         dev = panel(snap)
         for row in dev["rows"]:
-            self.assertNotIn(":", "".join(row["cells"][2:]))   # not in the cells
+            self.assertTrue(lan.MAC_RE.fullmatch(row["cells"][2]))     # the MAC column
+            self.assertNotIn(":", "".join(row["cells"][3:]))
             self.assertNotIn(row["detail"][2]["v"], row["id"])
         self.assertNotIn("home", json.dumps(dev))
 
@@ -195,6 +222,112 @@ class DevicesBoxTest(unittest.TestCase):
         self.assertEqual(d[1]["v"], "web page open")
 
 
+class RouterListTest(unittest.TestCase):
+    """Step R4 (2026-12-02): the router's own list merged into the devices box by MAC."""
+
+    def test_no_file_no_row(self):
+        r = Rig(self)
+        write_devices(r)
+        snap = r.collect()
+        self.assertNotIn("router list", items(snap))
+        self.assertNotIn("router", rows(snap)[TV]["cells"][5])
+
+    def test_merged_names_mac_and_router_only_device(self):
+        r = Rig(self)
+        write_devices(r)
+        write_router(r)
+        snap = r.collect()
+        self.assertEqual(items(snap)["router list"],
+                         (f"T{T0 - 50:.0f}: 4 connected (devices box), 126 remembered, not "
+                          "connected (not listed)", "ok"))
+        v, _ = items(snap)["devices"]
+        self.assertIn("6 seen since", v)                      # 4 heard + 2 router only
+        self.assertIn("(2 from the router list only)", v)
+        rs = rows(snap)
+        tv = rs[TV]
+        self.assertEqual(tv["cells"][2:6], [TV_MAC, "Salon TV", "random MAC", "mdns,router"])
+        d = detail(tv)
+        self.assertEqual(d["router list"], f"Salon TV | 2.4GHz | net A (T{T0 - 50:.0f})")
+        self.assertIn({"k": "name", "v": "Living Room (mdns name)"}, tv["detail"])   # kept
+        self.assertEqual(rs[PHONE]["cells"][3], ARABIC)               # any script
+        self.assertEqual(rs[PHONE]["cells"][5], "arp,dhcp,router")
+        pr = rs[PRINTER]
+        self.assertEqual(pr["cells"][1:], [PRINTER, PRINTER_MAC, "-", "random MAC", "router",
+                                           "seen", "-"])
+        self.assertEqual(pr["cells"][0], f"{T0 - 50:.3f}")
+        d = detail(pr)
+        self.assertEqual(d["MAC"], PRINTER_MAC)
+        self.assertEqual(d["router list"], f"no name | lan (T{T0 - 50:.0f})")
+        self.assertIn("quiet device", d["  why here"])
+        self.assertEqual(d["scan quick"], f"sudo tools/lan-scan.py --ports {PRINTER}")
+        hostile = rs.get("192.168.8.73")
+        self.assertEqual(hostile["cells"][3], "a[31mb")               # cleaned
+        self.assertEqual(detail(hostile)["router list"], f"a[31mb | - (T{T0 - 50:.0f})")
+        for bad in ("10.1.1.1", "192.168.8.71", "192.168.8.72"):
+            self.assertNotIn(bad, rs)
+        others = dict(snap, panels=[p for p in snap["panels"] if p["id"] != "devices"])
+        self.assertNotIn(PRINTER_MAC, json.dumps(others))
+
+    def test_router_only_device_is_new_with_my_list(self):
+        r = Rig(self)
+        key = r.write_key()
+        nid = r.accept(key)
+        with open(r.st.known_devices, "w") as f:
+            f.write(landev.render_known({(nid, lan.mac_id(key, MAC_A)): "2026-11-30",
+                                         (nid, lan.mac_id(key, TV_MAC)): "2026-11-30"}))
+        os.chmod(r.st.known_devices, 0o640)
+        write_devices(r)
+        write_router(r)
+        snap = r.collect()
+        rs = rows(snap)
+        self.assertEqual((rs[PRINTER]["cells"][6], rs[PRINTER]["sev"]), ("NEW", "warn"))
+        self.assertEqual(rs[TV]["cells"][6], "mine")
+        self.assertIn(": 2 mine, 4 NEW", items(snap)["devices"][0])
+        self.assertEqual([(c["key"][:11], c["n"]) for c in snap["checks"]],
+                         [("new_device:", 4)])
+        self.assertIn("4 NEW", snap["summary"])
+
+    def test_other_network_old_or_bad_file(self):
+        r = Rig(self)
+        write_devices(r)
+        write_router(r, router_doc(tag="0" * 16))
+        snap = r.collect()
+        self.assertEqual(items(snap)["router list"][1], "info")
+        self.assertIn("none for this network: sudo tools/lan-scan.py --router-tool",
+                      items(snap)["router list"][0])
+        self.assertNotIn(PRINTER, rows(snap))
+        write_router(r, router_doc(gw="192.168.8.254"))              # same tag, other address
+        self.assertIn("none for this network", items(r.collect())["router list"][0])
+        write_router(r, router_doc(remembered=None))
+        self.assertEqual(items(r.collect())["router list"][0],
+                         f"T{T0 - 50:.0f}: 4 connected (devices box)")
+        statefile.write(r.st.router, {"v": 2}, 0o640)
+        snap = r.collect()
+        self.assertTrue(any("router list not used" in n for n in notes(snap)), notes(snap))
+        self.assertNotIn(PRINTER, rows(snap))
+        write_router(r, mode=0o660)                                  # group writable
+        snap = r.collect()
+        self.assertTrue(any("router list not used" in n for n in notes(snap)), notes(snap))
+
+    def test_check_router(self):
+        nets = landev.check_router(router_doc())
+        self.assertEqual(len(nets), 1)
+        self.assertEqual(sorted(nets[0]["devices"]),
+                         sorted([TV_MAC, PHONE_MAC, PRINTER_MAC, HOSTILE_MAC]))
+        self.assertEqual(nets[0]["devices"][HOSTILE_MAC]["link"], "-")
+        self.assertEqual(nets[0]["devices"][HOSTILE_MAC]["net"], "")
+        self.assertEqual(landev.router_tag(MAC_A), "02572c2e8f186b74")
+        self.assertIs(landev.router_for(nets, MAC_A.upper(), GW), nets[0])
+        self.assertIsNone(landev.router_for(nets, None, GW))
+        for bad in ({"v": 1}, {"v": 1, "networks": []}, [], {"v": 2, "networks": {}}):
+            with self.assertRaises(ValueError):
+                landev.check_router(bad)
+        doc = router_doc()
+        doc["networks"]["b"] = {"router_tag": "x", "gw": GW}         # bad network dropped
+        doc["networks"]["c"] = {"router_tag": "1" * 16, "gw": GW, "subnet": "x", "when": 1}
+        self.assertEqual(len(landev.check_router(doc)), 1)
+
+
 class AcceptDevicesTest(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -204,6 +337,7 @@ class AcceptDevicesTest(unittest.TestCase):
         self.key = os.path.join(d.name, "lan.key")
         self.known = os.path.join(d.name, "lan-devices.txt")
         self.devices = os.path.join(d.name, "devices.json")
+        self.router = os.path.join(d.name, "router-devices.json")
         self.tty = os.path.join(d.name, "tty")
         self.lines = []
         self.view = seen()
@@ -230,7 +364,8 @@ class AcceptDevicesTest(unittest.TestCase):
                                      look_fn=lambda: self.view, wall=lambda: self.now,
                                      getgr=lambda name: G, euid=lambda: euid,
                                      out=lambda *a, **k: self.lines.append(" ".join(map(str, a))),
-                                     owner=os.getuid(), devices_uid=os.getuid())
+                                     owner=os.getuid(), devices_uid=os.getuid(),
+                                     router_path=self.router)
 
     def test_accept_then_nothing_new(self):
         key = self.write_key()
@@ -252,6 +387,37 @@ class AcceptDevicesTest(unittest.TestCase):
         self.lines.clear()
         self.assertEqual(self.do_accept(), 0)
         self.assertIn("nothing new", self.lines[-1])
+
+    def test_router_list_names_macs_and_router_only(self):
+        """Step R4: the router's names and the MACs shown, its quiet devices added."""
+        key = self.write_key()
+        self.write_devices()
+        statefile.write(self.router, router_doc(), 0o640)
+        self.assertEqual(self.do_accept(), 0)
+        text = "\n".join(self.lines)
+        self.assertIn("the router's own list (sudo tools/lan-scan.py --router-tool", text)
+        self.assertIn("4 connected then", text)
+        tv = next(x for x in self.lines if TV_MAC in x)
+        self.assertIn("Salon TV", tv)
+        self.assertIn("mdns,router", tv)
+        pr = next(x for x in self.lines if PRINTER_MAC in x)
+        self.assertIn("NEW", pr)
+        self.assertIn("router list only", pr)
+        self.assertIn("accept the 6 NEW device(s)", text)
+        known = landev.load_known(self.known, os.getuid())
+        nid = lan.net_id(key, "wifi", b"home", UP.subnet, GW)
+        self.assertIn((nid, lan.mac_id(key, PRINTER_MAC)), known)
+        with open(self.known, encoding="ascii") as f:
+            stored = f.read()
+        for secret in (PRINTER_MAC, "Salon TV", PRINTER):
+            self.assertNotIn(secret, stored)
+
+    def test_bad_router_list_is_a_note(self):
+        self.write_key()
+        self.write_devices()
+        statefile.write(self.router, {"v": 2}, 0o640)
+        self.assertEqual(self.do_accept("0\n"), 0)
+        self.assertTrue(any("router list not used" in x for x in self.lines), self.lines)
 
     def test_router_impostor_marked(self):
         """step L3: a device that claims the router's address is not shown as the router."""

@@ -32,6 +32,7 @@ All read only, every 5 s, in the collector (user sectop, no capability, no netwo
 | own addresses | `/proc/net/fib_trie`: `/32 host LOCAL` |
 | Wi-Fi name | nl80211 over generic netlink (`NL80211_CMD_GET_INTERFACE` dump, the question `iw dev` asks; no privilege needed; `AF_NETLINK` is allowed in sectop.service) |
 | port scan results | `/var/lib/lan-scan/summary.json` (root:sectop 0640, no MAC), written by `tools/lan-scan.py --ports` of the hardening repo (remembered networks only, docs/lan-scan.md there): the last scan per network and device. This network's entry = same router address and same router tag (SHA-256 of `lan-scan-router1:` + the router's MAC from the ARP table, first 16 hex digits; both repos test the same value). Read again when the file changes; a bad file (owner, mode, JSON) = a note row |
+| the router's own list | `/var/lib/lan-scan/router-devices.json` (root:sectop 0640), written by `tools/lan-scan.py --router-tool` of the hardening repo after a successful run of a local router tool (docs/lan-scan.md there): per network the devices the router listed as connected (address in this subnet, MAC, the name set on the router, link `2.4GHz 5GHz 6GHz wifi lan -`, a letter per Wi-Fi network, never its name), the count of devices it remembers but that were not connected, the time. Same network match as the port scan results. Every field checked again (core/landev.py check_router); a bad file = a note row |
 | DHCP answers | `/run/sectop-ids/summary.json`, part `dhcp`: sectop-ids counts Suricata's DHCP records per interface + server (src_ip of the answer: Suricata writes DHCP records in packet direction), hour buckets, last 24 h. Suricata's DHCP logging (not `extended`) writes ACKs only: one per lease and renewal |
 
 ## Privacy
@@ -43,8 +44,9 @@ All read only, every 5 s, in the collector (user sectop, no capability, no netwo
   - router id = HMAC(key, `mac1` MAC)
 - The box and the alerts show the first 8 hex digits of the network id, the router's
   address (a private address) and the device name. Never a Wi-Fi name. A MAC only in the
-  devices box detail (step L2: the devices on my own LAN, local, my decision 2026-11-29),
-  never in a row, an alert or the lan box.
+  devices box: its detail (step L2: the devices on my own LAN, local, my decision
+  2026-11-29) and its MAC column (step R4, 2026-12-02); never in another box, an alert
+  or the lan box.
 - `/etc/sectop/lan.key`: 32 random bytes (hex), root:sectop 0640, made by the first
   accept. Without it the ids are made with a random key of this run (not kept).
 - `/etc/sectop/lan-known.txt`: `<network id> <router id> <date>` lines, root:sectop
@@ -101,7 +103,8 @@ the devices I know as mine on a network I trust, when they were all seen:
 Root-owned code (`sectop-lan --devices-accept`, core/landev.py accept_devices()) needs
 the key (the router's accept first), reads the listener's file (owner sectop-lanwatch,
 the same network as now, at most 90 s old), shows every device (number, mine / NEW,
-address, name, protocols, router), then asks `1 accept the NEW ones / 0 stop`.
+address, MAC, name (the router's name first), protocols, router), then the devices only
+the router's own list has (`router list only`), then asks `1 accept the NEW ones / 0 stop`.
 `/etc/sectop/lan-devices.txt` (root:sectop 0640): `<network id> <device id> <date>`,
 device id = HMAC(key, `mac1` MAC), no MAC / name / address. A device I do not know: not
 accepted; the router's client list shows and blocks it.
@@ -111,16 +114,20 @@ accepted; the router's client list shows and blocks it.
 | a device not in my list, on a network that has a list | yellow row `NEW`, lan row `N NEW` yellow, header `N NEW`; one yellow alert per network `new_device:<id8>` (step L3, count = devices new since the last collect) |
 | no list for this network | `seen`, info hint with the accept command |
 | a device with the router's address that is not the router's MAC | `claims router` (never `router`); the accept lists it as `CLAIMS the router's address: not the router, do not accept` |
+| a device only the router's own list has (quiet, or on another Wi-Fi of the router) | its own row: how `router`, last = the time of that list; `NEW` on a network with a list, like any other device (Ghaith 2026-12-02) |
 | a device whose IPv4 is outside this subnet | `other net`: another network (a guest Wi-Fi) whose broadcasts reach this one; no scan from here |
 
 ## Boxes
 
 | box | rows |
 |---|---|
-| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), devices, attack rules (N red, M yellow / none hit / not watched; enter: every rule, its state, why, what to check), DHCP 24 h (servers, rogue), notes |
+| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), router list
+(only once lan-scan's router file exists: time, devices connected then, remembered but not
+connected (a number only); none for this network: the command), devices (`N seen since`,
+`(K from the router list only)`), attack rules (N red, M yellow / none hit / not watched; enter: every rule, its state, why, what to check), DHCP 24 h (servers, rogue), notes |
 | rules | only when a rule hits (step L3): last, rule, ATT&CK, what (the device as `device <id8> (<address>)`, never a MAC). Worst first. Enter: rule, what, its counters, colour, why, check, source, alert yes / row only |
 | ports | only when this network has a scan: one row per device: scanned, address, device (router / maker), open, risky; yellow = a high risk, white-ish info = medium. Enter: device, OS guess, scan date + plan, open ports (service, product; 16 shown, the rest in the report on the host), UDP open\|filtered count, change since the scan before (new open ports yellow), each risk with "what to do". No alert: a scan is a snapshot the owner runs, not a live event |
-| devices | from the lan listener, newest first: last seen, address (this subnet first), name (mDNS friendly / instance name, DHCP host name, NetBIOS, mDNS host, then the model), maker (OUI list; random MAC), how (protocols), is (router / mine / NEW / seen, other net, claims router), signs (rules that hit this device: arp, dhcp, names, ipv6, name, ids; the row takes the worst colour). Enter: status (mine since / NEW + what to do), signs (each rule hit, Suricata alerts from its addresses with the 3 worst rules), device id (8 hex), MAC, maker, addresses, other net, IPv6, names with how, model, server, web page (SSDP / WSD host:port), DHCP vendor / options, workgroup, announces (service types), asks for, seen (per protocol), first / last, its port scan (open, risks), the scan commands for its address (`sudo tools/lan-scan.py --ports <ip>`, `--thorough <ip>`, hardening repo, tty3) |
+| devices | from the lan listener, newest first, then the devices only the router's own list has (by address): last seen, address (this subnet first), MAC, name (the name set on the router, then mDNS friendly / instance name, DHCP host name, NetBIOS, mDNS host, then the model), maker (OUI list; random MAC), how (protocols; `router` = in the router's list), is (router / mine / NEW / seen, other net, claims router), signs (rules that hit this device: arp, dhcp, names, ipv6, name, ids; the row takes the worst colour). Enter: status (mine since / NEW + what to do), signs (each rule hit, Suricata alerts from its addresses with the 3 worst rules), device id (8 hex), MAC, maker, router list (name, link, net letter, time; only there: why), addresses, other net, IPv6, names with how, model, server, web page (SSDP / WSD host:port), DHCP vendor / options, workgroup, announces (service types), asks for, seen (per protocol), first / last, its port scan (open, risks), the scan commands for its address (`sudo tools/lan-scan.py --ports <ip>`, `--thorough <ip>`, hardening repo, tty3) |
 | dhcp | servers that answered in the last 24 h: last, 24 h, hour, where (interface), server, is (the router / this host / fine (config) / NOT the router / NOT this host / before this network / another network) |
 
 Header: `Wi-Fi <id8>: router accepted | DHCP <n> server(s)`; `CHANGED` / `ROGUE` when red.
