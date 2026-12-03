@@ -169,7 +169,7 @@ def api_addrs(text: str) -> list:
     """`-t list table inet mullvad` -> sorted addresses of Mullvad's API rule in chain
     output: exactly `ip daddr <addr> tcp dport 443 meta skuid 0 accept` (any order).
     Mullvad has it only while not connected; the relay rule has a mark, not skuid.
-    Same match as `hostfw api-update` (silverblue-cis-hardening firewall/hostfw.sh)."""
+    Same match as `hostfw api-update` (silverblue-privacy-hardening firewall/hostfw.sh)."""
     out = set()
     for it in _items(text):
         r = it.get("rule")

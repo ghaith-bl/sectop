@@ -571,7 +571,7 @@ def k_nm_props(c, cx: Cx) -> Res:
     return out
 
 
-# --- network identity (silverblue-cis-hardening netprivacy) --------------------
+# --- network identity (silverblue-privacy-hardening netprivacy) --------------------
 
 def k_mac_local(c, cx: Cx) -> Res:
     """Every physical Ethernet / Wi-Fi link that is up has a locally administered MAC
@@ -1273,7 +1273,7 @@ def k_home_watch(c, cx: Cx) -> Res:
     return res
 
 
-# --- fwupd (silverblue-cis-hardening FIRMWARE_REPORTS=no) ------------------------
+# --- fwupd (silverblue-privacy-hardening FIRMWARE_REPORTS=no) ------------------------
 
 REPORT_KEYS = ("ReportURI", "SecurityReportURI")
 AUTO_KEYS = ("AutomaticReports", "AutomaticSecurityReports")

@@ -1,7 +1,7 @@
 # posture module
 
 Screen 2, below the security boxes. `modules/posture/`. Phase 4 step 6 (2026-10-26).
-Is my baseline (silverblue-cis-hardening) still true. Design: docs/architecture.md,
+Is my baseline (silverblue-privacy-hardening) still true. Design: docs/architecture.md,
 Security posture.
 
 ## Source
@@ -115,7 +115,7 @@ without `..`.
 
 ## Defaults (deploy/posture.toml)
 
-From silverblue-cis-hardening (harden-workstation.sh, docs/deviations.md,
+From silverblue-privacy-hardening (harden-workstation.sh, docs/deviations.md,
 docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agreed
 2026-10-26. 91 checks.
 
@@ -172,7 +172,7 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
   `netprivacy` turns it off on Wi-Fi and cable, a new profile on its first connect (NM
   dispatcher hook): `wifi-ipv6` + `cable-ipv6` (nm-props) fail only if the hook did not
   run. Host 2026-11-18: the one cable profile was auto.
-- Network identity (2026-10-27, silverblue-cis-hardening `netprivacy`). Host checks
+- Network identity (2026-10-27, silverblue-privacy-hardening `netprivacy`). Host checks
   (sandbox, user sectop): config files readable; links `type=1`, the one that is up has
   bit 0x02 set, the hardware one (down) not; `hostnamectl --json=short` gives the names,
   PrettyHostname `null`; `nmcli -g ipv4.dhcp-send-hostname` prints `0` for no, `-1` for
@@ -181,13 +181,13 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
   alert: hostname `localhost` is not sent at all) until netprivacy's dispatcher hook
   fixes it on the first connect (2026-11-20; before: until netprivacy ran again). crit only
   where a network could see me: hardware MAC, a real hostname.
-- Secure Boot, lockdown, taint: step 9 done 2026-10-26 (silverblue-cis-hardening:
+- Secure Boot, lockdown, taint: step 9 done 2026-10-26 (silverblue-privacy-hardening:
   akmod-nvidia removed, akmods MOK key deleted, Secure Boot on, lockdown integrity,
   taint 0). The refs are gone: Secure Boot off is crit now (it can only be switched off
   in the firmware, behind the admin password). Lockdown stays warn: it follows Secure
   Boot, one alert is enough. Taint want "" (any bit = warn; new bits since sectop start
   are the kernel box's crit).
-- DNS only in the tunnel (2026-10-31, silverblue-cis-hardening `netprivacy`). Host:
+- DNS only in the tunnel (2026-10-31, silverblue-privacy-hardening `netprivacy`). Host:
   2 profiles had a static resolver, the others took the router's from DHCP. resolved
   used the uplink server while the tunnel had none (reconnect): uid 990 to port 53 on
   the uplink, blocked by hostfw (`out_dns`). Two checks: `dns-tunnel-only` (live, what
@@ -198,11 +198,11 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
   NetworkManager.conf(5)); Mullvad sets its link through resolved itself. `resolvectl
   status` as user sectop in the sandbox: not checked on the host yet. "Current DNS
   Server:" and "Fallback DNS Servers:" lines are not indented.
-- Time (2026-10-31, silverblue-cis-hardening `time`): chrony NTS only, Netnod + PTB.
+- Time (2026-10-31, silverblue-privacy-hardening `time`): chrony NTS only, Netnod + PTB.
   Config checked, not the live state: `chronyc -N authdata` needs root (501 Not
   authorised as a user), `chronyc sources` shows no authentication. `authselectmode
   require` is the guard: a source without NTS is never selected.
-- AF_ALG off (2026-11-01, silverblue-cis-hardening `kargs`): `af-alg-off`, cmdline
+- AF_ALG off (2026-11-01, silverblue-privacy-hardening `kargs`): `af-alg-off`, cmdline
   `initcall_blacklist=af_alg_init`. warn: nothing used AF_ALG in 2 days of audit (rule
   key af-alg, logs box), a missing arg opens an attack surface, not a hole by itself.
   Live state not read: a test socket would hit the af-alg rule on every collect.
@@ -220,31 +220,31 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
   programs that left (the `audit-rules` section was not run again). The scan: ~0.5 s
   for 166k entries, once per start. Files under a directory user sectop cannot read
   are missed (the detail counts such directories).
-- Two rules per setuid program (2026-11-21): silverblue-cis-hardening writes its audit
+- Two rules per setuid program (2026-11-21): silverblue-privacy-hardening writes its audit
   rules in the text scap-security-guide matches, path rules once per arch (b32 + b64;
   one rule without arch covered both, the events stay the same). Now `want = 53` and
   `setuid_rules = 2`. Between the new rules files and the next reboot the old rules stay
   loaded (`-e 2`): the check fails with the reboot hint until then.
-- fwupd (2026-11-16, silverblue-cis-hardening `autoupdate` `FIRMWARE_REPORTS=no`):
+- fwupd (2026-11-16, silverblue-privacy-hardening `autoupdate` `FIRMWARE_REPORTS=no`):
   `fwupd-no-reports` (fwupd-reports, crit: a report address back means a refresh may
   upload again; lvfs.conf had `AutomaticReports=true`) and `fwupd-schedule` (file: the
   drop-in `50-schedule.conf` `OnCalendar=*-*-1/2`, every second day, warn; first
   `fwupd-daily` on `50-once-a-day.conf`, same day).
-- Kernel args 2026-11-01 (silverblue-cis-hardening `kargs`, ideas from secureblue):
+- Kernel args 2026-11-01 (silverblue-privacy-hardening `kargs`, ideas from secureblue):
   `page-shuffle` (`page_alloc.shuffle=1`) and `initrd-no-shell` (`rd.shell=0
   rd.emergency=halt`), both cmdline, warn: missing = less hardening, not a hole. The
   GRUB password that makes `initrd-no-shell` worth it is not checked: /boot/grub2 is not
   readable for user sectop (not verified on the host).
-- Mullvad socket 2026-11-02 (silverblue-cis-hardening `mullvad`): `mullvad-socket`, perms
+- Mullvad socket 2026-11-02 (silverblue-privacy-hardening `mullvad`): `mullvad-socket`, perms
   of /run/mullvad-vpn, want 760 root:mullvad (host after the change). Without the
   drop-in the daemon makes it 766 root:root (host before): any local user can
   disconnect, turn lockdown off or change settings. stat only, the socket is never
   opened. warn: the tunnel and lockdown are still on.
-- Audit lock 2026-11-03 (silverblue-cis-hardening `audit-rules`, `-e 2` in
+- Audit lock 2026-11-03 (silverblue-privacy-hardening `audit-rules`, `-e 2` in
   99-finalize.rules, DISA STIG RHEL 9 V-258229): `audit-locked`, from the same journal
   CONFIG_CHANGE records as `audit-enabled`. A refused change while locked has res=0 and
   is not counted. warn: rules are loaded, only the lock is missing.
-- Kernel args 2026-11-07 (silverblue-cis-hardening `kargs`, after a 4-day trial):
+- Kernel args 2026-11-07 (silverblue-privacy-hardening `kargs`, after a 4-day trial):
   `init-on-free` (`init_on_free=1`) and `iommu-strict` (`iommu.strict=1`), cmdline,
   warn: missing = less hardening, not a hole.
 - Audit load and auditd suspend (2026-11-22, review 2026-11-17 L-2 / L-4; no root

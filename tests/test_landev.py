@@ -293,7 +293,8 @@ class RouterListTest(unittest.TestCase):
         write_router(r, router_doc(tag="0" * 16))
         snap = r.collect()
         self.assertEqual(items(snap)["router list"][1], "info")
-        self.assertIn("none for this network: sudo tools/lan-scan.py --router-tool",
+        self.assertIn("none for this network (the router list is from another network; "
+                      "at home: sudo tools/lan-scan.py --router-tool",
                       items(snap)["router list"][0])
         self.assertNotIn(PRINTER, rows(snap))
         write_router(r, router_doc(gw="192.168.8.254"))              # same tag, other address

@@ -27,11 +27,11 @@ Public IPs masked (key m), the way the screens start.
 - Linux with systemd + journald, `systemd-journald-audit.socket` enabled (audit records
   are read from the journal only)
 - Python >= 3.11 (tomllib); CI tests 3.11 - 3.14
-- auditd + the audit rules of silverblue-cis-hardening (`audit-rules` section: keys
+- auditd + the audit rules of silverblue-privacy-hardening (`audit-rules` section: keys
   root_cmds, user_emulation, kernel_modules, logins, identity, ...). Without them the
   security screen is mostly empty
 - firewall screen: nftables (`nft`), iproute2 (`ss`, `ip`), hostfw from
-  silverblue-cis-hardening (firewall/), WireGuard tunnel (`wg`, kernel or userspace)
+  silverblue-privacy-hardening (firewall/), WireGuard tunnel (`wg`, kernel or userspace)
 - posture checks call, if present: `firewall-cmd`, `nmcli`, `resolvectl`, `hostnamectl`,
   `rpm-ostree`, `systemctl`, `journalctl`; the policy (deploy/posture.toml) is my baseline
 - install: git, sudo, systemd-sysusers; `restorecon` if SELinux is on
@@ -189,7 +189,7 @@ No sudo: collector, net unit and UI refuse to run as root.
 
 CI (.github/workflows/check.yml), every push: tests on Python 3.11 - 3.14 as a user and
 as root, ASCII-only source, `bash -n` + ShellCheck (warnings) on install.sh, private-info
-check of the working tree (generic patterns, script from silverblue-cis-hardening).
+check of the working tree (generic patterns, script from silverblue-privacy-hardening).
 
 ## Notes
 
@@ -204,7 +204,7 @@ check of the working tree (generic patterns, script from silverblue-cis-hardenin
 
 - btop: ideas for the layout (boxes, screens, process view). No code taken; sectop has
   its own keys
-- silverblue-cis-hardening: the baseline sectop watches (same author)
+- silverblue-privacy-hardening: the baseline sectop watches (same author)
 - Design, code drafting, tests and documentation done with help from Claude. Every
   change was reviewed, run and verified on my own machine.
 

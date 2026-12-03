@@ -141,7 +141,7 @@ CONTEXT_RANK = {"tunnel up": 4, "tunnel down": 3, "after connect": 2, "unknown":
                 "pre-connect": 0}
 CONTEXT_SEV = {"out_leak": "crit, warn when blocked, info pre-connect",   # counter detail
                "in_vpn": "warn, info for late replies from known peers"}
-# what each hostfw counter matches (silverblue-cis-hardening firewall/docs/rules.md)
+# what each hostfw counter matches (silverblue-privacy-hardening firewall/docs/rules.md)
 MATCH = {
     "out_dns_vpn": "tcp/udp 53, 853 to the VPN resolver (set vpn_dns4) via the tunnel",
     "out_wg": "VPN mark (set wg_fwmark) on the uplink, not split tunneling (ct mark 0xf41): "
@@ -1623,7 +1623,7 @@ def _shared_note(st: State, key: str, sev: str) -> list:
     if comm != "?":
         return [("shared cgroup", f"process {comm} runs in {base}'s cgroup, not in a scope "
                                   "of its own (name from the user helper)", sev),
-                ("fix", "start it from its own unit (silverblue-cis-hardening appunit); "
+                ("fix", "start it from its own unit (silverblue-privacy-hardening appunit); "
                         "system screen: check shared_cgroup")]
     strays = [procmod.label(c) for cg, c in st.shared.items()
               if c and procmod.program(cg) == base]

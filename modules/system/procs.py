@@ -242,7 +242,7 @@ def stray_checks(ps: Procs, now: float) -> list:
                              f"{procmod.label(comms)}",
                     "detail": "not GNOME Shell's own: started from GNOME without a scope of "
                               "their own, their network shows as org.gnome.Shell. Fix: "
-                              "app-unit (silverblue-cis-hardening appunit)",
+                              "app-unit (silverblue-privacy-hardening appunit)",
                     "n": n})
     return out
 
@@ -258,7 +258,7 @@ def _stray_lines(g: Prog, now: float) -> tuple:
     lines = [{"k": "not GNOME's own", "v": f"{procmod.label(comms)} in {', '.join(units)}",
               "sev": sev},
              {"k": "why", "v": "an app whose launcher forked before GNOME moved it into its "
-                               "scope; fix: app-unit (silverblue-cis-hardening appunit)"}]
+                               "scope; fix: app-unit (silverblue-privacy-hardening appunit)"}]
     for p, _u, t in sorted(g.strays, key=lambda x: (x[2], x[0].pid))[:MAX_STRAY_LINES]:
         lines.append({"k": f"pid {p.pid}", "v": f"{p.comm}  here {now - t:.0f} s",
                       "sev": sev})

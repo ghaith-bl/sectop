@@ -51,8 +51,9 @@ the device (column signs), the help (?) lists every rule.
 
 Sources: core/lan.py (/proc/net/route, /proc/net/arp, /proc/net/fib_trie, the Wi-Fi name
 through nl80211), /etc/sectop/lan.key + lan-known.txt (root-owned, read again when they
-change), /run/sectop-ids/summary.json. No MAC and no Wi-Fi name leaves the collector:
-HMAC-SHA256 with the local key; the box shows the first 8 hex digits of a network id.
+change), /run/sectop-ids/summary.json. Networks: HMAC-SHA256 with the local key, the box
+shows the first 8 hex digits of a network id; never a Wi-Fi name. MACs only in the
+devices box (column + detail), never in another box, a row of the lan box or an alert.
 
 Options ([modules.lan] in /etc/sectop/config.toml): `dhcp_ok` = list of IPv4 addresses of
 DHCP servers that are fine besides the router (a Pi-hole, a second router).
@@ -405,8 +406,9 @@ def router_item(st: State, s, rtr) -> dict:
     if rtr is None:
         if not st.routers:
             return None
-        return {"k": "router list", "v": f"none for this network: {landev.ROUTER_TOOL} "
-                                         "(hardening repo, tty3)", "sev": "info"}
+        return {"k": "router list", "v": "none for this network (the router list is from "
+                                         f"another network; at home: {landev.ROUTER_TOOL}, "
+                                         "hardening repo, tty3)", "sev": "info"}
     v = f"{st.stamp(rtr['when'])}: {len(rtr['devices'])} connected (devices box)"
     if rtr["remembered"] is not None:
         v += f", {rtr['remembered']} remembered, not connected (not listed)"

@@ -106,7 +106,7 @@ def parse(text: str) -> tuple:
 
 
 # a VM bridge with its own name: its forwarded lines show it instead of "vm" (prog / uid
-# cells, programs row). silverblue-cis-hardening browsevm: network browse on virbr-browse.
+# cells, programs row). silverblue-privacy-hardening browsevm: network browse on virbr-browse.
 VM_NAMES = {"virbr-browse": "browsevm"}
 VM_LABELS = frozenset({"vm", *VM_NAMES.values()})
 

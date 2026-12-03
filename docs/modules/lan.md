@@ -123,7 +123,8 @@ accepted; the router's client list shows and blocks it.
 |---|---|
 | lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), router list
 (only once lan-scan's router file exists: time, devices connected then, remembered but not
-connected (a number only); none for this network: the command), devices (`N seen since`,
+connected (a number only); none for this network: the list is from another network,
+the command for home), devices (`N seen since`,
 `(K from the router list only)`), attack rules (N red, M yellow / none hit / not watched; enter: every rule, its state, why, what to check), DHCP 24 h (servers, rogue), notes |
 | rules | only when a rule hits (step L3): last, rule, ATT&CK, what (the device as `device <id8> (<address>)`, never a MAC). Worst first. Enter: rule, what, its counters, colour, why, check, source, alert yes / row only |
 | ports | only when this network has a scan: one row per device: scanned, address, device (router / maker), open, risky; yellow = a high risk, white-ish info = medium. Enter: device, OS guess, scan date + plan, open ports (service, product; 16 shown, the rest in the report on the host), UDP open\|filtered count, change since the scan before (new open ports yellow), each risk with "what to do". No alert: a scan is a snapshot the owner runs, not a live event |
@@ -207,7 +208,8 @@ box, device signs). The help (`?`) lists every rule with its colour. Enter on th
 Red = act now (an attack technique plainly at work), yellow = look at it (unusual, can
 be harmless). Each hit: state check `<rule>:<device id8 | address | network id8>`, held
 10 min (the counters look back one hour), `box` = its rules box row. A device is named
-`device <id8> (<address>)`: no MAC in a row, an alert or the rules box. The router's MAC
+`device <id8> (<address>)`: no MAC in an alert or the rules box (the devices box has a MAC
+column, step R4). The router's MAC
 for the rules = the router MAC row's trusted one (accepted, else the first seen this
 run); not known yet: the rules that need it wait (lan row says so).
 

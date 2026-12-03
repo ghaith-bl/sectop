@@ -1,4 +1,4 @@
-# sectop posture policy: my baseline (silverblue-cis-hardening) as checks.
+# sectop posture policy: my baseline (silverblue-privacy-hardening) as checks.
 # Installed to /etc/sectop/posture.toml when missing, never over mine (install.sh).
 # Read once at start: sudo systemctl restart sectop.service after a change.
 # Kinds and keys: docs/modules/posture.md. No commands in this file: each kind is code.
@@ -63,7 +63,7 @@ sev = "crit"
 why = "auditd running"
 units = { "auditd.service" = "active" }
 
-# silverblue-cis-hardening audit-rules: one "privileged" rule per setuid / setgid program
+# silverblue-privacy-hardening audit-rules: one "privileged" rule per setuid / setgid program
 # and arch (b32 + b64 since 2026-11-21, the scanner's text), so the total follows the
 # image (53 + 2 x 26). sectop counts the programs under /usr once per start and wants
 # exactly two rules each, plus >= want rules of other keys.
@@ -310,7 +310,7 @@ why = "kernel sysctls of 90-hardening.conf"
 # 2026-11-16): no ptrace attach for anyone; sectop reads /proc only, never attaches.
 values = { "kernel.dmesg_restrict" = "1", "kernel.kptr_restrict" = "2", "kernel.yama.ptrace_scope" = "3", "kernel.randomize_va_space" = "2", "kernel.kexec_load_disabled" = "1", "kernel.unprivileged_bpf_disabled" = "1", "fs.suid_dumpable" = "0", "fs.protected_hardlinks" = "1", "fs.protected_symlinks" = "1" }
 
-# Attack surface for unprivileged programs (silverblue-cis-hardening sysctl, KSPP,
+# Attack surface for unprivileged programs (silverblue-privacy-hardening sysctl, KSPP,
 # 2026-11-16). vm.mmap_rnd_bits / vm.mmap_rnd_compat_bits: root-only files (0600), not checked.
 [[check]]
 id = "sysctl-kspp"
@@ -348,7 +348,7 @@ why = "CIS modules blocked (90-cis-blacklist.conf)"
 path = "/etc/modprobe.d/90-cis-blacklist.conf"
 want = ["install cramfs /bin/false", "install freevxfs /bin/false", "install hfs /bin/false", "install hfsplus /bin/false", "install jffs2 /bin/false", "install squashfs /bin/false", "install udf /bin/false", "install atm /bin/false", "install can /bin/false", "install dccp /bin/false", "install rds /bin/false", "install sctp /bin/false", "install tipc /bin/false", "install firewire-core /bin/false"]
 
-# AF_ALG (kernel crypto API from user space) not started at boot (silverblue-cis-hardening
+# AF_ALG (kernel crypto API from user space) not started at boot (silverblue-privacy-hardening
 # kargs, 2026-11-01). One word: initcall_blacklist=a,b would need a new want.
 
 [[check]]
@@ -374,7 +374,7 @@ sev = "warn"
 why = "initramfs failure halts, no root shell (kernel args)"
 want = ["rd.shell=0", "rd.emergency=halt"]
 
-# Memory / DMA hardening (silverblue-cis-hardening kargs, 2026-11-07, after a 4-day trial).
+# Memory / DMA hardening (silverblue-privacy-hardening kargs, 2026-11-07, after a 4-day trial).
 [[check]]
 id = "init-on-free"
 kind = "cmdline"
@@ -389,7 +389,7 @@ sev = "warn"
 why = "DMA unmapped at once, no lazy IOTLB flush (kernel arg)"
 want = ["iommu.strict=1"]
 
-# KSPP kernel args (silverblue-cis-hardening kargs, 2026-11-16)
+# KSPP kernel args (silverblue-privacy-hardening kargs, 2026-11-16)
 [[check]]
 id = "kspp-kargs"
 kind = "cmdline"
@@ -484,7 +484,7 @@ kind = "ostree-staged"
 sev = "info"
 why = "no update waiting for a reboot"
 
-# silverblue-cis-hardening autoupdate: FIRMWARE_REPORTS=no, firmware metadata every second day
+# silverblue-privacy-hardening autoupdate: FIRMWARE_REPORTS=no, firmware metadata every second day
 [[check]]
 id = "fwupd-no-reports"
 kind = "fwupd-reports"
@@ -680,7 +680,7 @@ sev = "crit"
 why = "nothing listens outside loopback but the allowlist"
 # libvirt default network (virbr0): dnsmasq DNS for the VMs on the bridge address, DHCP
 # bound to virbr0 (/proc/net shows 0.0.0.0:67). Same for network browse (virbr-browse,
-# silverblue-cis-hardening browsevm, 2026-11-14). Loopback (resolved, chronyd): always ok.
+# silverblue-privacy-hardening browsevm, 2026-11-14). Loopback (resolved, chronyd): always ok.
 allow = ["udp 192.168.122.1:53", "tcp 192.168.122.1:53", "udp 192.168.123.1:53", "tcp 192.168.123.1:53", "udp 0.0.0.0:67"]
 # WireGuard wg0-mullvad (Mullvad): the port can change on every connect: its udp 0.0.0.0 /
 # [::] port is taken from `wg show wg0-mullvad listen-port` (net unit), not a glob here.
@@ -690,7 +690,7 @@ wireguard = "wg0-mullvad"
 # only while wg0-mullvad exists (host 2026-10-30).
 tunnel_owner = "mullvad-daemon"
 
-# ---- network identity (silverblue-cis-hardening netprivacy, 2026-10-27) ----
+# ---- network identity (silverblue-privacy-hardening netprivacy, 2026-10-27) ----
 # Random MAC on every connect, no hostname on any network, LLMNR + mDNS off.
 # A new network makes a new profile: netprivacy's dispatcher hook sets
 # dhcp-send-hostname no on its first connect (2026-11-20); the generic hostname covers
@@ -770,7 +770,7 @@ why = "no DNS servers in Wi-Fi / cable profiles, none taken from DHCP"
 types = ["802-11-wireless", "802-3-ethernet"]
 props = { "ipv4.dns" = "", "ipv6.dns" = "", "ipv4.ignore-auto-dns" = "yes", "ipv6.ignore-auto-dns" = "yes" }
 
-# ---- Mullvad (silverblue-cis-hardening mullvad, 2026-11-02) ----
+# ---- Mullvad (silverblue-privacy-hardening mullvad, 2026-11-02) ----
 # MULLVAD_MANAGEMENT_SOCKET_GROUP drop-in: the daemon makes its socket 760 root:mullvad.
 # Without it: 766 root:root, any local user can disconnect or change settings.
 
@@ -792,7 +792,7 @@ why = "Mullvad daemon control (group mullvad): the admin only"
 group = "mullvad"
 want = ["@admin"]
 
-# ---- time (silverblue-cis-hardening time, 2026-10-31) ----
+# ---- time (silverblue-privacy-hardening time, 2026-10-31) ----
 # chrony with NTS only (Netnod + PTB). authselectmode require: a source without NTS
 # (pool, DHCP servers) is never selected, even if added later. Live NTS state needs
 # root (`chronyc -N authdata`: 501 Not authorised as a user): the config is checked.

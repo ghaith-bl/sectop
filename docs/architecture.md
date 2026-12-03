@@ -393,7 +393,7 @@ Host checks 2026-10-27 (sandbox: nsenter into sectop.service as user sectop):
   bwrap, glycin-*, mutter-x11-frames; core/proc.py SHELL_OWN). The org.gnome.Shell row lists them first
   (`not GNOME's own: brave x10, cat x2`, pids), info while new, warn + one check per
   cgroup `shared_cgroup:<unit>` after 10 s (a launch moves in ms: one scan may catch
-  it). Always shown, even outside the top 30. Fix: silverblue-cis-hardening appunit.
+  it). Always shown, even outside the top 30. Fix: silverblue-privacy-hardening appunit.
   Enforcement: hostfw rule out_noscope rejects new flows from that cgroup (hardening
   repo; enforce on my host since 2026-11-07).
 - Program card (`c`): rows here carry `progs`, so the card shows a program's processes,
@@ -549,7 +549,7 @@ Built 2026-10-26 (docs/modules/posture.md): module `posture`, below the security
 Agreed table + host checks (sandbox, user sectop) 2026-10-26; the list below is the
 plan of 2026-10-20, kept for history.
 
-- Baseline = my repo silverblue-cis-hardening. No invented standard.
+- Baseline = my repo silverblue-privacy-hardening. No invented standard.
 - Policy file `/etc/sectop/posture.toml` (root-owned): check id, what, expected value,
   source (file / command), optional `ref` into the repo's `docs/deviations.md`.
 - Result per check: pass, fail, accepted deviation (has `ref`: shown dim, no alert),

@@ -1,4 +1,4 @@
-# Reviewed hits of check-private-info.sh (silverblue-cis-hardening/tools) that
+# Reviewed hits of check-private-info.sh (silverblue-privacy-hardening/tools) that
 # are fine in this repo. Format and rules: the header of that script.
 #   <label> <path glob> <value regex>     full match, case-insensitive
 # Keep it short: every line hides something from the check.

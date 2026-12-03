@@ -69,7 +69,7 @@ remove() {
 have() { command -v "$1" >/dev/null 2>&1; }
 
 # preflight: a missing must-have stops before anything is written; a missing extra
-# only warns (v0.1 reads what silverblue-cis-hardening sets up: README Requirements)
+# only warns (v0.1 reads what silverblue-privacy-hardening sets up: README Requirements)
 preflight() {
   local miss=0 c v
   [[ -d /run/systemd/system ]] || { warn "need: systemd as init"; miss=1; }
@@ -91,11 +91,11 @@ preflight() {
   if ! systemctl is-active --quiet auditd.service; then
     warn "auditd not running: security screen mostly empty"
   elif ! auditctl -l 2>/dev/null | grep 'key=root_cmds' >/dev/null; then
-    warn "no audit rule key root_cmds (silverblue-cis-hardening audit-rules): no commands"
+    warn "no audit rule key root_cmds (silverblue-privacy-hardening audit-rules): no commands"
   fi
   for c in nft ss ip; do have "$c" || warn "no $c: firewall screen incomplete"; done
   if have nft && ! nft list table inet hostfw >/dev/null 2>&1; then
-    warn "no nftables table inet hostfw (silverblue-cis-hardening firewall/): firewall boxes empty"
+    warn "no nftables table inet hostfw (silverblue-privacy-hardening firewall/): firewall boxes empty"
   fi
   have wg || warn "no wg (wireguard-tools): no tunnel details"
   have restorecon || warn "no restorecon: SELinux labels not set (fine without SELinux)"

@@ -244,7 +244,7 @@ Title: `programs <rows>  <n> with open sockets`.
   unknown programs; `kernel` for (kernel), `zone` for (inbound), `vm` / `browsevm`, `fwd_in`
   for (forward).
 - VM names (`journal.VM_NAMES`): forwarded VM lines (`fwd_vm_*`) from bridge `virbr-browse`
-  (silverblue-cis-hardening browsevm, network `browse`) are `browsevm`, from any other bridge
+  (silverblue-privacy-hardening browsevm, network `browse`) are `browsevm`, from any other bridge
   (`virbr0`: lab VMs) `vm`. Same name in the audit `prog`, the log card's `uid` and the
   programs row. `browsevm` rows (programs row, its audit flows) carry `progs` =
   `browsevm`, the domain's name: `c` shows them with the VM's QEMU process (processes
@@ -284,7 +284,7 @@ answer per line and tick (every box shows the same):
 
 Shared cgroup (2026-11-03): an app GNOME starts can land in GNOME Shell's own unit
 (`org.gnome.Shell@<x>.service`) when its launcher forks before GNOME moves it into its
-scope (host: Brave rpm, fixed by silverblue-cis-hardening appunit). Its sockets' cgroup
+scope (host: Brave rpm, fixed by silverblue-privacy-hardening appunit). Its sockets' cgroup
 says `org.gnome.Shell`. Socket name then (`core/proc.py` shared / own / strays):
 - user helper (`core/userd.py`, sectop-user@<user>.service) knows the socket inode:
   GNOME's own process (gnome-shell, Xwayland, bwrap, glycin-*,

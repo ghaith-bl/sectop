@@ -12,7 +12,7 @@
 #       name, argv[0] name, or the script an interpreter runs (bash .../hostfw -> hostfw).
 # The highest sev wins, then the first rule.
 #
-# Baseline: silverblue-cis-hardening (SELinux enforcing, auditd + CIS rules, firewalld
+# Baseline: silverblue-privacy-hardening (SELinux enforcing, auditd + CIS rules, firewalld
 # drop zone, hostfw on top, wheel = sudo).
 
 # --- crit: turns a protection off ----------------------------------------------------

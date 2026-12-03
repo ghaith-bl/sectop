@@ -55,7 +55,7 @@ User space records have no type name in the journal (`_AUDIT_TYPE_NAME=AUDIT1100
 matched by `_AUDIT_TYPE`. ANOM_LOGIN_FAILURES (2100) comes with every 2207 (same pid,
 same moment): not used.
 
-Rule keys come from the hardening audit rules (silverblue-cis-hardening). Module syscalls
+Rule keys come from the hardening audit rules (silverblue-privacy-hardening). Module syscalls
 are matched by arch + syscall number (x86_64 175 / 313 / 176, i386 128 / 350 / 129), not
 by the key: the rule `-F path=/usr/bin/kmod -F perm=x -k kernel_modules` gives execve
 records with that key too (lsmod by a user). Keys root_cmds / user_emulation /
@@ -309,7 +309,7 @@ a change (install.sh restarts it too). Missing: no rules, every row ok, summary
   alerts start empty (state in memory). A crit row pushed out of the 200 groups: its
   alert ends.
 - Changes nothing on the host (no block, no kill).
-- Defaults: 59 rules (15 crit, 35 warn, 9 info) for my baseline (silverblue-cis-hardening:
+- Defaults: 59 rules (15 crit, 35 warn, 9 info) for my baseline (silverblue-privacy-hardening:
   SELinux, auditd + CIS rules, firewalld drop zone, hostfw, wheel). Examples from the
   host screenshots 2026-10-25 in tests/test_watch.py (TestDefaults): install.sh commands
   info or ok, `modprobe nvidia` warn, `systemctl stop hostfw-rollback.*` (hostfw

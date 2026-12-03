@@ -1,7 +1,7 @@
 """posture: is my baseline still true (docs/modules/posture.md; docs/architecture.md,
 Security posture). Screen 2, below the security boxes. Phase 4 step 6.
 
-Baseline = silverblue-cis-hardening. Policy /etc/sectop/posture.toml (policy.py): which
+Baseline = silverblue-privacy-hardening. Policy /etc/sectop/posture.toml (policy.py): which
 check, the value my baseline wants, the severity when it fails, an optional ref
 (accepted deviation: dim, no alert). Kinds are fixed code (checks.py): files first,
 commands only where there is no file. Every INTERVAL (5 min); rpm-ostree once a day.
