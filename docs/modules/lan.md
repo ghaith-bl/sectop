@@ -68,9 +68,16 @@ Alert detail (2026-11-28): box = its row (`lan|router MAC`, `lan|same MAC`,
 `dhcp|<iface>|<server>`), why = what it can mean, check = what to look at (the router's
 label / page, `ip neigh`, `dhcp_ok`, the accept command).
 | DHCP server on a VM bridge (`virbr*`) that is not this host | crit | same |
+| VM bridge DHCP answer from before sectop started, bridge down now | info (row) | none |
 | network not accepted yet | info (row) | none |
 | a Wi-Fi name / file / summary that cannot be read | warn (row, header) | none |
 
+- VM bridge DHCP (2026-12-03): a bridge and its address exist only while its VMs run,
+  so a new answer (at most 5 min old) is judged against this host's addresses at that
+  moment and the verdict is kept: the bridge's own dnsmasq stays `this host (its VM
+  bridge, checked when it answered)` after the bridge is gone; a foreign answer stays
+  red. An answer sectop never saw new: red while the bridge is up and the server is not
+  this host's address, `not checked` (info) while the bridge is down.
 - Uplink DHCP: only answers since this network came up count (minus 60 s: the answer
   that brings a network up comes before its route). An answer from before (another
   network on the same device) is shown as `before this network (not checked)`.

@@ -83,6 +83,7 @@ class Rig:
         self.ports = os.path.join(self.d.name, "ports.json")
         self.now = T0
         self.view = seen()
+        self.ifaces = {"wlo1", "virbr0", "virbr-browse"}
         self.st = lanmod.State(key_path=self.key, known_path=self.known, summary=self.summary,
                                etc_owner=os.getuid(), summary_owner=os.getuid(),
                                ports=self.ports, look=lambda: self.view, wall=lambda: self.now, dhcp_ok=dhcp_ok,
@@ -90,6 +91,7 @@ class Rig:
                                devices_owner=os.getuid(),
                                known_devices=os.path.join(self.d.name, "lan-devices.txt"),
                                router=os.path.join(self.d.name, "router-devices.json"),
+                               iface_up=lambda name: name in self.ifaces,
                                oui_paths=(OUI,),
                                clock=lambda ts: f"C{ts:.0f}", stamp=lambda ts: f"T{ts:.0f}")
 
@@ -566,6 +568,55 @@ class DhcpTest(unittest.TestCase):
                           ("another network (not checked)", "info")])
         self.assertEqual(keys(snap), ["dhcp_rogue:virbr-browse:192.168.123.15"])
         self.assertIn("not this host", snap["checks"][0]["title"])
+
+    def test_vm_bridge_own_server_stays_ok_when_the_bridge_is_gone(self):
+        """2026-12-03: the browse bridge's own dnsmasq (192.168.123.1) answered while the VM
+        ran; hours later the bridge is gone and its address too: still this host."""
+        r = Rig(self)
+        r.view = seen(local={ME, "192.168.123.1", "127.0.0.1"})
+        r.dhcp(Rig.group(iface="virbr-browse", server="192.168.123.1", last=T0 + 4))
+        snap = r.collect()
+        self.assertEqual([x[2:] for x in self.rows(snap)], [("this host", "ok")])
+        r.view = seen()                                    # VM off: bridge + address gone
+        r.ifaces.discard("virbr-browse")
+        r.now += 9 * 3600
+        snap = r.collect()
+        self.assertEqual([x[2:] for x in self.rows(snap)],
+                         [("this host (its VM bridge, checked when it answered)", "ok")])
+        self.assertEqual(keys(snap), [])
+        self.assertEqual(items(snap)["DHCP 24 h"], ("1 server(s), 0 rogue", "ok"))
+
+    def test_vm_bridge_old_answer_after_a_restart(self):
+        """sectop started after the answer: not judged then. Bridge down: not checked
+        (info); bridge up and its server not this host: red, as before."""
+        r = Rig(self)
+        r.now = T0 + 9 * 3600
+        r.ifaces.discard("virbr-browse")
+        r.dhcp(Rig.group(iface="virbr-browse", server="192.168.123.1", last=T0))
+        snap = r.collect()
+        self.assertEqual([x[2:] for x in self.rows(snap)],
+                         [("VM bridge down now, answered before sectop started (not checked)",
+                           "info")])
+        self.assertEqual(keys(snap), [])
+        r.ifaces.add("virbr-browse")                       # up again, .1 not this host's
+        snap = r.collect()
+        self.assertEqual([x[2:] for x in self.rows(snap)],
+                         [("NOT this host: rogue DHCP on a VM bridge?", "crit")])
+
+    def test_vm_bridge_foreign_answer_stays_red(self):
+        """A VM answering DHCP while the bridge is up: red, and still red once the bridge
+        is gone; a later answer of the same server does not clear it."""
+        r = Rig(self)
+        r.view = seen(local={ME, "192.168.123.1", "127.0.0.1"})
+        r.dhcp(Rig.group(iface="virbr-browse", server="192.168.123.15", last=T0 + 4))
+        snap = r.collect()
+        self.assertEqual(keys(snap), ["dhcp_rogue:virbr-browse:192.168.123.15"])
+        r.view = seen()
+        r.ifaces.discard("virbr-browse")
+        r.dhcp(Rig.group(iface="virbr-browse", server="192.168.123.15", last=T0 + 9, n24=2))
+        snap = r.collect()
+        self.assertEqual([x[2:] for x in self.rows(snap)],
+                         [("NOT this host: rogue DHCP on a VM bridge?", "crit")])
 
     def test_no_summary_bad_summary(self):
         r = Rig(self)

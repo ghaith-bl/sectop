@@ -77,6 +77,7 @@ SUMMARY_OWNER = "sectop-ids"
 SUMMARY_MAX = 1 << 20
 HOLD = 3600.0
 MARGIN = 60.0                    # a network's first DHCP answer comes before its route
+LIVE_DHCP = 300.0                # a DHCP answer this new is judged against the addresses now
 MAX_SESSIONS = 20
 MAX_DHCP = 50
 MAX_OK = 20
@@ -122,7 +123,9 @@ class State:
                  etc_owner=0, summary_owner=None, look=lan.look, wall=time.time,
                  dhcp_ok=(), ports=PORTS, devices=landev.DEVICES, devices_owner=None,
                  known_devices=landev.KNOWN_DEVICES, oui_paths=oui.PATHS,
-                 router=landev.ROUTER_DEVICES, clock=lambda ts: time.strftime("%H:%M", time.localtime(ts)),
+                 router=landev.ROUTER_DEVICES,
+                 iface_up=lambda name: os.path.exists(f"/sys/class/net/{name}"),
+                 clock=lambda ts: time.strftime("%H:%M", time.localtime(ts)),
                  stamp=lambda ts: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))):
         self.key_path, self.known_path, self.summary = key_path, known_path, summary
         self.etc_owner, self.summary_owner = etc_owner, summary_owner
@@ -135,6 +138,9 @@ class State:
         self.net, self.since = None, wall()
         self.sum_m, self.dhcp, self.sum_note = None, [], ""
         self.dhcp_seen = {}             # (iface, server) -> (last, n24) reported
+        # (iface, server) -> (last, "own" | "foreign"): judged when the answer was new (a
+        # VM bridge exists only while its VMs run: later its address is gone, 2026-12-03)
+        self.dhcp_own, self.iface_up = {}, iface_up
         self.ports, self.ports_m, self.scans, self.ports_note = ports, None, [], ""
         self.devices, self.devices_owner, self.oui_paths = devices, devices_owner, oui_paths
         self.devs, self.devs_m, self.devs_note = None, None, ""
@@ -661,14 +667,32 @@ def device_rows(st: State, s, key: bytes, nid: str, scan_devs: list, signs=None,
 
 # --- the look -------------------------------------------------------------------------------
 
-def judge(g: dict, s, since: float, ok: set) -> tuple:
-    """A DHCP server -> (what it is, sev)."""
+def own_at_answer(st: State, s, g: dict, now: float):
+    """A VM bridge's DHCP server: was it this host when it answered? Judged once per new
+    answer while it is new (LIVE_DHCP), against this host's addresses then; a foreign
+    answer stays foreign. -> "own", "foreign" or None (never seen new: not known)."""
+    k = (g["iface"], g["server"])
+    last, verdict = st.dhcp_own.get(k, (None, None))
+    if (last is None or g["last"] > last) and now - g["last"] <= LIVE_DHCP:
+        here = "own" if g["server"] in s.local else "foreign"
+        verdict = "foreign" if verdict == "foreign" else here
+        st.dhcp_own[k] = (g["last"], verdict)
+    return verdict
+
+
+def judge(g: dict, s, since: float, ok: set, own=None, bridge_up=True) -> tuple:
+    """A DHCP server -> (what it is, sev). own: own_at_answer() for a VM bridge; bridge_up:
+    its interface exists now."""
     if g["server"] in s.local:
         return "this host", "ok"
     if g["server"] in ok:
         return "fine (config dhcp_ok)", "ok"
     if g["iface"].startswith("virbr"):
-        return "NOT this host: rogue DHCP on a VM bridge?", "crit"
+        if own == "own":
+            return "this host (its VM bridge, checked when it answered)", "ok"
+        if own == "foreign" or bridge_up:
+            return "NOT this host: rogue DHCP on a VM bridge?", "crit"
+        return "VM bridge down now, answered before sectop started (not checked)", "info"
     if s.up is not None and g["iface"] == s.up.dev:
         if g["server"] == s.up.gw:
             return "the router", "ok"
@@ -997,7 +1021,10 @@ def collect(st: State, ctx) -> dict:
 
     rows, rogue, rogue_ips = [], 0, set()
     for g in sorted(st.dhcp, key=lambda g: g["last"], reverse=True):
-        what, sev = judge(g, s, st.since, st.dhcp_ok)
+        own = up = None
+        if g["iface"].startswith("virbr"):
+            own, up = own_at_answer(st, s, g, now), bool(st.iface_up(g["iface"]))
+        what, sev = judge(g, s, st.since, st.dhcp_ok, own, up)
         k = (g["iface"], g["server"])
         last, n24 = st.dhcp_seen.get(k, (None, 0))
         if sev == "crit":
@@ -1025,9 +1052,11 @@ def collect(st: State, ctx) -> dict:
                      "detail": [{"k": "types", "v": ", ".join(g["types"]) or "-"},
                                 {"k": "first", "v": st.stamp(g["first"])},
                                 {"k": "rule", "v": "uplink: the router only; VM bridge: this "
-                                                   "host only; dhcp_ok in config"}]})
+                                                   "host only (its address when the answer "
+                                                   "came); dhcp_ok in config"}]})
     live = {(g["iface"], g["server"]) for g in st.dhcp}
     st.dhcp_seen = {k: v for k, v in st.dhcp_seen.items() if k in live}
+    st.dhcp_own = {k: v for k, v in st.dhcp_own.items() if k in live}
     scan = scan_for(st, s)
     port_panel = []
     if s.up is not None:
