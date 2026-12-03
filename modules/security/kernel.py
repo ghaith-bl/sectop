@@ -16,6 +16,9 @@ other boxes plus one file:
   Grouped by normalized message.
 - USB: "New USB device found, idVendor=.., idProduct=.." (PRIORITY 6), Product /
   Manufacturer from the next lines of the same port.
+- known causes (found on a host, harmless): still a row, info, the cause as its why.
+  KNOWN_AVC = blocked denials by (comm, scontext type, tclass, perms); a debugfs failure
+  in the kernel log while the command line has debugfs=off (warn -> info, crit stays).
 
 Severity (table agreed 2026-10-25: red = dangerous or suspicious, worth following up):
 crit = new taint D L M B (oops, lockup, machine check, bad page) or O E P (a module out
@@ -38,6 +41,7 @@ from core.journal import values
 from core.sanitize import _ADDR
 
 TAINT_PATH = "/proc/sys/kernel/tainted"
+CMDLINE_PATH = "/proc/cmdline"
 # bit -> (letter, meaning), docs.kernel.org admin-guide/tainted-kernels
 TAINT = {0: ("P", "proprietary module loaded"), 1: ("F", "module force loaded"),
          2: ("S", "system out of spec"), 3: ("R", "module force unloaded"),
@@ -72,6 +76,19 @@ MAX_CHECKS = 50
 COLUMNS = ["last", "n", "kind", "from", "what"]
 TYPES = ["age", "num", "text", "text", "text"]
 
+# blocked SELinux denials whose cause is known and harmless: (comm, scontext type, tclass,
+# perms) -> why. Allowed ones (permissive=1) never match: they stay warn.
+KNOWN_AVC = {
+    ("chcon", "tuned_t", "capability2", "mac_admin"):
+        "known, harmless: tuned (2.28) starts bootc at each start; bootc tests SELinux with "
+        "chcon to a type the policy does not have, and this denial is that test failing as "
+        "it should (tuned works). mac_admin stays denied: it would let tuned set labels the "
+        "policy does not know",
+}
+DEBUGFS_OFF_WHY = ("known, harmless: debugfs=off on the kernel command line (hardening), so a "
+                   "driver cannot make its debugfs folder")
+DEBUGFS_FAIL_RE = re.compile(r"\bdebugfs\b.*\b(fail|failed|failure|unable|cannot|error)\b|"
+                             r"\b(fail|failed|failure|unable|cannot|error)\b.*\bdebugfs\b", re.I)
 AVC_RE = re.compile(r"avc:\s+denied\s+\{\s*([^}]*?)\s*\}")
 USB_NEW_RE = re.compile(r"usb (\S+): New USB device found, idVendor=([0-9A-Fa-f]{4}), "
                         r"idProduct=([0-9A-Fa-f]{4})(?:, bcdDevice=\s*(\S+))?")
@@ -92,6 +109,15 @@ def letters(mask: int) -> str:
 def read_taint(path: str = TAINT_PATH) -> int:
     with open(path, encoding="ascii") as f:
         return int(f.read().strip())
+
+
+def debugfs_off(path: str = CMDLINE_PATH) -> bool:
+    """debugfs=off on the kernel command line (read once; unreadable: False)."""
+    try:
+        with open(path, encoding="ascii", errors="replace") as f:
+            return "debugfs=off" in f.read().split()
+    except OSError:
+        return False
 
 
 def normalize(msg: str) -> str:
@@ -117,7 +143,8 @@ class Row:
 
 
 class Kernel:
-    def __init__(self):
+    def __init__(self, debugfs=debugfs_off):
+        self.debugfs_off = debugfs()                 # known: debugfs failures at boot
         self.rows = collections.OrderedDict()       # key -> Row, least recent first
         self.taint_rows = collections.OrderedDict()  # letter -> Row
         self.taint_start = self.taint_now = None     # int once read
@@ -243,7 +270,8 @@ def _avc(k: Kernel, rec, ts: float, prog=_none) -> None:
     if allowed:
         sev, why = "warn", "SELinux denial allowed (permissive=1: permissive domain or mode)"
     else:
-        sev, why = "info", "SELinux denial, blocked (enforcing)"
+        sev, why = "info", KNOWN_AVC.get((comm, stype, tclass, perms),
+                                         "SELinux denial, blocked (enforcing)")
     what = f"{{ {perms} }} {stype} -> {ttype} {tclass}" + (" (allowed)" if allowed else "")
     key = "\x1f".join(("avc", comm, stype, ttype, tclass, perms, "1" if allowed else "0"))
     r = _add(k, key, "avc", comm, what, sev, why, ts)
@@ -335,10 +363,11 @@ def _log(k: Kernel, e: dict, msg: str, prio: str, ts: float) -> None:
     if not norm:
         return
     src = _first(e.get("_KERNEL_SUBSYSTEM")) or "kernel"
-    sev = LOG_SEV[prio]
+    sev, why = LOG_SEV[prio], f"kernel log {PRIORITIES[prio]} (PRIORITY {prio})"
+    if sev != "crit" and k.debugfs_off and DEBUGFS_FAIL_RE.search(msg):
+        sev, why = "info", f"{DEBUGFS_OFF_WHY}; {why}"
     key = "\x1f".join(("log", prio, norm))
-    r = _add(k, key, "log", src, msg, sev, f"kernel log {PRIORITIES[prio]} "
-             f"(PRIORITY {prio})", ts)
+    r = _add(k, key, "log", src, msg, sev, why, ts)
     if msg in r.msgs:
         r.msgs.remove(msg)
     r.msgs.appendleft(msg)

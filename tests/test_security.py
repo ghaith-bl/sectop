@@ -558,9 +558,33 @@ class TestKernel(unittest.TestCase):
         self.assertEqual((d["scontext"], d["path"], d["record"]),
                          ("system_u:system_r:bootupd_t:s0",
                           "/run/systemd/userdb/io.systemd.Machine", "AVC"))
-        self.assertEqual(got[("avc", "chcon", "{ mac_admin } tuned_t -> tuned_t "
-                                              "capability2")][2]["capability"], "33")
+        d = got[("avc", "chcon", "{ mac_admin } tuned_t -> tuned_t capability2")][2]
+        self.assertEqual(d["capability"], "33")
+        self.assertTrue(d["why"].startswith("known, harmless: tuned (2.28) starts bootc"))
+        self.assertEqual(got[("avc", "lsblk", "{ connectto } bootupd_t -> systemd_machined_t "
+                                              "unix_stream_socket (allowed)")][2]["why"],
+                         "SELinux denial allowed (permissive=1: permissive domain or mode)")
         self.assertEqual(snap["checks"], [])
+
+    def test_known_avc_only_when_blocked_and_same(self):
+        def avc(i, comm, stype, perms, permissive):
+            msg = (f"AVC avc:  denied  {{ {perms} }} for  pid={10 + i} comm=\"{comm}\" "
+                   f"capability=33  scontext=system_u:system_r:{stype}:s0 tcontext=system_u:"
+                   f"system_r:{stype}:s0 tclass=capability2 permissive={permissive}")
+            return {"__REALTIME_TIMESTAMP": str(500_000_000 + i), "_TRANSPORT": "audit",
+                    "_AUDIT_ID": str(96000 + i), "_AUDIT_TYPE": "1400",
+                    "_AUDIT_TYPE_NAME": "AVC", "MESSAGE": msg}
+        r = Run()
+        r.collect([avc(0, "chcon", "tuned_t", "mac_admin", "1"),
+                   avc(1, "chcon", "other_t", "mac_admin", "0"),
+                   avc(2, "python3", "tuned_t", "mac_admin", "0")], 600.0)
+        got = kernel_rows(r.collect([], 610.0))                         # AVC alone: timed out
+        self.assertEqual({k[1:]: (v[1], v[2]["why"][:14]) for k, v in got.items()}, {
+            ("chcon", "{ mac_admin } tuned_t -> tuned_t capability2 (allowed)"):
+                ("warn", "SELinux denial"),
+            ("chcon", "{ mac_admin } other_t -> other_t capability2"): ("info", "SELinux denial"),
+            ("python3", "{ mac_admin } tuned_t -> tuned_t capability2"):
+                ("info", "SELinux denial")})
 
     def test_user_avc(self):
         msg = ("USER_AVC pid=1 uid=0 auid=4294967295 ses=4294967295 subj=system_u:system_r:"
@@ -625,6 +649,40 @@ class TestKernel(unittest.TestCase):
         self.assertTrue(all(c["at"] <= 410.0 for c in snap["checks"]))  # line times
         snap = r.collect([], 410.0 + 60)
         self.assertEqual(snap["checks"], [])                            # nothing new
+
+    def test_debugfs_failure_known_with_debugfs_off(self):
+        lines = (("3", "wlan_x 0000:00:01.0: Failed to create debugfs directory", "pci"),
+                 ("4", "xhci_hcd: debugfs: unable to make a folder"),
+                 ("3", "e1000e: probe failed"),
+                 ("2", "debugfs: something failed badly"))
+        for off in (True, False):
+            r = Run()
+            r.st.kernel.debugfs_off = off
+            snap = r.collect(_klog(*lines), 410.0)
+            got = {k[2][:20]: (v[1], v[2]["why"]) for k, v in kernel_rows(snap).items()}
+            iwl, xhci = got["wlan_x 0000:00:01.0:"], got["xhci_hcd: debugfs: u"]
+            self.assertEqual(got["e1000e: probe failed"][0], "warn")      # not debugfs
+            self.assertEqual(got["debugfs: something f"][0], "crit")      # crit never lowered
+            if off:
+                self.assertEqual((iwl[0], xhci[0]), ("info", "info"))
+                self.assertEqual(iwl[1], kernel.DEBUGFS_OFF_WHY + "; kernel log err (PRIORITY 3)")
+                self.assertEqual(len(snap["checks"]), 1)                  # the crit line
+            else:
+                self.assertEqual((iwl, xhci[0]), (("warn", "kernel log err (PRIORITY 3)"),
+                                                  "info"))
+                self.assertEqual(xhci[1], "kernel log warning (PRIORITY 4)")
+
+    def test_debugfs_off_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            for text, want in (("BOOT_IMAGE=x quiet debugfs=off lockdown=x\n", True),
+                               ("BOOT_IMAGE=x debugfs=on\n", False),
+                               ("BOOT_IMAGE=x nodebugfs=off\n", False)):
+                path = os.path.join(d, "cmdline")
+                with open(path, "w", encoding="ascii") as f:
+                    f.write(text)
+                self.assertIs(kernel.debugfs_off(path), want)
+            self.assertIs(kernel.debugfs_off(os.path.join(d, "missing")), False)
+        self.assertIs(kernel.Kernel(debugfs=lambda: True).debugfs_off, True)
 
     def test_taint(self):
         value = [12288]

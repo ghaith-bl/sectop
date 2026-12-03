@@ -188,6 +188,20 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
       info  module autoload (auid unset: udev, kernel request), blocked load, SELinux
             denial blocked (enforcing), kernel log warning (PRIORITY 4), new USB device
 
+- Known causes (found on a host, harmless): the row stays, `info`, its why names the cause.
+  Only a cause understood on the host gets a line here, never a whole kind of event.
+  - AVC `{ mac_admin } tuned_t -> tuned_t capability2`, comm `chcon`, blocked: tuned 2.28
+    runs `bootc` at each start (tuned/daemon/daemon.py `_ensure_bootloader_unit`, the
+    bootloader plugin); bootc tests SELinux with `chcon` to a type the policy does not
+    have, and that test is meant to fail (upstream: redhat-performance/tuned issue 895,
+    bootc-dev/bootc issue 1434). Four denials at each tuned start; tuned works. Not
+    allowed and not hidden by a dontaudit rule: mac_admin lets a domain set labels the
+    policy does not know, and a dontaudit would also hide a real attempt later. Allowed
+    (permissive=1) or any other comm / domain: the normal row.
+  - A kernel log line about a debugfs failure (`debugfs` and fail / unable / cannot /
+    error in the line) while `/proc/cmdline` has `debugfs=off` (hardening kargs): a
+    driver cannot make its debugfs folder (seen: a Wi-Fi driver at boot, three lines).
+    warn -> info; a crit line stays crit. Without `debugfs=off`: the normal row.
 - Alerts: a crit row with new lines (last one under 1 h old, same window as watch list /
   auth) -> event check (`at` = newest line, a new taint bit: when read)
   `kernel:taint:<letter>` (title `kernel tainted: <letter>  <meaning>`) or
