@@ -14,13 +14,16 @@ hardening baseline still holds. Like btop, but for security. Python 3 stdlib onl
 
 ## Screenshots
 
-Public IPs masked (key m), the way the screens start.
+Photos of the text console (tty3, 2026-12-03), public IPs masked (key m). Covered by
+hand: the devices box's MAC, name and maker columns, the admin's login name, two MACs in
+kernel log lines, the tunnel's inside address.
 
 | | |
 |---|---|
-| 1 firewall | ![firewall screen](docs/img/screen-1-firewall.png) |
-| 2 security | ![security screen](docs/img/screen-2-security.png) |
-| 3 processes | ![processes screen](docs/img/screen-3-processes.png) |
+| 1 firewall | ![firewall screen](docs/img/screen-1-firewall.jpg) |
+| 2 security | ![security screen](docs/img/screen-2-security.jpg) |
+| 3 processes | ![processes screen](docs/img/screen-3-processes.jpg) |
+| alerts (`!`) | ![alerts view](docs/img/screen-4-alerts.jpg) |
 
 ## Requirements
 
