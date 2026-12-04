@@ -69,7 +69,7 @@ remove() {
 have() { command -v "$1" >/dev/null 2>&1; }
 
 # preflight: a missing must-have stops before anything is written; a missing extra
-# only warns (v0.1 reads what silverblue-privacy-hardening sets up: README Requirements)
+# only warns (sectop reads what silverblue-privacy-hardening sets up: README Requirements)
 preflight() {
   local miss=0 c v
   [[ -d /run/systemd/system ]] || { warn "need: systemd as init"; miss=1; }
@@ -102,6 +102,14 @@ preflight() {
   log "posture: /etc/sectop/posture.toml checks my baseline; other hosts: expect fails"
 }
 
+# HEAD's tree is what root installs: a symbolic link in it would make root chmod or copy a
+# file outside it (chmod, install and compileall follow links). Refused, nothing installed
+no_links() {   # $1 = unpacked tree
+  local l
+  l=$(find "$1" -type l -print -quit)
+  [[ -z $l ]] || die "symbolic link in HEAD: ${l#"$1"/} (refused: root installs this tree)"
+}
+
 install_code() {   # $1 = repo, $2 = admin (runs git, posture default)
   local repo=$1 user=$2
   install -d -m 0755 "$(dirname "$DEST")"
@@ -118,6 +126,7 @@ install_code() {   # $1 = repo, $2 = admin (runs git, posture default)
   mkdir "$TMP/new"
   tar -x -C "$TMP/new" -f "$TMP/head.tar"
   rm -rf "$TMP/new/tests"                       # not needed to run; fixtures stay in the repo
+  no_links "$TMP/new"                           # (the test fixtures hold links: gone above)
   render_defaults "$TMP/new" "$user"
   /usr/bin/python3 -I -m compileall -q "$TMP/new/core" "$TMP/new/modules" >/dev/null
   chown -R root:root "$TMP/new"

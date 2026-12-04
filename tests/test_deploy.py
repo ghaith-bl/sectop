@@ -342,6 +342,33 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn('relabel "$CONF/lan-devices.txt"', body)
         self.assertIn('[[ ${1:-} == --lan-devices-accept ]] && { [[ $# -eq 1 ]]', text)
 
+    def test_no_links_in_installed_tree(self):
+        """Root installs HEAD's tree: a link in it (chmod / install follow links) stops the
+        install. The test fixtures hold links: removed before the check."""
+        with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
+            text = f.read()
+        rm, check = 'rm -rf "$TMP/new/tests"', 'no_links "$TMP/new"'
+        self.assertLess(text.index(rm), text.index(check))
+        self.assertLess(text.index(check), text.index('render_defaults "$TMP/new"'))
+        self.assertLess(text.index(check), text.index('chmod 0755 "$TMP/new/bin/"*'))
+        cut = "/^die()/p; /^no_links()/,/^}/p"
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "bin"))
+            open(os.path.join(d, "bin", "sectop"), "w").close()
+
+            def run():
+                return subprocess.run(
+                    ["bash", "-c", f'source <(sed -n "{cut}" "$1"); no_links "$2"; echo passed',
+                     "t", os.path.join(ROOT, "install.sh"), d],
+                    capture_output=True, text=True, timeout=30)
+            r = run()
+            self.assertEqual((r.returncode, r.stdout), (0, "passed\n"), r.stderr)
+            os.symlink("/etc/shadow", os.path.join(d, "bin", "sectop-x"))
+            r = run()
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("symbolic link in HEAD: bin/sectop-x", r.stderr)
+            self.assertNotIn("passed", r.stdout)
+
     def test_creates_dirs_it_writes_to(self):
         """Silverblue has no /etc/sysusers.d (2026-10-20 install: 'No such file')."""
         with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
