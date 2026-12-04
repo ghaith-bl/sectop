@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1462" height="833" viewBox="0 0 1462 833" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve">
+<rect width="1462" height="833" fill="#000000"/>
+<rect x="109.2" y="0" width="100.8" height="17" fill="#ff87d7"/>
+<text x="8.4" y="13.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1 firewall</text>
+<text x="109.2" y="13.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">[2 security]</text>
+<text x="226.8" y="13.3" textLength="1218.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">3 processes                                                                                                                     mask on  12:19:18</text>
+<text x="8.4" y="30.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">no alerts</text>
+<text x="0.0" y="47.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">[OK]</text>
+<text x="58.8" y="47.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">security</text>
+<text x="142.8" y="47.3" textLength="646.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root runs 21 | groups 9 | auth fails 0 | kernel 3 | logs 200 | watch 59 rules</text>
+<text x="0.0" y="64.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">[OK]</text>
+<text x="58.8" y="64.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">posture</text>
+<text x="134.4" y="64.3" textLength="344.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass 91 | fail 0 | unknown 0 | accepted 0</text>
+<rect x="16.8" y="68" width="336.0" height="17" fill="#ff87d7"/>
+<text x="0.0" y="81.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x256d;&#x2500;</text>
+<text x="16.8" y="81.3" textLength="336.0" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">[commands 9  (21 root runs since start)]</text>
+<text x="352.8" y="81.3" textLength="1100.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x256e;</text>
+<text x="0.0" y="98.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="98.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last</text>
+<text x="100.8" y="98.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">n</text>
+<text x="126.0" y="98.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">who&gt;as</text>
+<text x="277.2" y="98.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">via</text>
+<text x="420.0" y="98.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">cmd</text>
+<text x="1444.8" y="98.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<rect x="8.4" y="102" width="1436.4" height="17" fill="#d7d7f0"/>
+<text x="0.0" y="115.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="58.8" y="115.3" textLength="512.4" lengthAdjust="spacingAndGlyphs" fill="#000000">6s  10  admin&gt;root        python3.14       ip -6 -o addr show</text>
+<text x="1444.8" y="115.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="58.8" y="132.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">6s</text>
+<text x="100.8" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">5</text>
+<text x="126.0" y="132.3" textLength="1327.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">admin&gt;root        sudo ?           python3 -I - 3 /tmp/from-admin/tty-shots-20261204-121901 1 admin                                                          &#x2502;</text>
+<text x="0.0" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="50.4" y="149.3" textLength="428.4" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">15s   2  admin&gt;root        no root command  sudo -v</text>
+<text x="1444.8" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="58.8" y="166.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">5m</text>
+<text x="100.8" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="126.0" y="166.3" textLength="1327.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">admin&gt;root        setuid           /usr/sbin/grub2-set-bootflag boot_success                                                                                 &#x2502;</text>
+<text x="0.0" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="58.8" y="183.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">6m</text>
+<text x="100.8" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="126.0" y="183.3" textLength="1327.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null&gt;root         setuid           /usr/sbin/grub2-set-bootflag boot_success                                                                                 &#x2502;</text>
+<text x="0.0" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="58.8" y="200.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">8m</text>
+<text x="100.8" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="126.0" y="200.3" textLength="1327.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">gdm-greeter&gt;root  setuid           fusermount3 --unmount --quiet --lazy -- /run/user/60578/doc                                                               &#x2502;</text>
+<text x="0.0" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="58.8" y="217.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">8m</text>
+<text x="100.8" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="126.0" y="217.3" textLength="1327.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null&gt;root         setuid           fusermount3 -o rw,nosuid,nodev,fsname=portal,auto_unmount,subtype=portal -- /run/user/1000/doc                            &#x2502;</text>
+<text x="0.0" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="58.8" y="234.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">8m</text>
+<text x="100.8" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="126.0" y="234.3" textLength="1327.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null&gt;root         setuid           fusermount3 -o rw,nosuid,nodev,subtype=gvfsd-fuse -- /run/user/1000/gvfs                                                  &#x2502;</text>
+<text x="0.0" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="58.8" y="251.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">8m</text>
+<text x="100.8" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="126.0" y="251.3" textLength="1327.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">gdm-greeter&gt;root  setuid           fusermount3 -o rw,nosuid,nodev,fsname=portal,auto_unmount,subtype=portal -- /run/user/60578/doc                           &#x2502;</text>
+<text x="0.0" y="268.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
+<text x="25.2" y="268.3" textLength="252.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">auth 4  (0 failed since start)</text>
+<text x="285.6" y="268.3" textLength="1167.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2524;</text>
+<text x="0.0" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="285.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last</text>
+<text x="92.4" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">n</text>
+<text x="117.6" y="285.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">login&gt;user</text>
+<text x="243.6" y="285.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">service</text>
+<text x="319.2" y="285.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">result</text>
+<text x="386.4" y="285.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">tty</text>
+<text x="1444.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="302.3" textLength="403.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    5m  1  admin&gt;admin    sudo     ok      tty4</text>
+<text x="1444.8" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="319.3" textLength="403.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    7m  2  -&gt;admin        login    ok      tty4</text>
+<text x="1444.8" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="336.3" textLength="403.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    8m  1  -&gt;null         gdm      ok      tty1</text>
+<text x="1444.8" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="353.3" textLength="403.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    8m  1  -&gt;gdm-greeter  gdm      ok      tty1</text>
+<text x="1444.8" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="370.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
+<text x="25.2" y="370.3" textLength="268.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">kernel 3  (taint at start: none)</text>
+<text x="302.4" y="370.3" textLength="1150.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2524;</text>
+<text x="0.0" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last</text>
+<text x="92.4" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">n</text>
+<text x="117.6" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">kind</text>
+<text x="184.8" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">from</text>
+<text x="235.2" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">what</text>
+<text x="1444.8" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="404.3" textLength="814.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    7m  3  log     pci   iwlwifi 0000:00:14.3: Failed to create debugfs directory under (efault)</text>
+<text x="1444.8" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="421.3" textLength="369.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    8m  1  module  -     load snd_seq_dummy</text>
+<text x="1444.8" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="438.3" textLength="352.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    8m  1  module  -     load snd_hrtimer</text>
+<text x="1444.8" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="455.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
+<text x="25.2" y="455.3" textLength="361.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">logs 200  (3353 lines since start, 0 noise)</text>
+<text x="394.8" y="455.3" textLength="966.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</text>
+<text x="1369.2" y="455.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">1-9/200</text>
+<text x="1436.4" y="455.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2524;</text>
+<text x="0.0" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="472.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last</text>
+<text x="117.6" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">n</text>
+<text x="142.8" y="472.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">from</text>
+<text x="319.2" y="472.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">what</text>
+<text x="1444.8" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="489.3" textLength="453.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    6s     2  audit session        sudo /var/run/utmp</text>
+<text x="1444.8" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="506.3" textLength="487.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    6s     1  audit sudo_log_file  sudo /var/log/sudo.log</text>
+<text x="1444.8" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="523.3" textLength="520.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   17s     9  gsd-media-keys       Unable to get default sink</text>
+<text x="1444.8" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="540.3" textLength="714.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   20s     4  wireplumber          spa.bluez5: BlueZ system service is not available</text>
+<text x="1444.8" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="557.3" textLength="823.2" lengthAdjust="spacingAndGlyphs" fill="#ffd787">!   35s     2  gdm                  GLib: Source ID 117 was not found when attempting to remove it</text>
+<text x="1444.8" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="574.3" textLength="1419.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    2m     1  gnome-shell          Object MetaInputDeviceNative (0x7abe8011f960), has been already disposed &#x2014; impossible to get any property from it. This might be cau~</text>
+<text x="1444.8" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="591.3" textLength="411.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    2m    13  audit mounts         bwrap oldroot</text>
+<text x="1444.8" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="608.3" textLength="638.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    2m     7  audit mounts         bwrap /newroot/run/host/user-share/icons</text>
+<text x="1444.8" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="16.8" y="625.3" textLength="478.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    2m  1502  audit mounts         bwrap /proc/self/fd/5</text>
+<text x="1444.8" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="642.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
+<text x="25.2" y="642.3" textLength="596.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">posture 91  (0 fail, 0 unknown, 0 accepted; every 5 min, last 12:15:42)</text>
+<text x="630.0" y="642.3" textLength="739.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</text>
+<text x="1377.6" y="642.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">1-8/91</text>
+<text x="1436.4" y="642.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2524;</text>
+<text x="0.0" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="659.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">check</text>
+<text x="226.8" y="659.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">result</text>
+<text x="294.0" y="659.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">have</text>
+<text x="646.8" y="659.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">want</text>
+<text x="1444.8" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="0.0" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="676.3" textLength="142.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">selinux-enforcing</text>
+<text x="226.8" y="676.3" textLength="1226.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass    1                                         1                                                                                              &#x2502;</text>
+<text x="0.0" y="693.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="693.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">selinux-config</text>
+<text x="226.8" y="693.3" textLength="1226.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass    enforcing                                 enforcing                                                                                      &#x2502;</text>
+<text x="0.0" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="710.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">selinux-type</text>
+<text x="226.8" y="710.3" textLength="1226.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass    targeted                                  targeted                                                                                       &#x2502;</text>
+<text x="0.0" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="727.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit-boot</text>
+<text x="226.8" y="727.3" textLength="1226.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass    audit=1 audit_backlog_limit=8192          audit=1 audit_backlog_limit=8192                                                               &#x2502;</text>
+<text x="0.0" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="744.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit-enabled</text>
+<text x="226.8" y="744.3" textLength="1226.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass    audit_enabled=2                           not 0                                                                                          &#x2502;</text>
+<text x="0.0" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="761.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit-locked</text>
+<text x="226.8" y="761.3" textLength="1226.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass    audit_enabled=2                           audit_enabled=2                                                                                &#x2502;</text>
+<text x="0.0" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="778.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">auditd-active</text>
+<text x="226.8" y="778.3" textLength="1226.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass    active                                    active                                                                                         &#x2502;</text>
+<text x="0.0" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="42.0" y="795.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit-rules</text>
+<text x="226.8" y="795.3" textLength="1226.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">pass    103 rules, setuid 50/50                   &gt;= 53 + 2 per setuid file                                                                      &#x2502;</text>
+<text x="0.0" y="812.3" textLength="1453.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2570;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x256f;</text>
+<text x="8.4" y="829.3" textLength="1142.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1-3 screen  tab &lt;- -&gt; box  j k select  enter detail  z zoom  c card  / filter  w whois  a ack  ! alerts  p pause  m mask  ? help  q quit</text>
+</svg>
