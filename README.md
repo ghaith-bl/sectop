@@ -5,8 +5,8 @@ traffic per program, root commands, logins, kernel events, logs, and whether my
 hardening baseline still holds. Like btop, but for security. Python 3 stdlib only
 (curses, tomllib), no third-party packages, nothing runs as root.
 
-> **Status: v0.1, built for one machine.** It reads what
-> [silverblue-Privacy-hardening](https://github.com/ghaith-bl/silverblue-privacy-hardening) sets
+> **Status: built for one machine.** It reads what
+> [silverblue-privacy-hardening](https://github.com/ghaith-bl/silverblue-privacy-hardening) sets
 > up on my laptop: its audit rule keys, its nftables table `hostfw`, its posture
 > baseline, Mullvad VPN. On another host many boxes stay empty and many posture checks
 > fail. Other distros, no VPN, no hostfw: not supported (maybe later). Read-only: it changes nothing
@@ -177,7 +177,8 @@ First install: log out and in once (the sudo user joins group sectop).
 
 Parts: sectop-net.service (nft / wg, CAP_NET_ADMIN only), sectop.service (collector),
 sectop-whois.socket (RDAP), sectop-user@ (desktop user helper), sectop-home@ (home
-watch), UI as the sudo user.
+watch), sectop-ids.service (Suricata's alerts, only with Suricata), sectop-lanwatch.service
+(LAN broadcasts, CAP_NET_RAW only), UI as the sudo user.
 See docs/install.md.
 
 ## Run

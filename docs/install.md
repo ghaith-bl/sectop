@@ -56,7 +56,9 @@ socket, auditd + rule key root_cmds, nft / ss / ip, table inet hostfw, wg, resto
 - Units from deploy/ -> `/etc/systemd/system`, daemon-reload, enable, restart:
   sectop-net.service, sectop.service, sectop-whois.socket, sectop-user@<desktop>.service
   (user helper; optional: without it sockets from GNOME Shell's shared cgroup stay
-  `org.gnome.Shell/?`). A helper instance of another user is stopped and disabled.
+  `org.gnome.Shell/?`), sectop-home@<desktop>.service (home watch),
+  sectop-lanwatch.service (LAN listener), sectop-ids.service (only when group suricata
+  exists). A helper instance of another user is stopped and disabled.
 - `--desktop-user NAME`: login account (uid >= 1000), not root. Warnings when NAME is in
   wheel or sectop. Not given while one other user's helper is enabled (two accounts,
   installed before): that user stays the desktop user (an update from the admin's account
@@ -165,6 +167,7 @@ A DHCP server that is fine besides the router (a Pi-hole):
 
 Stops and removes the units (every sectop-user@ / sectop-home@ instance too), `/usr/local/lib/sectop`,
 the launcher and the sysusers file.
-Kept: `/etc/sectop` (config, lists, lan.key), users sectop / sectop-net / sectop-home and groups sectop /
-sectop-feed (`userdel sectop; userdel sectop-net; userdel sectop-home; groupdel sectop;
-groupdel sectop-feed` by hand; the desktop user: `setfacl -R -x u:sectop-home ~`).
+Kept: `/etc/sectop` (config, lists, lan.key), users sectop / sectop-net / sectop-home /
+sectop-ids / sectop-lanwatch and groups sectop / sectop-feed (`userdel sectop; userdel
+sectop-net; userdel sectop-home; userdel sectop-ids; userdel sectop-lanwatch; groupdel
+sectop; groupdel sectop-feed` by hand; the desktop user: `setfacl -R -x u:sectop-home ~`).
