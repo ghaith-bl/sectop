@@ -13,8 +13,8 @@ home-path  tests/*  /var/home/null
 local-ip   *        192\.168\.8\.\d{1,3}
 iface      *        wlo1|enp44s0
 # Screenshots (docs/img/*.svg, text): the laptop's address on the network they were
-# taken on, the VM bridge's. Used only while the laptop has them.
-local-ip   docs/img/*  10\.187\.179\.184|192\.168\.123\.1
+# taken on. Used only while the laptop has it.
+local-ip   docs/img/*  10\.187\.179\.184
 
 # --- generic patterns ---
 # Private and special ranges written without a prefix: RFC 1918, CGNAT,

@@ -1,9 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1462" height="833" viewBox="0 0 1462 833" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" width="1462" height="833" viewBox="0 0 1462 833" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve" style="white-space:pre">
 <rect width="1462" height="833" fill="#000000"/>
 <rect x="210.0" y="0" width="109.2" height="17" fill="#ff87d7"/>
-<text x="8.4" y="13.3" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1 firewall  2 security</text>
+<text x="8.4" y="13.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1 firewall</text>
+<text x="109.2" y="13.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">2 security</text>
 <text x="210.0" y="13.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">[3 processes]</text>
-<text x="1302.0" y="13.3" textLength="142.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">mask on  12:19:24</text>
+<text x="1302.0" y="13.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">mask on</text>
+<text x="1377.6" y="13.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">12:19:24</text>
 <text x="8.4" y="30.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">no alerts</text>
 <text x="0.0" y="47.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">[OK]</text>
 <text x="58.8" y="47.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">system</text>
@@ -21,75 +23,111 @@
 <text x="1444.8" y="81.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <rect x="8.4" y="85" width="1436.4" height="17" fill="#d7d7f0"/>
 <text x="0.0" y="98.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="42.0" y="98.3" textLength="554.4" lengthAdjust="spacingAndGlyphs" fill="#000000">cpu                      1%       7%     100%  20 cpus, all = 100%</text>
+<text x="42.0" y="98.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#000000">cpu</text>
+<text x="252.0" y="98.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#000000">1%</text>
+<text x="327.6" y="98.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#000000">7%</text>
+<text x="386.4" y="98.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#000000">100%</text>
+<text x="436.8" y="98.3" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#000000">20 cpus, all = 100%</text>
 <text x="1444.8" y="98.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="115.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="115.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">load</text>
 <text x="235.2" y="115.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0.71</text>
 <text x="310.8" y="115.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">1.73</text>
-<text x="403.2" y="115.3" textLength="1050.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">20  5m 0.73  15m 0.39  (limit = cpus)                                                                                       &#x2502;</text>
+<text x="403.2" y="115.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">20</text>
+<text x="436.8" y="115.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">5m 0.73</text>
+<text x="512.4" y="115.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">15m 0.39</text>
+<text x="596.4" y="115.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">(limit = cpus)</text>
+<text x="1444.8" y="115.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="132.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">memory</text>
 <text x="201.6" y="132.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2.9G 19%</text>
 <text x="310.8" y="132.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">3.1G</text>
-<text x="394.8" y="132.3" textLength="1058.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">15G  available 12G                                                                                                           &#x2502;</text>
+<text x="394.8" y="132.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">15G</text>
+<text x="436.8" y="132.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">available 12G</text>
+<text x="1444.8" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="149.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">swap</text>
 <text x="235.2" y="149.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2.0M</text>
 <text x="310.8" y="149.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">5.1M</text>
-<text x="386.4" y="149.3" textLength="1066.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">8.0G                                                                                                                          &#x2502;</text>
+<text x="386.4" y="149.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">8.0G</text>
+<text x="1444.8" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="166.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">pressure cpu</text>
 <text x="226.8" y="166.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0.00%</text>
 <text x="302.4" y="166.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.00%</text>
-<text x="411.6" y="166.3" textLength="1041.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-  some avg10 0.00                                                                                                         &#x2502;</text>
+<text x="411.6" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-</text>
+<text x="436.8" y="166.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">some avg10 0.00</text>
+<text x="1444.8" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="183.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">pressure memory</text>
 <text x="226.8" y="183.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0.00%</text>
 <text x="302.4" y="183.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.00%</text>
-<text x="411.6" y="183.3" textLength="1041.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-  some avg10 0.00  full avg60 0.00                                                                                        &#x2502;</text>
+<text x="411.6" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-</text>
+<text x="436.8" y="183.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">some avg10 0.00</text>
+<text x="579.6" y="183.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">full avg60 0.00</text>
+<text x="1444.8" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="200.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">pressure io</text>
 <text x="226.8" y="200.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0.03%</text>
 <text x="302.4" y="200.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">1.12%</text>
-<text x="411.6" y="200.3" textLength="1041.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-  some avg10 0.01  full avg60 0.03                                                                                        &#x2502;</text>
+<text x="411.6" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-</text>
+<text x="436.8" y="200.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">some avg10 0.01</text>
+<text x="579.6" y="200.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">full avg60 0.03</text>
+<text x="1444.8" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="217.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">io nvme0n1</text>
 <text x="218.4" y="217.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">575K/s</text>
 <text x="294.0" y="217.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">203M/s</text>
-<text x="411.6" y="217.3" textLength="1041.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-  read 0B/s  write 575K/s                                                                                                 &#x2502;</text>
+<text x="411.6" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-</text>
+<text x="436.8" y="217.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">read 0B/s</text>
+<text x="529.2" y="217.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">write 575K/s</text>
+<text x="1444.8" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="234.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">/var</text>
 <text x="193.2" y="234.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">703G free</text>
 <text x="336.0" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">-</text>
-<text x="386.4" y="234.3" textLength="1066.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">951G  26% used  (audit: warn &lt; 75M, crit &lt; 50M)                                                                               &#x2502;</text>
+<text x="386.4" y="234.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">951G</text>
+<text x="436.8" y="234.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">26% used</text>
+<text x="520.8" y="234.3" textLength="260.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">(audit: warn &lt; 75M, crit &lt; 50M)</text>
+<text x="1444.8" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="251.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">/boot</text>
 <text x="193.2" y="251.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1.3G free</text>
 <text x="336.0" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">-</text>
-<text x="386.4" y="251.3" textLength="1066.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1.9G  32% used                                                                                                                &#x2502;</text>
+<text x="386.4" y="251.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1.9G</text>
+<text x="436.8" y="251.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">32% used</text>
+<text x="1444.8" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="268.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">temp cpu</text>
 <text x="235.2" y="268.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">37 C</text>
 <text x="310.8" y="268.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">38 C</text>
-<text x="378.0" y="268.3" textLength="1075.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">100 C  warn 75 C, yellow after 60 s                                                                                            &#x2502;</text>
+<text x="378.0" y="268.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">100 C</text>
+<text x="436.8" y="268.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">warn 75 C, yellow after 60 s</text>
+<text x="1444.8" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="285.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">temp nvme</text>
 <text x="235.2" y="285.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">32 C</text>
 <text x="310.8" y="285.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">32 C</text>
-<text x="361.2" y="285.3" textLength="1092.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">84.85 C  warn 80.85 C, yellow after 60 s                                                                                         &#x2502;</text>
+<text x="361.2" y="285.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">84.85 C</text>
+<text x="436.8" y="285.3" textLength="260.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">warn 80.85 C, yellow after 60 s</text>
+<text x="1444.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="302.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">temp ram 14-0050</text>
 <text x="235.2" y="302.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">35 C</text>
 <text x="310.8" y="302.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">35 C</text>
-<text x="386.4" y="302.3" textLength="1066.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">85 C  warn 70 C, yellow after 60 s                                                                                            &#x2502;</text>
+<text x="386.4" y="302.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">85 C</text>
+<text x="436.8" y="302.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">warn 70 C, yellow after 60 s</text>
+<text x="1444.8" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="319.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">temp ram 14-0052</text>
 <text x="235.2" y="319.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">34 C</text>
 <text x="310.8" y="319.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">34 C</text>
-<text x="386.4" y="319.3" textLength="1066.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">85 C  warn 70 C, yellow after 60 s                                                                                            &#x2502;</text>
+<text x="386.4" y="319.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">85 C</text>
+<text x="436.8" y="319.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">warn 70 C, yellow after 60 s</text>
+<text x="1444.8" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="336.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
-<text x="25.2" y="336.3" textLength="814.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">programs 113  (182 processes, zombies 0, D 0; by memory, top 30; enter = its processes, c = card)</text>
+<text x="25.2" y="336.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">programs 113</text>
+<text x="142.8" y="336.3" textLength="697.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">(182 processes, zombies 0, D 0; by memory, top 30; enter = its processes, c = card)</text>
 <text x="848.4" y="336.3" textLength="512.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</text>
 <text x="1369.2" y="336.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">1-26/30</text>
 <text x="1436.4" y="336.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2524;</text>
@@ -109,7 +147,8 @@
 <text x="529.2" y="370.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">5.0%</text>
 <text x="579.6" y="370.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1.4G</text>
 <text x="630.0" y="370.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">1.4G</text>
-<text x="680.4" y="370.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="370.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="370.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="387.3" textLength="176.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">org.chromium.Chromium</text>
 <text x="453.6" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">2</text>
@@ -117,7 +156,8 @@
 <text x="529.2" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.4%</text>
 <text x="579.6" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">514M</text>
 <text x="630.0" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">519M</text>
-<text x="680.4" y="387.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="404.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">suricata</text>
 <text x="453.6" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -125,7 +165,8 @@
 <text x="529.2" y="404.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.1%</text>
 <text x="579.6" y="404.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">227M</text>
 <text x="630.0" y="404.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">227M</text>
-<text x="680.4" y="404.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">suricata                                                                                   &#x2502;</text>
+<text x="680.4" y="404.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">suricata</text>
+<text x="1444.8" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="421.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">org.gnome.Shell</text>
 <text x="453.6" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -133,7 +174,8 @@
 <text x="529.2" y="421.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">1.8%</text>
 <text x="579.6" y="421.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">226M</text>
 <text x="630.0" y="421.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">227M</text>
-<text x="680.4" y="421.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="421.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="438.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">systemd-udevd</text>
 <text x="445.2" y="438.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">15</text>
@@ -141,7 +183,8 @@
 <text x="529.2" y="438.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.1%</text>
 <text x="579.6" y="438.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">169M</text>
 <text x="630.0" y="438.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">169M</text>
-<text x="680.4" y="438.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root                                                                                       &#x2502;</text>
+<text x="680.4" y="438.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root</text>
+<text x="1444.8" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="455.3" textLength="285.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">org.freedesktop.IBus.session.GNOME</text>
 <text x="453.6" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">5</text>
@@ -149,7 +192,8 @@
 <text x="529.2" y="455.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.1%</text>
 <text x="579.6" y="455.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">167M</text>
 <text x="630.0" y="455.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">167M</text>
-<text x="680.4" y="455.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="455.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="472.3" textLength="218.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">dbus-:1.2-org.gnome.Ptyxis</text>
 <text x="453.6" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">2</text>
@@ -157,7 +201,8 @@
 <text x="529.2" y="472.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.2%</text>
 <text x="579.6" y="472.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">104M</text>
 <text x="630.0" y="472.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">104M</text>
-<text x="680.4" y="472.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="472.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="489.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">mullvad-daemon</text>
 <text x="453.6" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -165,7 +210,8 @@
 <text x="529.2" y="489.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.1%</text>
 <text x="579.6" y="489.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">101M</text>
 <text x="630.0" y="489.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">101M</text>
-<text x="680.4" y="489.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root                                                                                       &#x2502;</text>
+<text x="680.4" y="489.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root</text>
+<text x="1444.8" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="506.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">sectop</text>
 <text x="453.6" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">2</text>
@@ -173,7 +219,8 @@
 <text x="529.2" y="506.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.5%</text>
 <text x="588.0" y="506.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">93M</text>
 <text x="638.4" y="506.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">93M</text>
-<text x="680.4" y="506.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">sectop                                                                                     &#x2502;</text>
+<text x="680.4" y="506.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">sectop</text>
+<text x="1444.8" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="523.3" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">evolution-alarm-notify</text>
 <text x="453.6" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -181,7 +228,8 @@
 <text x="529.2" y="523.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="523.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">64M</text>
 <text x="638.4" y="523.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">64M</text>
-<text x="680.4" y="523.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="523.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="540.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">systemd-journald</text>
 <text x="453.6" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -189,7 +237,8 @@
 <text x="529.2" y="540.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.2%</text>
 <text x="588.0" y="540.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">62M</text>
 <text x="638.4" y="540.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">62M</text>
-<text x="680.4" y="540.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root                                                                                       &#x2502;</text>
+<text x="680.4" y="540.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root</text>
+<text x="1444.8" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="557.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">init</text>
 <text x="453.6" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">5</text>
@@ -197,7 +246,8 @@
 <text x="529.2" y="557.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.1%</text>
 <text x="588.0" y="557.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">55M</text>
 <text x="638.4" y="557.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">55M</text>
-<text x="680.4" y="557.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">3 users                                                                                    &#x2502;</text>
+<text x="680.4" y="557.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">3 users</text>
+<text x="1444.8" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="574.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">firewalld</text>
 <text x="453.6" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -205,7 +255,8 @@
 <text x="529.2" y="574.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.1%</text>
 <text x="588.0" y="574.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">51M</text>
 <text x="638.4" y="574.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">51M</text>
-<text x="680.4" y="574.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root                                                                                       &#x2502;</text>
+<text x="680.4" y="574.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root</text>
+<text x="1444.8" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="591.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">gvfs-daemon</text>
 <text x="453.6" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">5</text>
@@ -213,7 +264,8 @@
 <text x="529.2" y="591.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="591.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">48M</text>
 <text x="638.4" y="591.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">48M</text>
-<text x="680.4" y="591.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="591.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="608.3" textLength="210.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">evolution-source-registry</text>
 <text x="453.6" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -221,7 +273,8 @@
 <text x="529.2" y="608.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="608.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">43M</text>
 <text x="638.4" y="608.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">43M</text>
-<text x="680.4" y="608.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="608.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="625.3" textLength="201.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">xdg-desktop-portal-gnome</text>
 <text x="453.6" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -229,7 +282,8 @@
 <text x="529.2" y="625.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="625.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">41M</text>
 <text x="638.4" y="625.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">41M</text>
-<text x="680.4" y="625.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="625.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="642.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="642.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">tuned</text>
 <text x="453.6" y="642.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -237,7 +291,8 @@
 <text x="529.2" y="642.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="642.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">41M</text>
 <text x="638.4" y="642.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">41M</text>
-<text x="680.4" y="642.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root                                                                                       &#x2502;</text>
+<text x="680.4" y="642.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root</text>
+<text x="1444.8" y="642.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="659.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">tuned-ppd</text>
 <text x="453.6" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -245,7 +300,8 @@
 <text x="529.2" y="659.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="659.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">39M</text>
 <text x="638.4" y="659.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">39M</text>
-<text x="680.4" y="659.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root                                                                                       &#x2502;</text>
+<text x="680.4" y="659.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root</text>
+<text x="1444.8" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="676.3" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">systemd-nsresourced</text>
 <text x="453.6" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">6</text>
@@ -253,7 +309,8 @@
 <text x="529.2" y="676.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="676.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">38M</text>
 <text x="638.4" y="676.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">39M</text>
-<text x="680.4" y="676.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root                                                                                       &#x2502;</text>
+<text x="680.4" y="676.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">root</text>
+<text x="1444.8" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="693.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="693.3" textLength="327.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">dbus-:1.2-org.gnome.Shell.Notifications</text>
 <text x="453.6" y="693.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -261,7 +318,8 @@
 <text x="529.2" y="693.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="693.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">34M</text>
 <text x="638.4" y="693.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">34M</text>
-<text x="680.4" y="693.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="693.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="693.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="710.3" textLength="243.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">evolution-addressbook-factory</text>
 <text x="453.6" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -269,7 +327,8 @@
 <text x="529.2" y="710.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="710.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">34M</text>
 <text x="638.4" y="710.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">34M</text>
-<text x="680.4" y="710.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="710.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="727.3" textLength="260.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">dbus-:1.2-org.gnome.ScreenSaver</text>
 <text x="453.6" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -277,7 +336,8 @@
 <text x="529.2" y="727.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="727.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">33M</text>
 <text x="638.4" y="727.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">33M</text>
-<text x="680.4" y="727.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="727.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="744.3" textLength="218.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">evolution-calendar-factory</text>
 <text x="453.6" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -285,7 +345,8 @@
 <text x="529.2" y="744.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="744.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">30M</text>
 <text x="638.4" y="744.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">30M</text>
-<text x="680.4" y="744.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="744.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="761.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">dbus-broker</text>
 <text x="453.6" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">6</text>
@@ -293,7 +354,8 @@
 <text x="529.2" y="761.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.1%</text>
 <text x="588.0" y="761.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">29M</text>
 <text x="638.4" y="761.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">29M</text>
-<text x="680.4" y="761.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">3 users                                                                                    &#x2502;</text>
+<text x="680.4" y="761.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">3 users</text>
+<text x="1444.8" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="778.3" textLength="361.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">org.gnome.SettingsDaemon.PrintNotifications</text>
 <text x="453.6" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">2</text>
@@ -301,7 +363,8 @@
 <text x="529.2" y="778.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="778.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">29M</text>
 <text x="638.4" y="778.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">29M</text>
-<text x="680.4" y="778.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="778.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="795.3" textLength="285.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">dbus-:1.2-org.gnome.OnlineAccounts</text>
 <text x="453.6" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1</text>
@@ -309,7 +372,21 @@
 <text x="529.2" y="795.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">0.0%</text>
 <text x="588.0" y="795.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">28M</text>
 <text x="638.4" y="795.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ff87d7">28M</text>
-<text x="680.4" y="795.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null                                                                                       &#x2502;</text>
+<text x="680.4" y="795.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">null</text>
+<text x="1444.8" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="812.3" textLength="1453.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2570;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x256f;</text>
-<text x="8.4" y="829.3" textLength="1142.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1-3 screen  tab &lt;- -&gt; box  j k select  enter detail  z zoom  c card  / filter  w whois  a ack  ! alerts  p pause  m mask  ? help  q quit</text>
+<text x="8.4" y="829.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1-3 screen</text>
+<text x="109.2" y="829.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">tab &lt;- -&gt; box</text>
+<text x="235.2" y="829.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">j k select</text>
+<text x="336.0" y="829.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">enter detail</text>
+<text x="453.6" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">z zoom</text>
+<text x="520.8" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">c card</text>
+<text x="588.0" y="829.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">/ filter</text>
+<text x="672.0" y="829.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">w whois</text>
+<text x="747.6" y="829.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">a ack</text>
+<text x="806.4" y="829.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">! alerts</text>
+<text x="890.4" y="829.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">p pause</text>
+<text x="966.0" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">m mask</text>
+<text x="1033.2" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">? help</text>
+<text x="1100.4" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">q quit</text>
 </svg>

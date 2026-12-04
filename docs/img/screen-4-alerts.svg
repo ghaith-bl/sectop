@@ -1,12 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1462" height="833" viewBox="0 0 1462 833" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" width="1462" height="833" viewBox="0 0 1462 833" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve" style="white-space:pre">
 <rect width="1462" height="833" fill="#000000"/>
 <rect x="319.2" y="0" width="84.0" height="17" fill="#ff87d7"/>
-<text x="8.4" y="13.3" textLength="294.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1 firewall  2 security  3 processes</text>
+<text x="8.4" y="13.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1 firewall</text>
+<text x="109.2" y="13.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">2 security</text>
+<text x="210.0" y="13.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">3 processes</text>
 <text x="319.2" y="13.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">[! alerts]</text>
-<text x="1302.0" y="13.3" textLength="142.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">mask on  12:20:00</text>
+<text x="1302.0" y="13.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">mask on</text>
+<text x="1377.6" y="13.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">12:20:00</text>
 <text x="8.4" y="30.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">no alerts</text>
 <text x="0.0" y="47.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x256d;&#x2500;</text>
-<text x="25.2" y="47.3" textLength="327.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">crit 0   0 alerts, 0 lines, all screens</text>
+<text x="25.2" y="47.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">crit 0</text>
+<text x="100.8" y="47.3" textLength="252.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">0 alerts, 0 lines, all screens</text>
 <text x="361.2" y="47.3" textLength="1092.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x256e;</text>
 <text x="0.0" y="64.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="64.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last</text>
@@ -19,7 +23,8 @@
 <text x="16.8" y="81.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">-</text>
 <text x="1444.8" y="81.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="98.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
-<text x="25.2" y="98.3" textLength="327.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">warn 2   0 alerts, 2 lines, all screens</text>
+<text x="25.2" y="98.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">warn 2</text>
+<text x="100.8" y="98.3" textLength="252.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">0 alerts, 2 lines, all screens</text>
 <text x="361.2" y="98.3" textLength="1092.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2524;</text>
 <text x="0.0" y="115.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="115.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last</text>
@@ -29,15 +34,33 @@
 <text x="310.8" y="115.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">what</text>
 <text x="1444.8" y="115.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="132.3" textLength="856.8" lengthAdjust="spacingAndGlyphs" fill="#ffd787">!   79s  2  line   security/logs   gdm  GLib: Source ID 117 was not found when attempting to remove it</text>
+<text x="16.8" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#ffd787">!</text>
+<text x="50.4" y="132.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ffd787">79s</text>
+<text x="92.4" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#ffd787">2</text>
+<text x="117.6" y="132.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ffd787">line</text>
+<text x="176.4" y="132.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#ffd787">security/logs</text>
+<text x="310.8" y="132.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ffd787">gdm</text>
+<text x="352.8" y="132.3" textLength="520.8" lengthAdjust="spacingAndGlyphs" fill="#ffd787">GLib: Source ID 117 was not found when attempting to remove it</text>
 <text x="1444.8" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="16.8" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#ffd787">!</text>
-<text x="58.8" y="149.3" textLength="772.8" lengthAdjust="spacingAndGlyphs" fill="#ffffff">6m  6  line   firewall/audit  in  zone  tcp  -  -  10.64.0.1:1337  xx.xxx.xx.xx  wg0-mullvad</text>
+<text x="58.8" y="149.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#ffffff">6m</text>
+<text x="92.4" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#ffffff">6</text>
+<text x="117.6" y="149.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ffffff">line</text>
+<text x="176.4" y="149.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#ffffff">firewall/audit</text>
+<text x="310.8" y="149.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#ffffff">in</text>
+<text x="344.4" y="149.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#ffffff">zone</text>
+<text x="394.8" y="149.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#ffffff">tcp</text>
+<text x="436.8" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#ffffff">-</text>
+<text x="462.0" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#ffffff">-</text>
+<text x="487.2" y="149.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#ffffff">10.64.0.1:1337</text>
+<text x="621.6" y="149.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#ffffff">xx.xxx.xx.xx</text>
+<text x="739.2" y="149.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#ffffff">wg0-mullvad</text>
 <text x="1444.8" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <rect x="16.8" y="153" width="378.0" height="17" fill="#ff87d7"/>
 <text x="0.0" y="166.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
-<text x="16.8" y="166.3" textLength="378.0" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">[info 224   0 alerts, 224 lines, all screens]</text>
+<text x="16.8" y="166.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">[info 224</text>
+<text x="117.6" y="166.3" textLength="277.2" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">0 alerts, 224 lines, all screens]</text>
 <text x="394.8" y="166.3" textLength="957.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</text>
 <text x="1360.8" y="166.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">1-36/224</text>
 <text x="1436.4" y="166.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2524;</text>
@@ -50,113 +73,338 @@
 <text x="1444.8" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <rect x="8.4" y="187" width="1436.4" height="17" fill="#afafff"/>
 <text x="0.0" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="200.3" textLength="604.8" lengthAdjust="spacingAndGlyphs" fill="#000000">i   35s     6  line   security/logs    audit session  sudo /var/run/utmp</text>
+<text x="16.8" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#000000">i</text>
+<text x="50.4" y="200.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#000000">35s</text>
+<text x="117.6" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#000000">6</text>
+<text x="142.8" y="200.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#000000">line</text>
+<text x="201.6" y="200.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#000000">security/logs</text>
+<text x="344.4" y="200.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#000000">audit session</text>
+<text x="470.4" y="200.3" textLength="151.2" lengthAdjust="spacingAndGlyphs" fill="#000000">sudo /var/run/utmp</text>
 <text x="1444.8" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="217.3" textLength="688.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   35s     3  line   security/logs    audit sudo_log_file  sudo /var/log/sudo.log</text>
+<text x="16.8" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="217.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">35s</text>
+<text x="117.6" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">3</text>
+<text x="142.8" y="217.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="217.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="217.3" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit sudo_log_file</text>
+<text x="520.8" y="217.3" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">sudo /var/log/sudo.log</text>
 <text x="1444.8" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="234.3" textLength="680.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   60s     9  line   security/logs    gsd-media-keys  Unable to get default sink</text>
+<text x="16.8" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="234.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">60s</text>
+<text x="117.6" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">9</text>
+<text x="142.8" y="234.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="234.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="234.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">gsd-media-keys</text>
+<text x="478.8" y="234.3" textLength="218.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">Unable to get default sink</text>
 <text x="1444.8" y="234.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="251.3" textLength="848.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   63s     4  line   security/logs    wireplumber  spa.bluez5: BlueZ system service is not available</text>
+<text x="16.8" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="251.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">63s</text>
+<text x="117.6" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">4</text>
+<text x="142.8" y="251.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="251.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="251.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">wireplumber</text>
+<text x="453.6" y="251.3" textLength="411.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">spa.bluez5: BlueZ system service is not available</text>
 <text x="1444.8" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="268.3" textLength="1419.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     1  line   security/logs    gnome-shell  Object MetaInputDeviceNative (0x7abe8011f960), has been already disposed &#x2014; impossible to get any property from it. T~</text>
+<text x="16.8" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="268.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">1</text>
+<text x="142.8" y="268.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="268.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="268.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">gnome-shell</text>
+<text x="453.6" y="268.3" textLength="982.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">Object MetaInputDeviceNative (0x7abe8011f960), has been already disposed &#x2014; impossible to get any property from it. T~</text>
 <text x="1444.8" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="285.3" textLength="554.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m    13  line   security/logs    audit mounts  bwrap oldroot</text>
+<text x="16.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="285.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="109.2" y="285.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">13</text>
+<text x="142.8" y="285.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="285.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="285.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="285.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap oldroot</text>
 <text x="1444.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="302.3" textLength="781.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/host/user-share/icons</text>
+<text x="16.8" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="302.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="302.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="302.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="302.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="302.3" textLength="336.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/user-share/icons</text>
 <text x="1444.8" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="319.3" textLength="621.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m  1502  line   security/logs    audit mounts  bwrap /proc/self/fd/5</text>
+<text x="16.8" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="319.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="92.4" y="319.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">1502</text>
+<text x="142.8" y="319.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="319.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="319.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="319.3" textLength="176.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /proc/self/fd/5</text>
 <text x="1444.8" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="336.3" textLength="739.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/host/share/icons</text>
+<text x="16.8" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="336.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="336.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="336.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="336.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="336.3" textLength="294.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/share/icons</text>
 <text x="1444.8" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="353.3" textLength="756.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/host/font-dirs.xml</text>
+<text x="16.8" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="353.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="353.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="353.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="353.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="353.3" textLength="310.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/font-dirs.xml</text>
 <text x="1444.8" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="370.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="370.3" textLength="781.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/host/user-fonts-cache</text>
+<text x="16.8" y="370.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="370.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="370.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="370.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="370.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="370.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="370.3" textLength="336.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/user-fonts-cache</text>
 <text x="1444.8" y="370.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="387.3" textLength="739.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/host/fonts-cache</text>
+<text x="16.8" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="387.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="387.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="387.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="387.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="387.3" textLength="294.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/fonts-cache</text>
 <text x="1444.8" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="404.3" textLength="688.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/host/fonts</text>
+<text x="16.8" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="404.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="404.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="404.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="404.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="404.3" textLength="243.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/fonts</text>
 <text x="1444.8" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="421.3" textLength="789.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/systemd/journal/stdout</text>
+<text x="16.8" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="421.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="421.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="421.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="421.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="421.3" textLength="344.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/systemd/journal/stdout</text>
 <text x="1444.8" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="438.3" textLength="789.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/systemd/journal/socket</text>
+<text x="16.8" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="438.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="438.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="438.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="438.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="438.3" textLength="344.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/systemd/journal/socket</text>
 <text x="1444.8" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="455.3" textLength="730.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     7  line   security/logs    audit mounts  bwrap /newroot/run/host/os-release</text>
+<text x="16.8" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="455.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">7</text>
+<text x="142.8" y="455.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="455.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="455.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="455.3" textLength="285.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/os-release</text>
 <text x="1444.8" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="472.3" textLength="789.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/run/host/container-manager</text>
+<text x="16.8" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="472.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="472.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="472.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="472.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="472.3" textLength="344.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/container-manager</text>
 <text x="1444.8" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="489.3" textLength="680.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/.flatpak-info</text>
+<text x="16.8" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="489.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="489.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="489.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="489.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="489.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/.flatpak-info</text>
 <text x="1444.8" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="506.3" textLength="831.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     1  line   security/logs    audit mounts  bwrap /newroot/run/flatpak/.flatpak/3976879856</text>
+<text x="16.8" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="506.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">1</text>
+<text x="142.8" y="506.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="506.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="506.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="506.3" textLength="386.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/flatpak/.flatpak/3976879856</text>
 <text x="1444.8" y="506.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="523.3" textLength="697.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m    24  line   security/logs    audit mounts  bwrap /newroot/etc/ld.so.cache</text>
+<text x="16.8" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="523.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="109.2" y="523.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">24</text>
+<text x="142.8" y="523.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="523.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="523.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="523.3" textLength="252.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/ld.so.cache</text>
 <text x="1444.8" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="540.3" textLength="789.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/run/flatpak/p11-kit/pkcs11</text>
+<text x="16.8" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="540.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="540.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="540.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="540.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="540.3" textLength="344.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/flatpak/p11-kit/pkcs11</text>
 <text x="1444.8" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="557.3" textLength="898.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/pkcs11/modules/p11-kit-trust.module</text>
+<text x="16.8" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="557.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="557.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="557.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="557.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="557.3" textLength="453.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/pkcs11/modules/p11-kit-trust.module</text>
 <text x="1444.8" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="574.3" textLength="705.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/run/host/monitor</text>
+<text x="16.8" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="574.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="574.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="574.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="574.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="574.3" textLength="260.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/run/host/monitor</text>
 <text x="1444.8" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="591.3" textLength="672.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/timezone</text>
+<text x="16.8" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="591.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="591.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="591.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="591.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="591.3" textLength="226.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/timezone</text>
 <text x="1444.8" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="608.3" textLength="722.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/usr/share/zoneinfo</text>
+<text x="16.8" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="608.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="608.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="608.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="608.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="608.3" textLength="277.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/usr/share/zoneinfo</text>
 <text x="1444.8" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="625.3" textLength="697.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/yum.repos.d</text>
+<text x="16.8" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="625.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="625.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="625.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="625.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="625.3" textLength="252.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/yum.repos.d</text>
 <text x="1444.8" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="642.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="642.3" textLength="630.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/xml</text>
+<text x="16.8" y="642.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="642.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="642.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="642.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="642.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="642.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="642.3" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/xml</text>
 <text x="1444.8" y="642.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="659.3" textLength="630.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/xdg</text>
+<text x="16.8" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="659.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="659.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="659.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="659.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="659.3" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/xdg</text>
 <text x="1444.8" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="676.3" textLength="630.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/vpl</text>
+<text x="16.8" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="676.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="676.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="676.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="676.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="676.3" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/vpl</text>
 <text x="1444.8" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="693.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="693.3" textLength="663.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/unbound</text>
+<text x="16.8" y="693.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="693.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="693.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="693.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="693.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="693.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="693.3" textLength="218.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/unbound</text>
 <text x="1444.8" y="693.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="710.3" textLength="672.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/tpm2-tss</text>
+<text x="16.8" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="710.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="710.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="710.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="710.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="710.3" textLength="226.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/tpm2-tss</text>
 <text x="1444.8" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="727.3" textLength="672.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/terminfo</text>
+<text x="16.8" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="727.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="727.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="727.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="727.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="727.3" textLength="226.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/terminfo</text>
 <text x="1444.8" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="744.3" textLength="680.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/sysconfig</text>
+<text x="16.8" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="744.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="744.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="744.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="744.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="744.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/sysconfig</text>
 <text x="1444.8" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="761.3" textLength="638.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/swid</text>
+<text x="16.8" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="761.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="761.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="761.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="761.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="761.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/swid</text>
 <text x="1444.8" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="778.3" textLength="688.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/statetab.d</text>
+<text x="16.8" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="778.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="778.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="778.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="778.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="778.3" textLength="243.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/statetab.d</text>
 <text x="1444.8" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="795.3" textLength="630.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i    3m     6  line   security/logs    audit mounts  bwrap /newroot/etc/ssl</text>
+<text x="16.8" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="58.8" y="795.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">3m</text>
+<text x="117.6" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">6</text>
+<text x="142.8" y="795.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">line</text>
+<text x="201.6" y="795.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">security/logs</text>
+<text x="344.4" y="795.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">audit mounts</text>
+<text x="462.0" y="795.3" textLength="184.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">bwrap /newroot/etc/ssl</text>
 <text x="1444.8" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="812.3" textLength="1453.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2570;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x256f;</text>
-<text x="8.4" y="829.3" textLength="898.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">! Esc q close  tab box  up down j k select  enter detail  z zoom  c card  / filter  w whois  a ack  p pause</text>
+<text x="8.4" y="829.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">! Esc q close</text>
+<text x="134.4" y="829.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">tab box</text>
+<text x="210.0" y="829.3" textLength="151.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">up down j k select</text>
+<text x="378.0" y="829.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">enter detail</text>
+<text x="495.6" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">z zoom</text>
+<text x="562.8" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">c card</text>
+<text x="630.0" y="829.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">/ filter</text>
+<text x="714.0" y="829.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">w whois</text>
+<text x="789.6" y="829.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">a ack</text>
+<text x="848.4" y="829.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">p pause</text>
 </svg>

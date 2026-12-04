@@ -1,8 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1462" height="833" viewBox="0 0 1462 833" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" width="1462" height="833" viewBox="0 0 1462 833" font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="14" xml:space="preserve" style="white-space:pre">
 <rect width="1462" height="833" fill="#000000"/>
 <rect x="8.4" y="0" width="100.8" height="17" fill="#ff87d7"/>
 <text x="8.4" y="13.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">[1 firewall]</text>
-<text x="126.0" y="13.3" textLength="1318.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">2 security  3 processes                                                                                                                     mask on  12:19:10</text>
+<text x="126.0" y="13.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">2 security</text>
+<text x="226.8" y="13.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">3 processes</text>
+<text x="1302.0" y="13.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">mask on</text>
+<text x="1377.6" y="13.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">12:19:10</text>
 <text x="8.4" y="30.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">no alerts</text>
 <text x="0.0" y="47.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">[OK]</text>
 <text x="58.8" y="47.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">firewall</text>
@@ -21,15 +24,18 @@
 <text x="252.0" y="98.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x252c;&#x2500;</text>
 <text x="285.6" y="98.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">vpn</text>
 <text x="319.2" y="98.3" textLength="218.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252c;&#x2500;</text>
-<text x="546.0" y="98.3" textLength="243.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">hostfw counters  (16 zero hi~</text>
+<text x="546.0" y="98.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">hostfw counters</text>
+<text x="688.8" y="98.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">(16 zero hi~</text>
 <text x="789.6" y="98.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x252c;&#x2500;</text>
 <text x="831.6" y="98.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">out_leak 0</text>
 <text x="924.0" y="98.3" textLength="252.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252c;&#x2500;</text>
-<text x="1184.4" y="98.3" textLength="243.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">alerts 0  (none open or held~</text>
+<text x="1184.4" y="98.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">alerts 0</text>
+<text x="1268.4" y="98.3" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">(none open or held~</text>
 <text x="1428.0" y="98.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x256e;</text>
 <rect x="8.4" y="102" width="252.0" height="17" fill="#d7d7f0"/>
 <text x="0.0" y="115.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="42.0" y="115.3" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#000000">table        loaded</text>
+<text x="42.0" y="115.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#000000">table</text>
+<text x="151.2" y="115.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#000000">loaded</text>
 <text x="260.4" y="115.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="302.4" y="115.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">tunnel</text>
 <text x="411.6" y="115.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">wg0-mullvad~</text>
@@ -58,7 +64,9 @@
 <text x="260.4" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="302.4" y="132.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">wg data</text>
 <text x="411.6" y="132.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">none: tun d~ &#x2502;</text>
-<text x="562.8" y="132.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out_dns_~    55         4.3K</text>
+<text x="562.8" y="132.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out_dns_~</text>
+<text x="672.0" y="132.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">55</text>
+<text x="764.4" y="132.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">4.3K</text>
 <text x="806.4" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="823.2" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">-</text>
 <text x="1159.2" y="132.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
@@ -70,8 +78,12 @@
 <text x="260.4" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="302.4" y="149.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">fwmark</text>
 <text x="411.6" y="149.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">set 0x6d6f6~ &#x2502;</text>
-<text x="562.8" y="149.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out_wg        5          880</text>
-<text x="806.4" y="149.3" textLength="646.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;                                         &#x2502;                                 &#x2502;</text>
+<text x="562.8" y="149.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out_wg</text>
+<text x="680.4" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">5</text>
+<text x="772.8" y="149.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">880</text>
+<text x="806.4" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1159.2" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="149.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="166.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">boot mode</text>
 <text x="151.2" y="166.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">enforce</text>
@@ -79,33 +91,51 @@
 <text x="302.4" y="166.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">kill switch</text>
 <text x="411.6" y="166.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">inet mullva~</text>
 <text x="520.8" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="562.8" y="166.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out_vpn_~     3          180</text>
-<text x="806.4" y="166.3" textLength="646.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;                                         &#x2502;                                 &#x2502;</text>
+<text x="562.8" y="166.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out_vpn_~</text>
+<text x="680.4" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">3</text>
+<text x="772.8" y="166.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">180</text>
+<text x="806.4" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1159.2" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="166.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="183.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">rollback</text>
-<text x="151.2" y="183.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-            &#x2502;</text>
+<text x="151.2" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-</text>
+<text x="260.4" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="302.4" y="183.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">vpn api</text>
 <text x="411.6" y="183.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">45.83.x.x (~</text>
 <text x="520.8" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="562.8" y="183.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out_new     173       100.5K</text>
-<text x="806.4" y="183.3" textLength="646.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;                                         &#x2502;                                 &#x2502;</text>
+<text x="562.8" y="183.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out_new</text>
+<text x="663.6" y="183.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">173</text>
+<text x="747.6" y="183.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">100.5K</text>
+<text x="806.4" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1159.2" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="183.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="200.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">log reader</text>
 <text x="151.2" y="200.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">ok</text>
-<text x="260.4" y="200.3" textLength="268.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;                              &#x2502;</text>
+<text x="260.4" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="520.8" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="562.8" y="200.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">in_vpn</text>
 <text x="680.4" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">6</text>
 <text x="772.8" y="200.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">714</text>
-<text x="806.4" y="200.3" textLength="646.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;                                         &#x2502;                                 &#x2502;</text>
+<text x="806.4" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1159.2" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="200.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="217.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">blocked 10m</text>
-<text x="151.2" y="217.3" textLength="1302.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">6 in / 0 out &#x2502;                              &#x2502;                                 &#x2502;                                         &#x2502;                                 &#x2502;</text>
+<text x="151.2" y="217.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">6 in / 0 out &#x2502;</text>
+<text x="520.8" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="806.4" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1159.2" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="217.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="234.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
-<text x="25.2" y="234.3" textLength="260.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">programs 9  2 with open sockets</text>
+<text x="25.2" y="234.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">programs 9</text>
+<text x="126.0" y="234.3" textLength="159.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">2 with open sockets</text>
 <text x="294.0" y="234.3" textLength="369.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</text>
 <text x="672.0" y="234.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">1-6/9</text>
 <text x="722.4" y="234.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x252c;&#x2500;</text>
-<text x="756.0" y="234.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">peers 24  4 open</text>
+<text x="756.0" y="234.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">peers 24</text>
+<text x="840.0" y="234.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">4 open</text>
 <text x="898.8" y="234.3" textLength="470.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</text>
 <text x="1377.6" y="234.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">1-6/24</text>
 <text x="1436.4" y="234.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2524;</text>
@@ -127,19 +157,55 @@
 <text x="1201.2" y="251.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last</text>
 <text x="1444.8" y="251.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="42.0" y="268.3" textLength="478.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">brave-browser     1000     3   94      0   0     11    2s</text>
+<text x="42.0" y="268.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">brave-browser</text>
+<text x="193.2" y="268.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1000</text>
+<text x="268.8" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">3</text>
+<text x="302.4" y="268.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">94</text>
+<text x="369.6" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="403.2" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="453.6" y="268.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">11</text>
+<text x="504.0" y="268.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2s</text>
 <text x="730.8" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="772.8" y="268.3" textLength="462.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">160.79.x.x         2   71     0  brave-browser       2s</text>
+<text x="772.8" y="268.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">160.79.x.x</text>
+<text x="932.4" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2</text>
+<text x="966.0" y="268.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">71</text>
+<text x="1024.8" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="1050.0" y="268.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">brave-browser</text>
+<text x="1218.0" y="268.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2s</text>
 <text x="1444.8" y="268.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="42.0" y="285.3" textLength="478.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">NetworkManager    -        1    0      0   0      1    2s</text>
+<text x="42.0" y="285.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">NetworkManager</text>
+<text x="193.2" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">-</text>
+<text x="268.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="310.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="369.6" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="403.2" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="462.0" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="504.0" y="285.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2s</text>
 <text x="730.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="772.8" y="285.3" textLength="462.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10.187.179.207     1    0     0  NetworkManager      2s</text>
+<text x="772.8" y="285.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10.187.179.207</text>
+<text x="932.4" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="974.4" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="1024.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="1050.0" y="285.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">NetworkManager</text>
+<text x="1218.0" y="285.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2s</text>
 <text x="1444.8" y="285.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="42.0" y="302.3" textLength="478.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">chronyd?          994      0   50      0   0      5   11s</text>
+<text x="42.0" y="302.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">chronyd?</text>
+<text x="193.2" y="302.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">994</text>
+<text x="268.8" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="302.4" y="302.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">50</text>
+<text x="369.6" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="403.2" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="462.0" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">5</text>
+<text x="495.6" y="302.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">11s</text>
 <text x="730.8" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="772.8" y="302.3" textLength="462.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">34.128.x.x         1   13     0  brave-browser       2s</text>
+<text x="772.8" y="302.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">34.128.x.x</text>
+<text x="932.4" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
+<text x="966.0" y="302.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">13</text>
+<text x="1024.8" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="1050.0" y="302.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">brave-browser</text>
+<text x="1218.0" y="302.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2s</text>
 <text x="1444.8" y="302.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="319.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">(inbound)</text>
@@ -149,21 +215,52 @@
 <text x="369.6" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
 <text x="403.2" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">6</text>
 <text x="462.0" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1</text>
-<text x="504.0" y="319.3" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">5m                         &#x2502;</text>
-<text x="772.8" y="319.3" textLength="462.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">192.53.x.x         0   10     0  ?                  11s</text>
+<text x="504.0" y="319.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">5m</text>
+<text x="730.8" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="772.8" y="319.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">192.53.x.x</text>
+<text x="932.4" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="966.0" y="319.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10</text>
+<text x="1024.8" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="1050.0" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">?</text>
+<text x="1209.6" y="319.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">11s</text>
 <text x="1444.8" y="319.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="42.0" y="336.3" textLength="478.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">? null            1000     0    5      0   0      3    5m</text>
+<text x="42.0" y="336.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">? null</text>
+<text x="193.2" y="336.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1000</text>
+<text x="268.8" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="310.8" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">5</text>
+<text x="369.6" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="403.2" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="462.0" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">3</text>
+<text x="504.0" y="336.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">5m</text>
 <text x="730.8" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="772.8" y="336.3" textLength="462.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">194.94.x.x         0   10     0  ?                  13s</text>
+<text x="772.8" y="336.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">194.94.x.x</text>
+<text x="932.4" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="966.0" y="336.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10</text>
+<text x="1024.8" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="1050.0" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">?</text>
+<text x="1209.6" y="336.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">13s</text>
 <text x="1444.8" y="336.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="42.0" y="353.3" textLength="478.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">? root            0        0   13      0   0      2    6m</text>
+<text x="42.0" y="353.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">? root</text>
+<text x="193.2" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="268.8" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="302.4" y="353.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">13</text>
+<text x="369.6" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="403.2" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="462.0" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">2</text>
+<text x="504.0" y="353.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">6m</text>
 <text x="730.8" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="772.8" y="353.3" textLength="462.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">194.58.x.x         0   10     0  ?                  13s</text>
+<text x="772.8" y="353.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">194.58.x.x</text>
+<text x="932.4" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="966.0" y="353.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10</text>
+<text x="1024.8" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">0</text>
+<text x="1050.0" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">?</text>
+<text x="1209.6" y="353.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">13s</text>
 <text x="1444.8" y="353.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="370.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
-<text x="25.2" y="370.3" textLength="226.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">audit 27 flows  (179 lines)</text>
+<text x="25.2" y="370.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">audit 27 flows</text>
+<text x="159.6" y="370.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">(179 lines)</text>
 <text x="260.4" y="370.3" textLength="1108.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</text>
 <text x="1377.6" y="370.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">1-6/27</text>
 <text x="1436.4" y="370.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2524;</text>
@@ -180,29 +277,86 @@
 <text x="882.0" y="387.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">iface</text>
 <text x="1444.8" y="387.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="50.4" y="404.3" textLength="924.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10s  63  out  allow    udp    1000  brave-browser                 xx.xxx.xx.xx    160.79.x.x:443   wg0-mullvad</text>
+<text x="50.4" y="404.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10s</text>
+<text x="92.4" y="404.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">63</text>
+<text x="126.0" y="404.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out</text>
+<text x="168.0" y="404.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">allow</text>
+<text x="243.6" y="404.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">udp</text>
+<text x="302.4" y="404.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">1000</text>
+<text x="352.8" y="404.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">brave-browser</text>
+<text x="604.8" y="404.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">xx.xxx.xx.xx</text>
+<text x="739.2" y="404.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">160.79.x.x:443</text>
+<text x="882.0" y="404.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">wg0-mullvad</text>
 <text x="1444.8" y="404.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="50.4" y="421.3" textLength="924.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">11s  10  out  allow    udp    994   chronyd?                      xx.xxx.xx.xx    192.53.x.x:123   wg0-mullvad</text>
+<text x="50.4" y="421.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">11s</text>
+<text x="92.4" y="421.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10</text>
+<text x="126.0" y="421.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out</text>
+<text x="168.0" y="421.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">allow</text>
+<text x="243.6" y="421.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">udp</text>
+<text x="302.4" y="421.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">994</text>
+<text x="352.8" y="421.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">chronyd?</text>
+<text x="604.8" y="421.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">xx.xxx.xx.xx</text>
+<text x="739.2" y="421.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">192.53.x.x:123</text>
+<text x="882.0" y="421.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">wg0-mullvad</text>
 <text x="1444.8" y="421.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="50.4" y="438.3" textLength="924.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">13s  10  out  allow    udp    994   chronyd?                      xx.xxx.xx.xx    194.94.x.x:123   wg0-mullvad</text>
+<text x="50.4" y="438.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">13s</text>
+<text x="92.4" y="438.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10</text>
+<text x="126.0" y="438.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out</text>
+<text x="168.0" y="438.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">allow</text>
+<text x="243.6" y="438.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">udp</text>
+<text x="302.4" y="438.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">994</text>
+<text x="352.8" y="438.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">chronyd?</text>
+<text x="604.8" y="438.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">xx.xxx.xx.xx</text>
+<text x="739.2" y="438.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">194.94.x.x:123</text>
+<text x="882.0" y="438.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">wg0-mullvad</text>
 <text x="1444.8" y="438.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="50.4" y="455.3" textLength="924.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">13s  10  out  allow    udp    994   chronyd?                      xx.xxx.xx.xx    194.58.x.x:4123  wg0-mullvad</text>
+<text x="50.4" y="455.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">13s</text>
+<text x="92.4" y="455.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10</text>
+<text x="126.0" y="455.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out</text>
+<text x="168.0" y="455.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">allow</text>
+<text x="243.6" y="455.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">udp</text>
+<text x="302.4" y="455.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">994</text>
+<text x="352.8" y="455.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">chronyd?</text>
+<text x="604.8" y="455.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">xx.xxx.xx.xx</text>
+<text x="739.2" y="455.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">194.58.x.x:4123</text>
+<text x="882.0" y="455.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">wg0-mullvad</text>
 <text x="1444.8" y="455.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="50.4" y="472.3" textLength="924.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">14s  10  out  allow    udp    994   chronyd?                      xx.xxx.xx.xx    192.53.x.x:123   wg0-mullvad</text>
+<text x="50.4" y="472.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">14s</text>
+<text x="92.4" y="472.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10</text>
+<text x="126.0" y="472.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out</text>
+<text x="168.0" y="472.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">allow</text>
+<text x="243.6" y="472.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">udp</text>
+<text x="302.4" y="472.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">994</text>
+<text x="352.8" y="472.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">chronyd?</text>
+<text x="604.8" y="472.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">xx.xxx.xx.xx</text>
+<text x="739.2" y="472.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">192.53.x.x:123</text>
+<text x="882.0" y="472.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">wg0-mullvad</text>
 <text x="1444.8" y="472.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="50.4" y="489.3" textLength="924.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">15s  10  out  allow    udp    994   chronyd?                      xx.xxx.xx.xx    194.58.x.x:4123  wg0-mullvad</text>
+<text x="50.4" y="489.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">15s</text>
+<text x="92.4" y="489.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">10</text>
+<text x="126.0" y="489.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">out</text>
+<text x="168.0" y="489.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">allow</text>
+<text x="243.6" y="489.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">udp</text>
+<text x="302.4" y="489.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">994</text>
+<text x="352.8" y="489.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">chronyd?</text>
+<text x="604.8" y="489.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">xx.xxx.xx.xx</text>
+<text x="739.2" y="489.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">194.58.x.x:4123</text>
+<text x="882.0" y="489.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#87d7ff">wg0-mullvad</text>
 <text x="1444.8" y="489.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="506.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
-<text x="25.2" y="506.3" textLength="302.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">lan  this network: router, its MAC,~</text>
+<text x="25.2" y="506.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">lan</text>
+<text x="67.2" y="506.3" textLength="260.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">this network: router, its MAC,~</text>
 <text x="327.6" y="506.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x252c;&#x2500;</text>
-<text x="369.6" y="506.3" textLength="344.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">dhcp  servers that answered, last 24 h: 2</text>
+<text x="369.6" y="506.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">dhcp</text>
+<text x="420.0" y="506.3" textLength="294.0" lengthAdjust="spacingAndGlyphs" fill="#af87ff">servers that answered, last 24 h: 2</text>
 <text x="722.4" y="506.3" textLength="126.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x252c;&#x2500;</text>
-<text x="856.8" y="506.3" textLength="571.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">devices  on this network, from what they broadcast and the router's~</text>
+<text x="856.8" y="506.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">devices</text>
+<text x="932.4" y="506.3" textLength="495.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">on this network, from what they broadcast and the router's~</text>
 <text x="1428.0" y="506.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2524;</text>
 <text x="0.0" y="523.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="523.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">network</text>
@@ -226,29 +380,63 @@
 <text x="0.0" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="540.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">router</text>
 <text x="159.6" y="540.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">10.187.179.207 on wl~ &#x2502;</text>
-<text x="361.2" y="540.3" textLength="462.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   38m     2     0  wlo1        192.168.8~  before th~</text>
+<text x="361.2" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="394.8" y="540.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">38m</text>
+<text x="462.0" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">2</text>
+<text x="512.4" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">0</text>
+<text x="537.6" y="540.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">wlo1</text>
+<text x="638.4" y="540.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.8~</text>
+<text x="739.2" y="540.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">before th~</text>
 <text x="831.6" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="890.4" y="540.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">8s</text>
-<text x="924.0" y="540.3" textLength="529.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">10.187.17~  xx:xx:xx:x~  -     xxxxxx xxx  arp  router  -     &#x2502;</text>
+<text x="924.0" y="540.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">10.187.17~</text>
+<text x="1024.8" y="540.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">xx:xx:xx:x~</text>
+<text x="1134.0" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-</text>
+<text x="1184.4" y="540.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">xxxxxx xxx</text>
+<text x="1285.2" y="540.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">arp</text>
+<text x="1327.2" y="540.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">router</text>
+<text x="1394.4" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">-</text>
+<text x="1444.8" y="540.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="557.3" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">this laptop</text>
 <text x="159.6" y="557.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">10.187.179.184 on wl~ &#x2502;</text>
-<text x="361.2" y="557.3" textLength="462.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   93m     4     0  virbr-bro~  192.168.1~  VM bridge~</text>
-<text x="831.6" y="557.3" textLength="621.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;                                                                        &#x2502;</text>
+<text x="361.2" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="394.8" y="557.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">93m</text>
+<text x="462.0" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">4</text>
+<text x="512.4" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">0</text>
+<text x="537.6" y="557.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">virbr-bro~</text>
+<text x="638.4" y="557.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.1~</text>
+<text x="739.2" y="557.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">VM bridge~</text>
+<text x="831.6" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="557.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="574.3" textLength="319.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i  router MAC    not accepted yet; sa~</text>
-<text x="344.4" y="574.3" textLength="1108.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;                                                         &#x2502;                                                                        &#x2502;</text>
+<text x="16.8" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="42.0" y="574.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#afafff">router MAC</text>
+<text x="159.6" y="574.3" textLength="176.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">not accepted yet; sa~</text>
+<text x="344.4" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="831.6" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="574.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="591.3" textLength="75.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">MACs seen</text>
-<text x="159.6" y="591.3" textLength="1293.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1 this session, 0 no~ &#x2502;                                                         &#x2502;                                                                        &#x2502;</text>
+<text x="159.6" y="591.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1 this session, 0 no~ &#x2502;</text>
+<text x="831.6" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="591.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="608.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">same MAC</text>
-<text x="159.6" y="608.3" textLength="1293.6" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">no other address      &#x2502;                                                         &#x2502;                                                                        &#x2502;</text>
+<text x="159.6" y="608.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">no other address</text>
+<text x="344.4" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="831.6" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="608.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="625.3" textLength="319.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">i  accept        sudo ./install.sh --~</text>
-<text x="344.4" y="625.3" textLength="1108.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;                                                         &#x2502;                                                                        &#x2502;</text>
+<text x="16.8" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="42.0" y="625.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">accept</text>
+<text x="159.6" y="625.3" textLength="176.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">sudo ./install.sh --~</text>
+<text x="344.4" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="831.6" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
+<text x="1444.8" y="625.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="642.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
-<text x="25.2" y="642.3" textLength="487.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">ids  alerts last 24 h, per rule + source: 10 in 1 group(s)</text>
+<text x="25.2" y="642.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">ids</text>
+<text x="67.2" y="642.3" textLength="445.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">alerts last 24 h, per rule + source: 10 in 1 group(s)</text>
 <text x="520.8" y="642.3" textLength="932.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2534;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2524;</text>
 <text x="0.0" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="42.0" y="659.3" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last</text>
@@ -262,10 +450,20 @@
 <text x="982.8" y="659.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">to</text>
 <text x="1444.8" y="659.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="676.3" textLength="1100.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   15h    10     0  ET Open  Informational p2  Potentially Bad Traffic  ET DNS Query for .cc TLD  192.168.123.15  192.168.123.1:53</text>
+<text x="16.8" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="676.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">15h</text>
+<text x="109.2" y="676.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">10</text>
+<text x="168.0" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">0</text>
+<text x="193.2" y="676.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET Open</text>
+<text x="268.8" y="676.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">Informational p2</text>
+<text x="420.0" y="676.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">Potentially Bad Traffic</text>
+<text x="630.0" y="676.3" textLength="201.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET DNS Query for .cc TLD</text>
+<text x="848.4" y="676.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.15</text>
+<text x="982.8" y="676.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.1:53</text>
 <text x="1444.8" y="676.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="693.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x251c;&#x2500;</text>
-<text x="25.2" y="693.3" textLength="428.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">eve  last 10 alert lines (any age, oldest 15 h ago)</text>
+<text x="25.2" y="693.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#af87ff">eve</text>
+<text x="67.2" y="693.3" textLength="386.4" lengthAdjust="spacingAndGlyphs" fill="#af87ff">last 10 alert lines (any age, oldest 15 h ago)</text>
 <text x="462.0" y="693.3" textLength="907.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;</text>
 <text x="1377.6" y="693.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#6c6c6c">1-5/10</text>
 <text x="1436.4" y="693.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2500;&#x2524;</text>
@@ -278,20 +476,63 @@
 <text x="730.8" y="710.3" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#af87ff">to</text>
 <text x="1444.8" y="710.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="727.3" textLength="848.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   15h  ET Open  Potentially Bad Traffic  ET DNS Query for .cc TLD  192.168.123.15  192.168.123.1:53</text>
+<text x="16.8" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="727.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">15h</text>
+<text x="92.4" y="727.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET Open</text>
+<text x="168.0" y="727.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">Potentially Bad Traffic</text>
+<text x="378.0" y="727.3" textLength="201.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET DNS Query for .cc TLD</text>
+<text x="596.4" y="727.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.15</text>
+<text x="730.8" y="727.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.1:53</text>
 <text x="1444.8" y="727.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="744.3" textLength="848.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   15h  ET Open  Potentially Bad Traffic  ET DNS Query for .cc TLD  192.168.123.15  192.168.123.1:53</text>
+<text x="16.8" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="744.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">15h</text>
+<text x="92.4" y="744.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET Open</text>
+<text x="168.0" y="744.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">Potentially Bad Traffic</text>
+<text x="378.0" y="744.3" textLength="201.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET DNS Query for .cc TLD</text>
+<text x="596.4" y="744.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.15</text>
+<text x="730.8" y="744.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.1:53</text>
 <text x="1444.8" y="744.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="761.3" textLength="848.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   15h  ET Open  Potentially Bad Traffic  ET DNS Query for .cc TLD  192.168.123.15  192.168.123.1:53</text>
+<text x="16.8" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="761.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">15h</text>
+<text x="92.4" y="761.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET Open</text>
+<text x="168.0" y="761.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">Potentially Bad Traffic</text>
+<text x="378.0" y="761.3" textLength="201.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET DNS Query for .cc TLD</text>
+<text x="596.4" y="761.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.15</text>
+<text x="730.8" y="761.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.1:53</text>
 <text x="1444.8" y="761.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="778.3" textLength="848.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   15h  ET Open  Potentially Bad Traffic  ET DNS Query for .cc TLD  192.168.123.15  192.168.123.1:53</text>
+<text x="16.8" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="778.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">15h</text>
+<text x="92.4" y="778.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET Open</text>
+<text x="168.0" y="778.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">Potentially Bad Traffic</text>
+<text x="378.0" y="778.3" textLength="201.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET DNS Query for .cc TLD</text>
+<text x="596.4" y="778.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.15</text>
+<text x="730.8" y="778.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.1:53</text>
 <text x="1444.8" y="778.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
-<text x="16.8" y="795.3" textLength="848.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i   15h  ET Open  Potentially Bad Traffic  ET DNS Query for .cc TLD  192.168.123.15  192.168.123.1:53</text>
+<text x="16.8" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">i</text>
+<text x="50.4" y="795.3" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">15h</text>
+<text x="92.4" y="795.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET Open</text>
+<text x="168.0" y="795.3" textLength="193.2" lengthAdjust="spacingAndGlyphs" fill="#afafff">Potentially Bad Traffic</text>
+<text x="378.0" y="795.3" textLength="201.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">ET DNS Query for .cc TLD</text>
+<text x="596.4" y="795.3" textLength="117.6" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.15</text>
+<text x="730.8" y="795.3" textLength="134.4" lengthAdjust="spacingAndGlyphs" fill="#afafff">192.168.123.1:53</text>
 <text x="1444.8" y="795.3" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2502;</text>
 <text x="0.0" y="812.3" textLength="1453.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">&#x2570;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x2500;&#x256f;</text>
-<text x="8.4" y="829.3" textLength="1142.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1-3 screen  tab &lt;- -&gt; box  j k select  enter detail  z zoom  c card  / filter  w whois  a ack  ! alerts  p pause  m mask  ? help  q quit</text>
+<text x="8.4" y="829.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">1-3 screen</text>
+<text x="109.2" y="829.3" textLength="109.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">tab &lt;- -&gt; box</text>
+<text x="235.2" y="829.3" textLength="84.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">j k select</text>
+<text x="336.0" y="829.3" textLength="100.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">enter detail</text>
+<text x="453.6" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">z zoom</text>
+<text x="520.8" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">c card</text>
+<text x="588.0" y="829.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">/ filter</text>
+<text x="672.0" y="829.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">w whois</text>
+<text x="747.6" y="829.3" textLength="42.0" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">a ack</text>
+<text x="806.4" y="829.3" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">! alerts</text>
+<text x="890.4" y="829.3" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">p pause</text>
+<text x="966.0" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">m mask</text>
+<text x="1033.2" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">? help</text>
+<text x="1100.4" y="829.3" textLength="50.4" lengthAdjust="spacingAndGlyphs" fill="#d7d7f0">q quit</text>
 </svg>
