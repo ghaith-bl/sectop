@@ -51,7 +51,8 @@ jobs:
       - name: ASCII only
         working-directory: sectop
         run: |
-          ! grep -rnIP '[^\x00-\x7F]' core tests docs modules README.md bin deploy install.sh
+          ! grep -rnIP '[^\x00-\x7F]' core tests docs modules README.md bin deploy install.sh \
+            LICENSE .github .private-info-allow
 
       - name: install.sh (bash -n, shellcheck warnings)
         working-directory: sectop
