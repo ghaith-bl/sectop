@@ -214,7 +214,7 @@ box comes after out_leak (screen 1, docs/module-interface.md, Screen).
 - Column types (right-aligned, docs/module-interface.md): counters pkts / new / bytes;
   programs open / out / block / in / peers; peers open / new / drop; audit n. Ages:
   programs, peers and audit `last`, out_leak `age`.
-  System journal view: security screen (phase 4).
+  System journal view: security screen (logs box).
 - vpn `recv / sent` = bytes received / sent through the tunnel since it came up
   (`wg show transfer`, summed over peers, 1000-based units). Reset on every reconnect.
 

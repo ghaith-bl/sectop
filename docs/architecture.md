@@ -1,13 +1,14 @@
 # Architecture
 
-Plan for sectop v2. Agreed 2026-10-19. v1 = one screen, firewall module (done).
-Build one phase at a time. This file changes when a decision changes.
+The design, agreed 2026-10-19 and built in phases since (the first version was one screen,
+the firewall module). "v1" / "phase N" below are those design stages, not release numbers.
+This file changes when a decision changes.
 
 ## Goal
 
 One terminal tool for my host (Fedora Silverblue): network / firewall, logs + security
 posture, system. My own replacement for btop + top. Shows real problems, not noise, so I
-can decide from what is on screen. Read-only until the privilege split (phase 3).
+can decide from what is on screen. Read-only.
 
 ## Layers
 
@@ -33,7 +34,7 @@ can decide from what is on screen. Read-only until the privilege split (phase 3)
 - Alert bar on every screen: problems from all screens, worst first.
 - Events box per screen: raw events of that screen's modules. Firewall: the audit box
   replaces it. Security: none (2026-10-25: the module sends no events, an empty box took
-  room; the logs box comes in step 7).
+  room; a logs box came later, 2026-10-26).
 
 Keys now: `1-3` screen, `tab` / arrows box, `j/k` / arrows select line, `PgDn/PgUp` page,
 `enter` detail, `/` filter (in a detail: search, `n` `N` next / previous match), `Esc` clear
@@ -198,7 +199,7 @@ dangerous or suspicious, worth following up, not everything.
   `syslog_maxlen`): only the reason and TTY are read.
 - su by a non-root user -> crit (su is closed on my host, sudo only).
 - Alert = crit row, 1 h window (as the watch list).
-- Logins (logind sessions, USER_START) and polkitd lines: not used (logs box, step 7).
+- Logins (logind sessions, USER_START) and polkitd lines: not used (logs box).
 
 ### Kernel
 
@@ -382,7 +383,7 @@ Host checks 2026-10-27 (sandbox: nsenter into sectop.service as user sectop):
   user; no argv); c = card. The cpu and memory rows of the system box: their detail
   names the top 8 programs, c = the card of the top one. One /proc scan per collect
   (stat + owner; cgroup once per pid + start): ~9 ms for 460 processes in a test box,
-  my host: to measure (step 6).
+  my host: to measure.
   Zombies and D processes (my ask, same day): own rows on top of the programs box
   (`comm (zombie, parent X)`, `comm (D)`), info while new, warn + check after 60 s in
   that state (from the first scan that saw it so; a D process that wakes up starts
@@ -423,7 +424,7 @@ warn (yellow, row; alert only when it lasts):
 - zombie or `D` process older than 60 s
 - process in GNOME Shell's cgroup that is not GNOME's own, for 10 s (`shared_cgroup`)
 - unit restarted 3 times in 10 min
-- pressure avg60 over the limit for 2 min. Limits set from my host's numbers (step 1),
+- pressure avg60 over the limit for 2 min. Limits set from my host's numbers (measured first),
   not invented.
 - `/var` free below auditd `space_left`
 - unit failed (not watched): row only, the alert stays with posture `failed-units`
@@ -481,8 +482,8 @@ Alert = state, not event.
   warn 5 min, info 1 min, so a crit is still there when I look; ack clears the bar.
 - Context decides severity. Example: out_leak before the first tunnel flow this boot =
   expected (pre-connect DoH fallback); after connect = crit; blocked by hostfw
-  (enforce) = warn, an attempt (2026-11-04). The out_leak box already
-  shows this context (docs/modules/firewall.md); status follows in phase 2.
+  (enforce) = warn, an attempt (2026-11-04). The out_leak check sets its severity from
+  this context (docs/modules/firewall.md, checks).
 - Noise list: `/etc/sectop/noise.toml` (root-owned, same file checks as config). Each entry:
   match (glob on the alert key, module part literal), reason, expires (date, required).
   Expired entries stop matching: the alert shows again. A noise alert is still tracked
@@ -508,12 +509,12 @@ Alert = state, not event.
 - Who decides what: modules report checks (key, sev, title, detail, n, hold, at) each
   collect (docs/module-interface.md, Checks). Alert engine `core/alerts.py` does open /
   hold / close / count / noise. Pure: checks + time in, alert state (plain JSON) out.
-- Where (2026-10-20): phase 2 in the one process, phase 3 in the collector service,
+- Where: in the collector service (before the privilege split: in the one process),
   unchanged. Alerts go on while the UI is closed.
 - Ack lives in the UI, not in the engine: key + count + severity at ack. The channel
   stays one-way (collector -> UI): the unprivileged UI never writes to the service that
-  holds CAP_NET_ADMIN. Phase 2: in memory (sectop still runs as root, no root writes
-  into my home). Phase 3: file in `$XDG_STATE_HOME/sectop/` (XDG Base Directory spec).
+  holds CAP_NET_ADMIN. In the UI's memory only: gone when the UI closes (a file in
+  `$XDG_STATE_HOME/sectop/` was planned for after the split, not built).
 
 ## Resources
 
@@ -565,7 +566,7 @@ plan of 2026-10-20, kept for history.
     73 with mullvad-exclude in the setuid list; 53 + two per setuid program since 2026-11-21);
     since 2026-11-22: audit-rules.service result + its error lines, auditd suspended
     (its own journal lines), free space on /var (statvfs)
-  - taint: decoded, expected bits in the policy (none since step 9, 2026-10-26)
+  - taint: decoded, expected bits in the policy (none since 2026-10-26)
   - failed units: `systemctl list-units --state=failed`
   - updates: `rpm-ostree status --json`, cached only, once per day (collector has no
     network)
@@ -602,7 +603,7 @@ hiding them.
 
 ## Privilege split
 
-Why (2026-10-20): v1 runs as root from my login, so every command it runs matches the
+Why (2026-10-20): v1 ran as root from my login, so every command it ran matched the
 audit rule `root_cmds` (execve, euid 0, auid >= 1000). Boot 2026-10-19 17:09-21:49:
 402826 of 433116 journal entries = audit (93%), execve 4 wg : 3 nft : 2 ip : 1 ss :
 1 journalctl = one tick, ~2.9 h of sectop. Two problems:
@@ -645,22 +646,22 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
   particular group ... dynamic users are probably not the best option".
   Journal via `SupplementaryGroups=systemd-journal` (journalctl(1): this group reads all
   journal files).
-  Suricata's eve.json (ids box): since 2026-11-27 (step 11b1) read by `sectop-ids.service`
+  Suricata's eve.json (ids box): since 2026-11-27 read by `sectop-ids.service`
   (system user sectop-ids, group suricata, read only, no network), which writes exact
   counts per rule + source to /run/sectop-ids/summary.json; the collector reads that
   through sectop-feed and is no longer in group suricata (the 2026-11-25 drop-in goes).
   install.sh starts the unit only when group suricata exists (an unknown group stops a
   unit). Own user, not suricata: it can never write Suricata's files or rules.
-  It also counts the DHCP answers per interface + server for the lan box (step 11b2a).
-- LAN (2026-11-27, step 11b2a, docs/modules/lan.md): the collector reads
+  It also counts the DHCP answers per interface + server for the lan box.
+- LAN (2026-11-27, docs/modules/lan.md): the collector reads
   `/proc/net/{route,arp,fib_trie}` and asks the kernel for the uplink's Wi-Fi name over
   generic netlink (nl80211, unprivileged, `AF_NETLINK` already allowed). No new unit, no
-  capability. A MAC or a Wi-Fi name never leaves the process: HMAC-SHA256 with
+  capability. The Wi-Fi name never leaves the process and the router check keeps no MAC: HMAC-SHA256 with
   `/etc/sectop/lan.key` (root:sectop 0640). Trusted routers per network:
   `/etc/sectop/lan-known.txt` (root:sectop 0640), written only by root
   (`install.sh --lan-accept`, as `--home-accept`): the collector stays without a
   writable state on disk.
-- LAN devices (2026-11-30, step L1, docs/modules/lan.md): seeing the other devices needs
+- LAN devices (2026-11-30, docs/modules/lan.md): seeing the other devices needs
   raw frames (CAP_NET_RAW), so a unit of its own, `sectop-lanwatch.service`, holds that
   capability and nothing else; the collector stays without capabilities. Passive only
   (NIST SP 800-115 s.4, the arpwatch precedent): one AF_PACKET socket opened with
@@ -698,7 +699,7 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
   `/run/sectop-user/<daily>/socks.json`. Collector: socket inode (`ss -e`) -> process,
   display only (the user can write anything there, a process sets its own comm): never
   a check.
-- Home watch (2026-11-23, step 8b2): the daily home's start places (core/homed.py), names
+- Home watch (2026-11-23): the daily home's start places (core/homed.py), names
   + metadata, never content. Not the user helper: a program running as the daily user
   could rewrite its file. System user `sectop-home` reads through ACL entries the daily
   account sets (x on the path, r-x on the watched dirs), writes the report; the daily user
@@ -761,7 +762,7 @@ Stop / restart a service, kill a process. Only after the privilege split:
 
 ## Look (2026-10-20)
 
-Modern, clear tables. Phase 4 step 2, every screen. Built 2026-10-25, decisions: glyphs
+Modern, clear tables, every screen. Built 2026-10-25, decisions: glyphs
 ASCII (`!!` `!` `i`, `~` noise for the logs box), same width, any font; colors stay as on
 the firewall screen (row color = severity or `tone`, glyph in the severity color), so
 "one accent" = reverse video for focus + selection (as before); ages from now, frozen

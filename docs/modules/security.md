@@ -1,6 +1,6 @@
 # security module
 
-Screen 2. `modules/security/`. Phase 4 steps 3 - 5, 7: commands box + watch list, auth
+Screen 2. `modules/security/`. Commands box + watch list, auth
 box (`auth.py`), kernel box (`kernel.py`), logs box (`logs.py`). Posture: own module
 (docs/modules/posture.md). Design: docs/architecture.md, Security screen.
 
@@ -138,7 +138,7 @@ service, result, tty. Full width, below the commands box. Newest first. Title:
   runs on); gdm unlock is gdm-session-worker on tty1, uid 0, auid = me.
 - Not here: logind sessions, polkitd lines (none on my host for a failed polkit
   password: only the agent helper's USER_AUTH), new users (`useradd`: commands box,
-  watch rule). Logs box: step 7.
+  watch rule). Logs box: below.
 
 ## kernel box
 
@@ -213,8 +213,8 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
   log 196 lines -> 33 groups (10 warn, 23 info: NVRM 84, ACPI BIOS errors 36 in one
   group), no crit. Built in the test: autoload, failed nvidia load, init_module without
   KERN_MODULE, USER_AVC, PRIORITY 0-2 lines, taint changes.
-- Not here: kernel log PRIORITY 5-7 (logs box, step 7), taint value checked against the
-  baseline (posture, step 6).
+- Not here: kernel log PRIORITY 5-7 (logs box), taint value checked against the
+  baseline (posture).
 
 ## logs box
 

@@ -1,6 +1,6 @@
 # posture module
 
-Screen 2, below the security boxes. `modules/posture/`. Phase 4 step 6 (2026-10-26).
+Screen 2, below the security boxes. `modules/posture/`. Built 2026-10-26.
 Is my baseline (silverblue-privacy-hardening) still true. Design: docs/architecture.md,
 Security posture.
 
@@ -181,7 +181,7 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
   alert: hostname `localhost` is not sent at all) until netprivacy's dispatcher hook
   fixes it on the first connect (2026-11-20; before: until netprivacy ran again). crit only
   where a network could see me: hardware MAC, a real hostname.
-- Secure Boot, lockdown, taint: step 9 done 2026-10-26 (silverblue-privacy-hardening:
+- Secure Boot, lockdown, taint: done 2026-10-26 (silverblue-privacy-hardening:
   akmod-nvidia removed, akmods MOK key deleted, Secure Boot on, lockdown integrity,
   taint 0). The refs are gone: Secure Boot off is crit now (it can only be switched off
   in the firmware, behind the admin password). Lockdown stays warn: it follows Secure
@@ -247,8 +247,8 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
 - Kernel args 2026-11-07 (silverblue-privacy-hardening `kargs`, after a 4-day trial):
   `init-on-free` (`init_on_free=1`) and `iommu-strict` (`iommu.strict=1`), cmdline,
   warn: missing = less hardening, not a hole.
-- Audit load and auditd suspend (2026-11-22, review 2026-11-17 L-2 / L-4; no root
-  needed, so not in the root check of D-U1). `audit-load` (warn): with `-c`
+- Audit load and auditd suspend (2026-11-22, from the 2026-11-17 review; no root
+  needed, so not in the hardening repo's root check). `audit-load` (warn): with `-c`
   (01-continue.rules) a refused rule is skipped, the others load, auditctl exits 1 and
   audit-rules.service fails (auditctl.c: `continue_error`); the rule is missing until
   the next boot (`-e 2`). `failed-units` showed the unit only; this row names the line.
@@ -266,20 +266,20 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
 - Setuid list at boot (2026-11-22, silverblue-privacy-hardening
   `audit-privileged-sync.service`, before audit-rules.service): the `audit-rules` fix
   hint is a reboot now; a failed sync keeps the old list (row `failed-units`).
-- New setuid programs (2026-11-22, asked by me with L-1): since the setuid list is written
+- New setuid programs (2026-11-22, asked by me): since the setuid list is written
   at boot, a new setuid program gets its audit rules by itself and `audit-rules` stays
   green: nothing showed it. `setuid-known` (warn) compares the programs with
   `/etc/sectop/setuid-known.txt` and stays yellow until I accept it: `sudo ./install.sh
   --setuid-accept` (shows each new one with its package, owner, mode; y = the list is
   /usr now). The first install writes the list from /usr; an update never does.
-- Changed files and root-only values (2026-11-22, review D-U1, asked by me): sectop runs
+- Changed files and root-only values (2026-11-22, from the 2026-11-17 review, asked by me): sectop runs
   without root and cannot read /etc/shadow, sudoers, auditd.conf, bpf_jit_harden or
   hash /boot. silverblue-privacy-hardening's integrity section runs AIDE + harden-check as
   root (aidecheck.timer: 5 min after boot, daily) and writes one result file; row
   `harden-check` (warn) reads it. Any changed file stays yellow until the admin accepts
   it (`sudo harden-check --accept`), changes an OS update explains are grouped, not
   hidden.
-- Start places in the daily home (2026-11-23, step 8b2, asked by me): autostart, user
+- Start places in the daily home (2026-11-23, asked by me): autostart, user
   units, shell files, PATH dirs, ... `home-watch` (warn) compares the home watch's report
   (sectop-home@<daily>, names + metadata) with the list the admin accepted
   (`sudo ./install.sh --home-accept`). silverblue-privacy-hardening's homelock section

@@ -2,12 +2,12 @@
 
 The network this laptop is on: is the router still the one I trust, does a second device
 answer for it, does a second DHCP server hand out addresses. Two of the four red alerts
-of step 11 (design 2026-11-24: tunnel leak, rogue DHCP, router MAC change, scan of this
+of the network detection design (2026-11-24: tunnel leak, rogue DHCP, router MAC change, scan of this
 laptop; the other two are Suricata rules, docs/modules/ids.md).
 Code: modules/lan/__init__.py (collector), core/lan.py (reading, ids, accept),
 core/idsd.py + core/eve.py (DHCP answers counted by sectop-ids.service),
 core/lanwatch.py + core/lanparse.py (devices: sectop-lanwatch.service, below),
-core/lanrules.py (attack rules, step L3, below).
+core/lanrules.py (attack rules, below).
 Tests: tests/test_lan.py, tests/test_landev.py, tests/test_lanrules.py.
 
 ## What it can see (and cannot)
@@ -37,15 +37,15 @@ All read only, every 5 s, in the collector (user sectop, no capability, no netwo
 
 ## Privacy
 
-- A MAC address and a Wi-Fi name never leave the collector process: both go into
-  HMAC-SHA256 with a local key, only the result is kept.
+- A Wi-Fi name never leaves the collector process, and the router check keeps no MAC:
+  both go into HMAC-SHA256 with a local key, only the result is kept.
   - network id = HMAC(key, `net1` kind Wi-Fi-name subnet router-address); kind wifi /
     cable (no Wi-Fi name: cable).
   - router id = HMAC(key, `mac1` MAC)
 - The box and the alerts show the first 8 hex digits of the network id, the router's
   address (a private address) and the device name. Never a Wi-Fi name. A MAC only in the
-  devices box: its detail (step L2: the devices on my own LAN, local, my decision
-  2026-11-29) and its MAC column (step R4, 2026-12-02); never in another box, an alert
+  devices box: its detail (the devices on my own LAN, local, my decision 2026-11-29)
+  and its MAC column (2026-12-02); never in another box, an alert
   or the lan box.
 - `/etc/sectop/lan.key`: 32 random bytes (hex), root:sectop 0640, made by the first
   accept. Without it the ids are made with a random key of this run (not kept).
@@ -100,7 +100,7 @@ first accept makes the key. More than one router per network is fine (a replaced
 router: accept the new one; the old one stays accepted). The collector reads the list
 at its next collect.
 
-## My devices (step L2)
+## My devices
 
 The devices box lists what sectop-lanwatch sees on this network (section below). To mark
 the devices I know as mine on a network I trust, when they were all seen:
@@ -118,7 +118,7 @@ accepted; the router's client list shows and blocks it.
 
 | devices box | rule |
 |---|---|
-| a device not in my list, on a network that has a list | yellow row `NEW`, lan row `N NEW` yellow, header `N NEW`; one yellow alert per network `new_device:<id8>` (step L3, count = devices new since the last collect) |
+| a device not in my list, on a network that has a list | yellow row `NEW`, lan row `N NEW` yellow, header `N NEW`; one yellow alert per network `new_device:<id8>` (count = devices new since the last collect) |
 | no list for this network | `seen`, info hint with the accept command |
 | a device with the router's address that is not the router's MAC | `claims router` (never `router`); the accept lists it as `CLAIMS the router's address: not the router, do not accept` |
 | a device only the router's own list has (quiet, or on another Wi-Fi of the router) | its own row: how `router`, last = the time of that list; `NEW` on a network with a list, like any other device (Ghaith 2026-12-02) |
@@ -133,21 +133,21 @@ accepted; the router's client list shows and blocks it.
 connected (a number only); none for this network: the list is from another network,
 the command for home), devices (`N seen since`,
 `(K from the router list only)`), attack rules (N red, M yellow / none hit / not watched; enter: every rule, its state, why, what to check), DHCP 24 h (servers, rogue), notes |
-| rules | only when a rule hits (step L3): last, rule, ATT&CK, what (the device as `device <id8> (<address>)`, never a MAC). Worst first. Enter: rule, what, its counters, colour, why, check, source, alert yes / row only |
+| rules | only when a rule hits (attack rules, below): last, rule, ATT&CK, what (the device as `device <id8> (<address>)`, never a MAC). Worst first. Enter: rule, what, its counters, colour, why, check, source, alert yes / row only |
 | ports | only when this network has a scan: one row per device: scanned, address, device (router / maker), open, risky; yellow = a high risk, white-ish info = medium. Enter: device, OS guess, scan date + plan, open ports (service, product; 16 shown, the rest in the report on the host), UDP open\|filtered count, change since the scan before (new open ports yellow), each risk with "what to do". No alert: a scan is a snapshot the owner runs, not a live event |
 | devices | from the lan listener, newest first, then the devices only the router's own list has (by address): last seen, address (this subnet first), MAC, name (the name set on the router, then mDNS friendly / instance name, DHCP host name, NetBIOS, mDNS host, then the model), maker (OUI list; random MAC), how (protocols; `router` = in the router's list), is (router / mine / NEW / seen, other net, claims router), signs (rules that hit this device: arp, dhcp, names, ipv6, name, ids; the row takes the worst colour). Enter: status (mine since / NEW + what to do), signs (each rule hit, Suricata alerts from its addresses with the 3 worst rules), device id (8 hex), MAC, maker, router list (name, link, net letter, time; only there: why), addresses, other net, IPv6, names with how, model, server, web page (SSDP / WSD host:port), DHCP vendor / options, workgroup, announces (service types), asks for, seen (per protocol), first / last, its port scan (open, risks), the scan commands for its address (`sudo tools/lan-scan.py --ports <ip>`, `--thorough <ip>`, hardening repo, tty3) |
 | dhcp | servers that answered in the last 24 h: last, 24 h, hour, where (interface), server, is (the router / this host / fine (config) / NOT the router / NOT this host / before this network / another network) |
 
 Header: `Wi-Fi <id8>: router accepted | DHCP <n> server(s)`; `CHANGED` / `ROGUE` when red.
 
-## Devices: the lan listener (sectop-lanwatch.service, step L1)
+## Devices: the lan listener (sectop-lanwatch.service)
 
 Who is on the network, from what devices say to everyone (passive discovery, NIST SP
 800-115 s.4; the arpwatch precedent). Listen only: never a frame sent.
 Code: core/lanwatch.py (socket, filter, device list, file), core/lanparse.py (parsers).
 Tests: tests/test_lanwatch.py (filter in an interpreter and, as root, in the kernel on
 `lo`), tests/test_lanparse.py (every protocol, odd frames, 4000 mutated frames).
-Shown in the lan box (row `devices`) and the devices box (step L2, above).
+Shown in the lan box (row `devices`) and the devices box (My devices, above).
 
 - Socket: AF_PACKET on the uplink only (same choice as above: never a tunnel or a
   bridge), protocol 0 until the filter is attached and locked, then bound. A new socket
@@ -183,7 +183,7 @@ replaced whole, every 2 s when something changed, else every 30 s):
   bit), first, last, n, how (per protocol), ips (max 8, also other subnets: a guest
   network whose broadcasts reach this one), ip6, names [name, how], info (model, server,
   location, vendor, prl, workgroup, wsd), tags, asks
-- `rules` (counters for step L3's rules): flips (an address with 2+ MACs), claims (a MAC
+- `rules` (counters for the attack rules): flips (an address with 2+ MACs), claims (a MAC
   with 2+ addresses, last hour), garp (per MAC: last hour, most in 60 s), mismatch (ARP
   sender != frame sender, max 256 senders), dhcp_servers,
   dhcp_discover (per minute: count, distinct MACs; now and max of the last hour),
@@ -200,9 +200,9 @@ Limits:
   not its ARP replies). The router's client list stays the full list.
 - A phone with a random MAC per network shows as a new device when it changes its MAC.
 - Kept since the network came up (or the unit started): /run, gone at reboot. The
-  accepted device list (step L2) is the lasting part.
+  accepted device list (My devices) is the lasting part.
 
-## Attack rules (step L3)
+## Attack rules
 
 What a device on the LAN can do to this network and its devices, from what reaches this
 laptop (the plan of 2026-11-29: the techniques security vendors see most, MITRE ATT&CK).
@@ -216,7 +216,7 @@ Red = act now (an attack technique plainly at work), yellow = look at it (unusua
 be harmless). Each hit: state check `<rule>:<device id8 | address | network id8>`, held
 10 min (the counters look back one hour), `box` = its rules box row. A device is named
 `device <id8> (<address>)`: no MAC in an alert or the rules box (the devices box has a MAC
-column, step R4). The router's MAC
+column, 2026-12-02). The router's MAC
 for the rules = the router MAC row's trusted one (accepted, else the first seen this
 run); not known yet: the rules that need it wait (lan row says so).
 
@@ -239,7 +239,7 @@ run); not known yet: the rules that need it wait (lan row says so).
 | mac_flood | T1557 | 20+ new MACs within 10 min (list older than that), or the listener's list full (devices pushed out) | yellow |
 | ids_signs | T1046 T1190 T1210 T1110 | Suricata alerts (ids box) whose source is the device's address: scans, exploits, brute force, malware traffic toward this laptop | the alert's own colour, on the device; no second alert (the ids box has it) |
 | risky_ports | T1190 surface | a high-risk open service in the last port scan | yellow row, no alert (a snapshot) |
-| evil_twin | T1557.004 | fake access point with my Wi-Fi name | not watched yet (step 7: Wi-Fi scan) |
+| evil_twin | T1557.004 | fake access point with my Wi-Fi name | not watched yet (needs a Wi-Fi scan) |
 
 - Not twice: a DHCP server the Suricata rule (`dhcp_rogue`) already flags is skipped by
   `dhcp_server`; `dhcp_ok` in the config counts for both.
