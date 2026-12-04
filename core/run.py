@@ -1,6 +1,7 @@
 """Run external commands for modules. Fixed argv, no shell, hard limits.
 
-sectop v1 runs as root, so every command here runs as root.
+They run with the rights of the unit that calls: the collector (user sectop, no
+capabilities) or sectop-net (CAP_NET_ADMIN only: nft, wg; core/netd.py).
 """
 
 import os

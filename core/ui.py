@@ -57,7 +57,7 @@ Overlays (enter, c, ?) open over the zoomed box and close back to it. A box that
 Ack: a acks every engine alert in the last alert bar (Frame.alerts): key ->
 (count, sev) at ack. render.acked() dims it until its count or severity
 rises. Kept here, not in core: the channel stays one-way (docs/architecture.md).
-Phase 2: memory only (sectop still runs as root).
+Memory only: gone when the UI closes.
 """
 
 import curses

@@ -16,12 +16,13 @@ Sources:
 - nl80211 (generic netlink, NL80211_CMD_GET_INTERFACE dump): the Wi-Fi name (SSID) of the
   uplink, the question `iw dev` asks; no privilege needed.
 
-Privacy: a MAC address and a Wi-Fi name never leave this process. They go into
-HMAC-SHA256 with a local key (/etc/sectop/lan.key, root:sectop 0640, made by the first
-accept) and only the result is kept:
+Privacy: a Wi-Fi name never leaves this process, and the router check keeps no MAC.
+Both go into HMAC-SHA256 with a local key (/etc/sectop/lan.key, root:sectop 0640, made by
+the first accept) and only the result is kept:
   network id = HMAC(key, "net1" kind ssid subnet router)    kind: wifi / cable
   router id  = HMAC(key, "mac1" mac)
-The screen shows the first 8 hex digits of a network id, never a MAC or a Wi-Fi name.
+The lan box shows the first 8 hex digits of a network id, never a MAC or a Wi-Fi name.
+MACs of LAN devices: only the devices box (core/landev.py).
 The accepted list (/etc/sectop/lan-known.txt, root:sectop 0640) holds ids only.
 """
 

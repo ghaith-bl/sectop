@@ -1,7 +1,7 @@
 """Load /etc/sectop/config.toml.
 
-sectop v1 runs as root, so the config must be root-owned and not
-writable by others: whoever can write it controls what root runs.
+Root-owned and not writable by group / others: whoever can write it decides
+what the collector runs (modules, intervals, options) and what the UI shows.
 Missing file or directory -> defaults. Anything else wrong -> ConfigError.
 """
 

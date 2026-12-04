@@ -145,7 +145,7 @@ RULES = {
         "source": "/var/lib/lan-scan/summary.json (tools/lan-scan.py --ports)"},
     "evil_twin": {
         "title": "evil twin / rogue Wi-Fi", "attack": "T1557.004",
-        "colour": "not watched yet (step 7: Wi-Fi scan)",
+        "colour": "not watched yet (needs a Wi-Fi scan)",
         "why": "a fake access point with my Wi-Fi name",
         "check": "-", "source": "-"},
 }

@@ -1,6 +1,6 @@
 # Module interface
 
-sectop v1. Core loads modules, calls them on a timer, renders their output.
+Core loads modules, calls them on a timer, renders their output.
 Modules collect data only. They never draw.
 
 ## Layout
@@ -404,8 +404,7 @@ A condition that is not true any more is left out.
   alert bar is acked: key -> (count, sev) at ack (`core/ui.py`). Out of the bar, dim in
   the alerts view, until its count or severity rises (2026-11-04, was: dim in the bar).
   The bar's key list keeps acked alerts, so `a` again keeps their ack. Acks of alerts no
-  longer in the bar are dropped. Phase 2:
-  memory only (sectop still runs as root, no file in my home).
+  longer in the bar are dropped. In the UI's memory only: gone when the UI closes.
   In help / detail / card: `Esc` `q` `enter` `?` close, line keys scroll. Esc delay 25 ms.
 - Redraw: full after a collect (not while paused) or a key (incl. resize); between those
   only the clock line, once a second.

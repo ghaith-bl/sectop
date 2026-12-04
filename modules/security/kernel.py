@@ -53,8 +53,7 @@ TAINT = {0: ("P", "proprietary module loaded"), 1: ("F", "module force loaded"),
          14: ("L", "soft lockup"), 15: ("K", "kernel live patched"),
          16: ("X", "auxiliary taint (distribution)"), 17: ("T", "struct randomization"),
          18: ("N", "in-kernel test run"), 19: ("J", "fwctl mutating debug operation")}
-TAINT_CRIT = set("DLMBOEP")
-TAINT_WARN = set("W")             # any other bit: warn too (not in the agreed table)
+TAINT_CRIT = set("DLMBOEP")      # any other bit: warn (W and those not in the agreed table)
 # arch -> syscall number -> name (x86_64, i386: the hardening rules cover b64 + b32)
 MODULE_CALLS = {"c000003e": {"175": "init_module", "313": "finit_module",
                              "176": "delete_module"},

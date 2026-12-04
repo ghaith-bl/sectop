@@ -6,7 +6,7 @@ checks it) when the file changed. One-way: the UI never writes to the
 collector; ack stays here (core/ui.py). No update for a while or a bad
 file -> a crit alert "collector: ..." on top of the last good data.
 
-v1: single thread. Each loop: read the state file if it changed, draw,
+Single thread. Each loop: read the state file if it changed, draw,
 wait for a key (TICK_MS). whois: core/lookup.py (socket service). Log card: core/logs.py
 (one journal query on enter, after the frame that says 'reading').
 
