@@ -129,7 +129,10 @@ class TestUnits(unittest.TestCase):
         self.assertEqual((h["IPAddressDeny"], h["RestrictAddressFamilies"], h["PrivateNetwork"]),
                          ("any", "AF_UNIX", "yes"))           # reads /proc only
         w = svc("sectop-whois@.service")
-        self.assertNotIn("IPAddressDeny", w)
+        deny = set(w["IPAddressDeny"].split())          # public internet only (2026-12-05)
+        self.assertTrue({"localhost", "link-local", "multicast", "10.0.0.0/8", "172.16.0.0/12",
+                         "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"} <= deny)
+        self.assertNotIn("any", deny)
         self.assertEqual(w["RestrictAddressFamilies"], "AF_UNIX AF_INET AF_INET6")
         self.assertEqual((w["StandardInput"], w["StandardOutput"]), ("socket", "socket"))
 

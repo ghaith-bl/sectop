@@ -60,6 +60,12 @@ cmd = "systemctl stop|disable|mask|kill auditd|auditd.service|firewalld|firewall
 why = "a protection service stopped or disabled"
 
 [[rule]]
+id = "monitor-unit-off"
+sev = "crit"
+cmd = "systemctl stop|disable|mask|kill suricata|suricata.service|sectop|sectop-*|sectop.service"
+why = "a monitor stopped or disabled (Suricata, sectop)"
+
+[[rule]]
 id = "hostfw-off"
 sev = "crit"
 cmd = "hostfw|hostfw.sh observe|remove|uninstall"

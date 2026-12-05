@@ -47,5 +47,10 @@ SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
 SystemCallErrorNumber=EPERM
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# no lookup reaches this host or a LAN: rdap.py asks only for public addresses, but an
+# RDAP server may redirect (https) to a name that resolves to a local one (audit
+# 2026-12-03). Names resolve through systemd-resolved over varlink (AF_UNIX), not
+# 127.0.0.53, so localhost can be denied too (host check 2026-12-05, admin 115).
+IPAddressDeny=localhost link-local multicast 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 172.16.0.0/12 192.168.0.0/16 fc00::/7
 MemoryMax=64M
 TasksMax=8

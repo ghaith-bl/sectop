@@ -151,6 +151,23 @@ sev = "crit"
 why = "firewalld running"
 units = { "firewalld.service" = "active" }
 
+# protection services stopped any way (systemctl, D-Bus, kill): the watch list only sees
+# commands, this sees the state (2026-12-05). Suricata: "running" = active, or not started
+# because harden-ids found nothing to watch (no uplink: ExecCondition).
+[[check]]
+id = "suricata-running"
+kind = "units"
+sev = "crit"
+why = "Suricata (IDS) running: stopped, the ids box shows nothing new and looks fine"
+units = { "suricata.service" = "running" }
+
+[[check]]
+id = "usbguard-active"
+kind = "units"
+sev = "crit"
+why = "USBGuard running: stopped, a new USB device is no longer checked"
+units = { "usbguard.service" = "active" }
+
 [[check]]
 id = "firewalld-zone"
 kind = "firewalld-zone"

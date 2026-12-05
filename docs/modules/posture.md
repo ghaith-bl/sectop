@@ -76,7 +76,7 @@ Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 | lines | path, want (list) | every line is in the file (spaces folded, `#` lines not counted) |
 | sysctl | values (table) | every `/proc/sys` value = want. Unreadable: unknown |
 | cmdline | want (list) | every word in `/proc/cmdline` |
-| units | units (table unit = state) | active / inactive / failed: ActiveState; masked / enabled / disabled / static: UnitFileState |
+| units | units (table unit = state) | active / inactive / failed: ActiveState; running: active, or inactive because its ExecCondition found nothing to do (Result exec-condition, suricata without an uplink); masked / enabled / disabled / static: UnitFileState |
 | failed-units | - | `systemctl list-units --state=failed` empty |
 | listeners | allow (list), wireguard?, tunnel_owner? | every TCP listener and unconnected UDP socket outside loopback matches an allow glob `<tcp or udp> <addr>:<port>` (IPv6 `[addr]`), or is `udp 0.0.0.0` / `udp [::]` on the listen-port of the wireguard tunnel (`wg show <tunnel> listen-port` from the net unit, core/netd.py: wg needs CAP_NET_ADMIN). Tunnel down or net unit file missing: no port allowed, the reason in the detail. tunnel_owner (needs wireguard): no kernel port (userspace tunnel, tun device: Mullvad DAITA) and the tunnel interface exists -> `udp 0.0.0.0` / `udp [::]` sockets owned only by this program are the tunnel's. Detail names the program of every socket (`ss -Htuln --cgroup`, innermost unit, no CAP_SYS_PTRACE; none if ss shows no cgroup); ss error: a `programs` line, check still runs |
 | taint | want (letters) | `/proc/sys/kernel/tainted` letters all in want (fewer is fine) |
@@ -117,10 +117,13 @@ without `..`.
 
 From silverblue-privacy-hardening (harden-workstation.sh, docs/deviations.md,
 docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agreed
-2026-10-26. 91 checks.
+2026-10-26. 93 checks.
 
     crit  SELinux enforcing now; audit=1 + backlog in kernel args; audit not switched
-          off; auditd, firewalld running; auditd not suspended; firewalld zone drop; only root UID 0; wheel =
+          off; auditd, firewalld, USBGuard running; Suricata running or not needed now
+          (no uplink, 2026-12-05: a protection stopped any way, not only by a command
+          the watch list sees; sectop's own helpers show as stale data in their boxes);
+          auditd not suspended; firewalld zone drop; only root UID 0; wheel =
           the admin; /var on LUKS; system image not unlocked; ostree remotes verify; listeners;
           Secure Boot on; no hardware MAC on a link that is up; hostname localhost; fwupd
           sends no reports; every IOMMU group type DMA

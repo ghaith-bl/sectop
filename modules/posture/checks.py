@@ -694,7 +694,7 @@ def _units(host: Host, names: list) -> dict | str:
     if not names:
         return {}
     res = host.run([SYSTEMCTL, "show", "--no-pager", "-p",
-                    "Id,LoadState,ActiveState,UnitFileState", "--", *names])
+                    "Id,LoadState,ActiveState,UnitFileState,Result", "--", *names])
     if res.rc != 0 or res.timed_out:
         return _fail_run(res)
     blocks = [b for b in res.out.strip().split("\n\n")]
@@ -704,7 +704,7 @@ def _units(host: Host, names: list) -> dict | str:
     return out
 
 
-ACTIVE_STATES = ("active", "inactive", "failed")
+ACTIVE_STATES = ("active", "inactive", "failed", "running")
 
 
 def k_units(c, cx: Cx, all_names: list) -> Res:
@@ -717,6 +717,12 @@ def k_units(c, cx: Cx, all_names: list) -> Res:
         props = got.get(unit, {})
         field_ = "ActiveState" if want in ACTIVE_STATES else "UnitFileState"
         value = props.get(field_) or props.get("LoadState") or "?"
+        if want == "running" and value == "active":
+            value = "running"
+        elif want == "running" and value == "inactive" and props.get("Result") == "exec-condition":
+            value = "running"          # nothing to do now (ExecCondition), not stopped
+            have.append("not needed now (ExecCondition)")
+            continue
         have.append(value)
         if value != want:
             bad.append(f"{unit}: {value} (want {want})")

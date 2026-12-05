@@ -29,7 +29,10 @@ SEVS = ("info", "warn", "crit")
 AUDIT_KEY_RE = re.compile(r"[A-Za-z0-9_-]{1,31}")
 OPS = ("=", "!=", ">=", "<=", "in")
 SEPS = ("=", "space")               # file: `key = v` / login.defs `KEY v`
-UNIT_STATES = ("active", "inactive", "failed", "masked", "enabled", "disabled", "static")
+# running: active, or inactive because its ExecCondition found nothing to do
+# (suricata.service without an uplink: harden-ids sync exit 1)
+UNIT_STATES = ("active", "running", "inactive", "failed", "masked", "enabled", "disabled",
+               "static")
 COMMON = {"id", "kind", "sev", "why", "ref"}
 # kind -> (required keys, optional keys)
 KINDS = {

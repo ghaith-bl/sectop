@@ -123,6 +123,18 @@ class TestDefaults(unittest.TestCase):
         data.decode("ascii")                                       # ASCII only
         cls.rules = watch.parse(data, DEFAULTS)
 
+    def test_monitors_off(self):
+        """Stopping a monitor: crit (2026-12-05); restarts and status stay as they were."""
+        for argv, sev in ((["systemctl", "stop", "suricata"], "crit"),
+                          (["systemctl", "disable", "--now", "sectop-net.service"], "crit"),
+                          (["systemctl", "mask", "sectop.service"], "crit"),
+                          (["systemctl", "kill", "sectop-lanwatch.service"], "crit"),
+                          (["systemctl", "restart", "sectop.service"], "info"),
+                          (["systemctl", "is-active", "--quiet", "sectop.service"], "ok")):
+            with self.subTest(argv=argv):
+                r = watch.rate(self.rules, "/usr/bin/systemctl", argv)
+                self.assertEqual(r.sev if r else "ok", sev)
+
     def test_examples(self):
         cases = [
             # host 2026-10-25, sudo ./install.sh
@@ -223,4 +235,4 @@ class TestDefaults(unittest.TestCase):
 
     def test_levels(self):
         count = {s: sum(r.sev == s for r in self.rules) for s in watch.SEVS}
-        self.assertEqual(count, {"crit": 15, "warn": 35, "info": 9})
+        self.assertEqual(count, {"crit": 16, "warn": 35, "info": 9})

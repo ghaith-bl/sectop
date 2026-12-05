@@ -687,6 +687,23 @@ class TestKinds(unittest.TestCase):
         self.assertEqual((r.status, r.lines), ("fail", [("differs",
                                                          "auditd.service: active (want inactive)")]))
 
+    def test_units_running(self):
+        """running = active, or inactive because ExecCondition found nothing to do
+        (suricata without an uplink); stopped by anyone = fail."""
+        c = chk(kind="units", units=(("suricata.service", "running"),))
+        for active, result, want in (("active", "success", ("pass", "running")),
+                                     ("inactive", "exec-condition",
+                                      ("pass", "not needed now (ExecCondition)")),
+                                     ("inactive", "success", ("fail", "inactive")),
+                                     ("failed", "exit-code", ("fail", "failed"))):
+            with self.subTest(active=active, result=result):
+                h = FakeHost()
+                h.answers["systemctl show"] = Result(
+                    0, f"Id=suricata.service\nLoadState=loaded\nActiveState={active}\n"
+                       f"UnitFileState=enabled\nResult={result}\n", "")
+                r = kinds.check(c, cx(h), ["suricata.service"])
+                self.assertEqual((r.status, r.have), want)
+
     def test_listeners(self):
         self.assertEqual(kinds.listening(cx()), [
             "tcp 192.168.122.1:53", "udp 0.0.0.0:51250", "udp 0.0.0.0:67",
@@ -1194,7 +1211,8 @@ class TestModule(unittest.TestCase):
                                 "auditd-active", "firewalld-active", "firewalld-zone", "uid0",
                                 "wheel", "luks-var", "ostree-locked", "ostree-gpg", "listeners",
                                 "secure-boot", "mac-random", "hostname", "fwupd-no-reports",
-                                "auditd-logging", "iommu-groups"})
+                                "auditd-logging", "iommu-groups", "suricata-running",
+                            "usbguard-active"})
         refs = {c.id for c in checks if c.ref}
         self.assertEqual(refs, set())                                    # step 9 done
         self.assertEqual(set(policy.KINDS) - {c.kind for c in checks}, set())   # all used
@@ -1212,8 +1230,9 @@ class TestModule(unittest.TestCase):
         h.files["/proc/sys/kernel/tainted"] = "0\n"
         want = {u: s for c in checks if c.kind == "units" for u, s in c.units}
         h.answers["systemctl show"] = lambda argv: Result(0, "\n\n".join(   # in argv order
-            f"Id={u}\nLoadState=loaded\nActiveState={want[u] if want[u] == 'active' else 'inactive'}"
-            f"\nUnitFileState={want[u] if want[u] != 'active' else 'enabled'}"
+            f"Id={u}\nLoadState=loaded"
+            f"\nActiveState={'active' if want[u] in ('active', 'running') else 'inactive'}"
+            f"\nUnitFileState={want[u] if want[u] not in ('active', 'running') else 'enabled'}"
             for u in argv[argv.index("--") + 1:]), "")
         by_lines = set()
         for c in checks:

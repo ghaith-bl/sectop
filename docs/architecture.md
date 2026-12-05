@@ -731,7 +731,10 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
   `Accept=yes`) -> one `sectop-whois@.service` per lookup, `DynamicUser=yes`. Red Hat:
   dynamic users fit when "the user identity is ephemeral, and no integration with other
   services in the system is needed". Reads one IP, writes the RDAP JSON, exits.
-  Network allowed, nothing else. The UI only connects and reads.
+  Network allowed, nothing else. The UI only connects and reads. Public internet only
+  (2026-12-05): `IPAddressDeny=` localhost, link-local, multicast and the private /
+  CGNAT ranges, so an RDAP redirect to a name resolving to a LAN or local address goes
+  nowhere. DNS through systemd-resolved over varlink (AF_UNIX), not 127.0.0.53.
 - Every part refuses to run as root.
 - Install (2026-10-20): code a service runs must not be writable by my user. install.sh
   (sudo, from the repo): `git archive HEAD` -> `/usr/local/lib/sectop` (root-owned;
