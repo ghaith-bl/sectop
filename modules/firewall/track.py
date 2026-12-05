@@ -44,6 +44,16 @@ class Track:
             up = after
         return "up" if up else "down"
 
+    def up_age(self, ts: float):
+        """Seconds from the start of the last switch to up (its tick window) to epoch ts,
+        or None: no switch to up seen before ts (sectop started with the tunnel up), or
+        the tunnel went down after it."""
+        for a, _b, after in reversed(self.changes):
+            if ts < a:
+                continue
+            return ts - a if after else None
+        return None
+
     def window(self):
         """State over the last tick window: 'up', 'down', 'change' or None (first tick)."""
         if self.prev is None:

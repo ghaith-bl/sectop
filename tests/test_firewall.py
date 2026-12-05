@@ -691,6 +691,69 @@ class TestCollect(Base):
         self.assertEqual(c["sev"], "warn")
         self.assertIn("source unknown", c["detail"])
 
+    SETUP = ("HFW-IN-VPN: IN=wg0-mullvad OUT= SRC={src} DST=10.2.0.2 LEN=52 TOS=0x00 "
+             "PREC=0x00 TTL=64 ID=0 DF PROTO={proto} SPT={spt} DPT=50412 WINDOW=501 "
+             "RES=0x00 ACK FIN URGP=0 ")
+
+    def setup_line(self, after=5.0, connect=True, src="10.64.0.1", proto="TCP",
+                   spt="1337", more=""):
+        """An in_vpn line `after` s after the switch to up (tunnel down on the tick
+        before the first collect, unless connect is False)."""
+        start = self.wall - 2
+        if connect:
+            self.st.track.add(start, False)
+        self.collect()                                       # tunnel up: the switch
+        self.tick(after + 1)
+        self.bump("in_vpn", 1)
+        msg = self.SETUP.format(src=src, proto=proto, spt=spt)
+        self.host.set("journalctl", ok(jline("v1", start + after, msg) + more))
+        return self.check(self.collect(), "new:in_vpn")
+
+    def test_in_vpn_tunnel_setup(self):
+        c = self.setup_line()
+        self.assertEqual((c["sev"], c["title"]), ("info", "new in_vpn (tunnel setup)"))
+        self.assertTrue(c["detail"].endswith(
+            "; tunnel setup: 1 late reply from the tunnel's config service "
+            "10.64.0.1:1337, 5s after connect"))
+        self.assertEqual(c["why"], "in_vpn: late replies from the tunnel's config service "
+                                   "at a connect (tunnel setup)")
+
+    def test_in_vpn_tunnel_setup_window_edge(self):
+        self.assertEqual(self.setup_line(after=fw.SETUP_WINDOW)["sev"], "info")
+        self.setUp()
+        c = self.setup_line(after=fw.SETUP_WINDOW + 1)
+        self.assertEqual((c["sev"], c["title"]), ("warn", "new in_vpn"))
+        self.assertTrue(c["detail"].endswith("; from 10.64.0.1"))
+
+    def test_in_vpn_tunnel_setup_narrow(self):
+        """Only tcp from the gateway's config port, only after a connect sectop saw."""
+        for kw in ({"spt": "53"}, {"proto": "UDP"}, {"src": "10.64.0.2"},
+                   {"connect": False}):
+            with self.subTest(**kw):
+                self.setUp()
+                c = self.setup_line(**kw)
+                self.assertEqual((c["sev"], c["title"]), ("warn", "new in_vpn"))
+
+    def test_in_vpn_tunnel_setup_mixed(self):
+        bad = json.loads(fix("journal.json").splitlines()[5])["MESSAGE"]
+        c = self.setup_line(more=jline("v2", self.wall + 3, bad))
+        self.assertEqual(c["sev"], "warn")                   # one unknown source: warn
+        self.assertTrue(c["detail"].endswith("; from 198.51.100.7"))
+        self.setUp()
+        self.st.peers["198.51.100.7"] = fw.Peer(1.0)
+        self.st.peers["198.51.100.7"].new = 1                # a known peer: still info
+        c = self.setup_line(more=jline("v2", self.wall + 3, bad))
+        self.assertEqual((c["sev"], c["title"]), ("info", "new in_vpn"))
+        self.assertIn("tunnel setup: 1 late reply", c["detail"])
+        self.assertIn("late replies from 1 peer(s)", c["detail"])
+
+    def test_in_vpn_gateway_option(self):
+        self.st.gateway = "10.64.0.2"
+        self.assertEqual(self.setup_line(src="10.64.0.2")["sev"], "info")
+        self.setUp()
+        self.st.gateway = "10.64.0.2"
+        self.assertEqual(self.setup_line()["sev"], "warn")
+
     def test_merge(self):
         a = {"key": "x", "sev": "warn", "title": "w", "detail": "", "n": 1}
         b = {"key": "x", "sev": "crit", "title": "c", "detail": "d", "n": 2}
@@ -2142,7 +2205,8 @@ class TestInit(unittest.TestCase):
     def test_options(self):
         bad = ({"x": 1}, {"tunnel": "a b"}, {"tunnel": "x" * 16}, {"tunnel": 1},
                {"ks_ifaces": ["wlo1"]},                     # removed option: unknown now
-               {"hold": -1}, {"hold": True}, {"hold": 4000})
+               {"hold": -1}, {"hold": True}, {"hold": 4000},
+               {"gateway": "10.64.0"}, {"gateway": 1}, {"gateway": ""})
         for cfg in bad:
             with self.assertRaises(ValueError, msg=repr(cfg)):
                 fw.init(cfg)
@@ -2157,6 +2221,8 @@ class TestInit(unittest.TestCase):
         self.assertIsNone(st.hold)                        # no option: hold by severity
         with mock.patch.object(fw, "State", lambda **kw: real(run=host, net=host, **kw)):
             self.assertEqual(fw.init({"hold": 90}).hold, 90.0)
+            self.assertEqual(st.gateway, "10.64.0.1")
+            self.assertEqual(fw.init({"gateway": "10.64.0.9"}).gateway, "10.64.0.9")
 
 
 if __name__ == "__main__":

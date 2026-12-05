@@ -73,7 +73,14 @@ IFF_UP = 0x1
 DEFAULT_TUNNEL = netd.DEFAULT_TUNNEL
 KS_TABLE = netd.KS_TABLE
 KS_HOOKS = ("input", "output", "forward")      # kill switch: drop policy on all three
-OPTIONS = {"tunnel", "hold"}
+OPTIONS = {"tunnel", "hold", "gateway"}
+# Mullvad's address inside the tunnel (resolver + config service); option `gateway`
+DEFAULT_GATEWAY = "10.64.0.1"
+# in_vpn at a connect (2026-12-04): late replies from the tunnel's config service
+# (tcp, source port SETUP_PORT on the gateway) up to SETUP_WINDOW s after the switch to up
+SETUP_PORT = "1337"
+SETUP_WINDOW = 60.0
+SETUP_CTX = "tunnel setup"
 IFACE_RE = netd.IFACE_RE
 
 # hostfw counter / log kind -> severity. None = hidden (counter only, no event).
@@ -140,7 +147,8 @@ CONTEXT_NOTE = {
 CONTEXT_RANK = {"tunnel up": 4, "tunnel down": 3, "after connect": 2, "unknown": 2,
                 "pre-connect": 0}
 CONTEXT_SEV = {"out_leak": "crit, warn when blocked, info pre-connect",   # counter detail
-               "in_vpn": "warn, info for late replies from known peers"}
+               "in_vpn": "warn, info for late replies from known peers or the tunnel's "
+                         "config service at a connect"}
 # what each hostfw counter matches (silverblue-privacy-hardening firewall/docs/rules.md)
 MATCH = {
     "out_dns_vpn": "tcp/udp 53, 853 to the VPN resolver (set vpn_dns4) via the tunnel",
@@ -227,11 +235,13 @@ def _stamp(ts: float) -> str:
 
 class State:
     def __init__(self, tunnel=DEFAULT_TUNNEL, hold=HOLD, run=_run, net=None,
+                 gateway=DEFAULT_GATEWAY,
                  mono=time.monotonic, wall=time.time, owner=0,
                  mode_file=MODE_FILE, rollback_file=ROLLBACK_FILE, hms=_hms, stamp=_stamp,
                  uptime_file=UPTIME_FILE, sysnet=SYSNET, users=None,
                  cgroup_root=procmod.CGROUP_ROOT, proc_root="/proc", getpw=pwd.getpwuid):
         self.tunnel, self.hold = tunnel, hold
+        self.gateway = gateway         # the tunnel's own address (in_vpn tunnel setup)
         self.run, self.mono, self.wall, self.owner = run, mono, wall, owner
         self.mode_file, self.rollback_file = mode_file, rollback_file
         self.uptime_file = uptime_file
@@ -637,24 +647,51 @@ def _leak_ctx(st: State) -> str:
     return "tunnel down"
 
 
-def _in_vpn(st: State, entries: list, cs: list) -> tuple:
-    """Severity of new in_vpn packets this tick -> (sev, note).
+def _setup_age(st: State, e):
+    """Seconds after the connect when e is a late reply from the tunnel's config
+    service (tcp from gateway:SETUP_PORT, at most SETUP_WINDOW s after the switch to
+    up, the tunnel still up), else None."""
+    f = e.fields
+    if (f.get("PROTO"), f.get("SPT")) != ("TCP", SETUP_PORT):
+        return None
+    try:
+        if str(ipaddress.ip_address(f.get("SRC", ""))) != st.gateway:
+            return None
+    except ValueError:
+        return None
+    age = st.track.up_age(e.ts)
+    return age if age is not None and age <= SETUP_WINDOW else None
 
-    info: every in_vpn line is from a peer this host talked to (an allowed flow
-    logged, or a socket open now): late replies after a flow closed. warn: any
-    other source, or no line this tick (rate limit / lag: source unknown).
+
+def _in_vpn(st: State, entries: list, cs: list) -> tuple:
+    """Severity of new in_vpn packets this tick -> (sev, note, context).
+
+    info: every in_vpn line is a late reply from a peer this host talked to (an
+    allowed flow logged, or a socket open now), or from the tunnel's config service
+    at a connect (context `tunnel setup`, _setup_age; 2026-12-04: 6 tcp packets from
+    10.64.0.1:1337 a few s after a connect, warn for 5 min). warn: any other source, or
+    no line this tick (rate limit / lag: source unknown).
     """
-    srcs = {str(a) for e in entries if e.kind == "in_vpn"
+    lines = [(e, _setup_age(st, e)) for e in entries if e.kind == "in_vpn"]
+    ages = [age for _e, age in lines if age is not None]
+    srcs = {str(a) for e, age in lines if age is None
             if (a := _addr(e.fields.get("SRC", ""))) is not None}
-    if not srcs:
-        return "warn", "no log line this tick: source unknown"
+    if not srcs and not ages:
+        return "warn", "no log line this tick: source unknown", ""
     known = {ip for ip, p in st.peers.items() if p.new}
     known |= {str(a) for c in cs if (a := _addr(conns.split(c.peer)[0])) is not None}
     unknown = sorted(srcs - known)
-    if not unknown:
-        return "info", f"late replies from {len(srcs)} peer(s) this host talked to"
-    more = f" +{len(unknown) - 3}" if len(unknown) > 3 else ""
-    return "warn", "from " + ", ".join(unknown[:3]) + more
+    if unknown:
+        more = f" +{len(unknown) - 3}" if len(unknown) > 3 else ""
+        return "warn", "from " + ", ".join(unknown[:3]) + more, ""
+    notes = []
+    if ages:
+        notes.append(f"{SETUP_CTX}: {len(ages)} late repl{'y' if len(ages) == 1 else 'ies'} "
+                     f"from the tunnel's config service {st.gateway}:{SETUP_PORT}, "
+                     f"{int(max(ages))}s after connect")
+    if srcs:
+        notes.append(f"late replies from {len(srcs)} peer(s) this host talked to")
+    return "info", "; ".join(notes), SETUP_CTX if ages and not srcs else ""
 
 
 def _new_checks(st: State, deltas: dict, up: bool, vpn_in: tuple, now: float,
@@ -675,7 +712,8 @@ def _new_checks(st: State, deltas: dict, up: bool, vpn_in: tuple, now: float,
             title += f" ({ctx}, blocked)" if blocked else f" ({ctx})"
             detail += f"; {CONTEXT_NOTE[ctx]}" + (f"; {BLOCKED_NOTE}" if blocked else "")
         elif name == "in_vpn":
-            sev, note = vpn_in
+            sev, note, ctx = vpn_in
+            title += f" ({ctx})" if ctx else ""
             detail += f"; {note}"
         st.held[name] = (now + _held_for(st, sev), sev)
         _chk(checks, f"new:{name}", sev, title, detail, n=d, hold=st.hold,
@@ -1744,7 +1782,9 @@ def _advise(c: dict, live: str) -> dict:
         if rest == "out_leak":
             why = LEAK_WHY.get(c["sev"])
         elif rest == "in_vpn" and c["sev"] == "info":
-            why = "late replies from peers this host talked to"
+            why = (f"late replies from the tunnel's config service at a connect "
+                   f"({SETUP_CTX})" if c["title"].endswith(f"({SETUP_CTX})")
+                   else "late replies from peers this host talked to")
         else:
             why = KIND_WHY.get(rest)
         out["why"] = f"{rest}: {why}" if why else f"{rest}: {VERDICT_NOTE[_verdict(rest, live)]}"
@@ -1920,12 +1960,17 @@ def init(cfg: dict) -> State:
         raise ValueError(f"unknown option(s): {', '.join(sorted(unknown))}")
     tunnel = cfg.get("tunnel", DEFAULT_TUNNEL)
     hold = cfg.get("hold", HOLD)
+    gateway = cfg.get("gateway", DEFAULT_GATEWAY)
     if not isinstance(tunnel, str) or not IFACE_RE.fullmatch(tunnel):
         raise ValueError("tunnel: interface name required")
+    try:
+        gateway = str(ipaddress.ip_address(gateway if isinstance(gateway, str) else ""))
+    except ValueError:
+        raise ValueError("gateway: IP address required") from None
     if hold is not None and (isinstance(hold, bool) or not isinstance(hold, (int, float))
                              or not 0 <= hold <= 3600):
         raise ValueError("hold: seconds 0..3600 required")
-    st = State(tunnel=tunnel, hold=None if hold is None else float(hold))
+    st = State(tunnel=tunnel, hold=None if hold is None else float(hold), gateway=gateway)
     _boot_scan(st)
     return st
 
@@ -1966,7 +2011,7 @@ def collect(st: State, ctx) -> dict:
     cs, ss_err = _safe(lambda: _conns(st, checks), "ss", checks, lambda e: ([], e))
     names = Names(st, cs)
     vpn_in = _safe(lambda: _in_vpn(st, entries, cs), "in_vpn", checks,
-                   lambda e: ("warn", e))
+                   lambda e: ("warn", e, ""))
     _new_checks(st, deltas, up, vpn_in, now, checks, live, wall)
     fw_items.append(_safe(lambda: _blocked(st, deltas, now, live), "counters", checks,
                           lambda e: _item(BLOCKED_KEY, e, "warn")))

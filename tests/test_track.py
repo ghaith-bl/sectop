@@ -46,6 +46,15 @@ class TestTrack(unittest.TestCase):
         self.assertEqual([t.at(x) for x in (101, 103, 105, 107)],
                          ["change", "down", "change", "up"])
 
+    def test_up_age(self):
+        t = self.track((100, False), (102, False), (104, True), (106, True))
+        self.assertEqual([t.up_age(x) for x in (101, 102, 103, 130)], [None, 0, 1, 28])
+        t.add(108, False)                                    # down again: no connect
+        self.assertEqual([t.up_age(x) for x in (105, 107, 109)], [3, None, None])
+        t.add(110, True)
+        self.assertEqual(t.up_age(111), 3)                   # the last connect counts
+        self.assertIsNone(self.track((100, True), (102, True)).up_age(103))  # up at start
+
     def test_old_changes_fold(self):
         t = Track()
         for i in range(MAX_CHANGES + 3):

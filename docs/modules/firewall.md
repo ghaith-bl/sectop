@@ -136,6 +136,15 @@ Log kind = counter name: `HFW-OUT-LEAK` -> `out_leak`, `HFW-FWD-VM-LAN` -> `fwd_
   - in_vpn: warn, info when every in_vpn line of the tick is from a peer this host talked
     to (an allowed flow logged, or a socket open now): late replies after a flow closed.
     No line this tick (rate limit, lag) -> warn, source unknown.
+  - in_vpn tunnel setup (2026-12-05): at a connect the tunnel's config service
+    (Mullvad: keys, DAITA) sends late replies (2026-12-04: 6 tcp packets from
+    10.64.0.1:1337, warn for 5 min). A line counts as tunnel setup only when all of:
+    source = option `gateway`, tcp, source port 1337, at most 60 s after the start of
+    the switch to up (track, line time), tunnel not down since. Then info, title
+    `new in_vpn (tunnel setup)`. Anything else from the gateway stays warn. No switch to
+    up seen (sectop started with the tunnel up, a relay change without a down tick) ->
+    warn, as before. A tick with tunnel setup and known peers -> info, both in the detail;
+    any unknown source -> warn.
 - Counter lower than last tick (table reloaded) -> its new value counts as new.
 - out_split (hostfw 2026-11-05): split tunneling (ct mark 0xf41, or the relay mark on a
   non-root socket: `mullvad-exclude` is setuid root, any local user can run a program
@@ -200,10 +209,10 @@ box comes after out_leak (screen 1, docs/module-interface.md, Screen).
   colour. A counter sectop does not know: its rule comment. Max 32 lines (+N more).
 - Alert detail (check fields `box` / `why` / `check`, `_advise`): `new:<kind>` -> box
   `counters|<kind>` (the counter row), why = what that kind means (out_leak by context:
-  may have left / blocked attempt / pre-connect; in_vpn info: late replies), check = its
-  log card and the programs box. Other keys -> their hostfw / vpn row (`hostfw|mode`,
-  `vpn|kill switch`, ...) and the hostfw / mullvad command to look or fix
-  (`ADVICE`). parse errors: no box.
+  may have left / blocked attempt / pre-connect; in_vpn info: late replies / tunnel
+  setup), check = its log card and the programs box. Other keys -> their hostfw / vpn
+  row (`hostfw|mode`, `vpn|kill switch`, ...) and the hostfw / mullvad command to look
+  or fix (`ADVICE`). parse errors: no box.
 
 - Colors (`tone`): audit, out_leak and counter rows by verdict: allow blue, block yellow,
   zone / pass / deny plain. Healthy kv values green (table loaded, mode enforce, boot
@@ -489,9 +498,11 @@ Summary: `enforce | wg0-mullvad up | hs 20s | leak 4`, plus first 3 warn / crit 
 [modules.firewall]
 tunnel = "wg0-mullvad"
 # hold = 60        # optional: seconds for every kind; default by severity
+# gateway = "10.64.0.1"   # optional: the tunnel's own address (in_vpn tunnel setup)
 ```
 
-Interface names `[A-Za-z0-9_.-]{1,15}`. Unknown option -> init error, module disabled.
+Interface names `[A-Za-z0-9_.-]{1,15}`. gateway: an IP address (default Mullvad's
+10.64.0.1). Unknown option -> init error, module disabled.
 
 ## Rollback file
 
