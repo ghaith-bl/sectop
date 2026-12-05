@@ -86,7 +86,9 @@ def mask_ips(text: str) -> str:
 # the screen only; argv is in /proc/<pid>/cmdline, audit and the journal anyway.
 SECRET = "***"
 _FLAG = re.compile(r"(--(?:password|passwd|token|secret|api-key)(?:=|\s+))(\S+)", re.I)
-_URL = re.compile(r"(\b[a-z][a-z0-9+.-]*://[^\s/:@]+:)([^\s/@]+)(@)", re.I)
+# scheme at most 32 chars: unbounded, "a.a.a..." (every "a" a start, each run to the end)
+# took quadratic time: 64k chars 7 s (2026-12-05); a setuid program's argv reaches here
+_URL = re.compile(r"(\b[a-z][a-z0-9+.-]{0,31}://[^\s/:@]+:)([^\s/@]+)(@)", re.I)
 _ENV = re.compile(r"(\b[A-Z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET)=)(\S+)")
 
 

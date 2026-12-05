@@ -69,6 +69,10 @@ UNSET = "4294967295"            # auid / ses not set (daemon, not a login)
 MAX_GROUPS = 200
 MAX_PIDS = 4096
 MAX_ARGVS = 5
+# argv kept for grouping and display (any user can run a setuid program with ~2 MiB of
+# arguments, 2026-12-05); the watch list still rates the whole argv
+MAX_ARG = 1024                   # chars of one argument, longer -> "<N chars>"
+MAX_LINE = 4096                  # chars of a command line, then "~N more"
 MAX_USERCMDS = 100
 MAX_LAUNCHES = 256
 MAX_HOPS = 8                    # parent chain in the detail
@@ -85,6 +89,22 @@ TYPES = ["age", "num", "text", "text", "text"]
 UUID_RE = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.I)
 HEX_RE = re.compile(r"\b0x[0-9a-f]+\b|\b[0-9a-f]{12,}\b", re.I)
 NUM_RE = re.compile(r"\d+")
+
+
+def cut(args: list) -> list:
+    """argv for grouping and display: an argument over MAX_ARG -> "<N chars>" (never a
+    part of it: a cut inside a secret would show its start unmasked), the list ends at
+    about MAX_LINE chars with "~N more"."""
+    out, size = [], 0
+    for i, a in enumerate(args):
+        if len(a) > MAX_ARG:
+            a = f"<{len(a)} chars>"
+        if size + len(a) > MAX_LINE:
+            out.append(f"~{len(args) - i} more")
+            break
+        out.append(a)
+        size += len(a) + 1
+    return out
 
 
 def normalize(args: list) -> str:
@@ -178,7 +198,7 @@ def _remember(st: State, pid: str, exe: str, key: str, ppid: str, via: str) -> N
 def _key(st: State, ev, argv: list, rule=None) -> str:
     who, as_ = st.name(ev.get("auid")), st.name(ev.get("euid"))
     exe = ev.get("exe") or (argv[0] if argv else "?")
-    return "\x1f".join((who, as_, exe, normalize(argv[1:]), rule.id if rule else ""))
+    return "\x1f".join((who, as_, exe, normalize(cut(argv[1:])), rule.id if rule else ""))
 
 
 def _rate(st: State, ev, argv: list):
@@ -193,16 +213,16 @@ def _group(st: State, ev, argv: list, ts: float, rule=None, prog=None) -> Group:
     if rule is not None and g.rule is None:
         g.rule = rule
         cmd = watch.command(exe, argv) or [exe]
-        g.subject = normalize(cmd)
+        g.subject = normalize(cut(cmd))
     if rule is not None:
-        g.shown = " ".join(watch.command(exe, argv)) or exe
+        g.shown = " ".join(cut(watch.command(exe, argv))) or exe
     st.groups[key] = g                                     # most recent last
     while len(st.groups) > MAX_GROUPS:
         st.groups.popitem(last=False)
     g.n += 1
     g.last = max(g.last, ts)
     g.first = min(g.first, ts)
-    line = " ".join(argv) or exe
+    line = " ".join(cut(argv)) or exe
     if line in g.argvs:
         g.argvs.remove(line)
     g.argvs.appendleft(line)

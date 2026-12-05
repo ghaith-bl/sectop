@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import time
 import unittest
 
 from core import audit
@@ -87,6 +88,13 @@ class TestFields(unittest.TestCase):
         self.assertEqual(decode("4142", encoded=False), "4142")
         self.assertEqual(decode('"x"', encoded=False), "x")
         self.assertEqual(decode("FF"), "\ufffd")          # not UTF-8: replaced
+
+    def test_long_run_linear(self):
+        """A long run without "=" took quadratic time (keys unbounded, 2026-12-05)."""
+        msg = "session-1" * 20_000 + " a0=x"
+        t = time.perf_counter()
+        self.assertEqual(fields(msg).get("a0"), "x")
+        self.assertLess(time.perf_counter() - t, 2.0)
 
     def test_keys(self):
         self.assertEqual(keys(fields("SYSCALL key=(null)")), ())

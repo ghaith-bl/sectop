@@ -125,6 +125,11 @@ class TestRdap(unittest.TestCase):
         doc, _ = self.run_main("193.0.6.139", {rdap.BOOT[4]: BOOT4})
         self.assertIn("no RDAP server", doc["error"])
 
+    def test_main_deep_json(self):
+        """JSON nested too deep from a server: an error answer, not a crash."""
+        doc, _ = self.run_main("8.8.8.8", {rdap.BOOT[4]: RecursionError("too deep")})
+        self.assertEqual(doc, {"ok": False, "error": "RecursionError: too deep"})
+
     def test_main_closes_http_error(self):
         body = io.BytesIO(b"not found")
         err = urllib.error.HTTPError(rdap.BOOT[4], 404, "Not Found", {}, body)

@@ -99,6 +99,10 @@ follower is down or dropped lines.
   parents then `...`. A parent that never ran a root command is not seen: `ppid <n>`.
 - Secrets: cmd cell and grouping always masked (`core/sanitize.py` `mask_secrets`).
   Detail argv raw; the UI masks secrets there while mask is on, `m` shows them.
+- Long argv (2026-12-05: any user can run a setuid program with ~2 MiB of arguments):
+  for grouping and display an argument over 1024 chars -> `<N chars>` (never a part of
+  it: a cut inside a secret would show its start), the line ends at about 4096 chars with
+  `~N more`. The watch list rates the whole argv. Every pattern on this text is linear.
 - Severity: from the watch list (below). Detail `watch  <id>: <why>` when a rule matched.
 
 ## auth box

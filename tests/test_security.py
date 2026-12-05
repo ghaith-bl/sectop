@@ -2,6 +2,7 @@ import collections
 import json
 import os
 import tempfile
+import time
 import unittest
 
 import modules.security as sec
@@ -304,6 +305,34 @@ class TestCommands(unittest.TestCase):
             g = sec._group(r.st, _Ev(argv=["same", str(i)]), ["same", str(i)], 1000.0 + i)
         self.assertEqual(list(g.argvs), [f"same {i}" for i in range(7, 2, -1)])   # 5 newest
         self.assertEqual(g.n, 8)                                              # numbers: one group
+
+    def test_cut(self):
+        self.assertEqual(sec.cut(["a", "b"]), ["a", "b"])
+        self.assertEqual(sec.cut(["su", "x" * (sec.MAX_ARG + 1), "y"]),
+                         ["su", f"<{sec.MAX_ARG + 1} chars>", "y"])        # never a part
+        many = ["z" * 1000] * 10
+        out = sec.cut(many)
+        self.assertEqual(out[-1], f"~{10 - len(out) + 1} more")
+        self.assertLessEqual(len(" ".join(out)), sec.MAX_LINE + 16)
+
+    def test_long_argv(self):
+        """A setuid program run with ~2 MiB of arguments (any user can): the row comes
+        quickly, cut, the watch list still sees the whole argv."""
+        r = Run()
+        argv = ["su"] + ["a." * 60_000] * 16 + ["https://bob:pw@h"]
+        t = time.perf_counter()
+        sec._root(r.st, _Ev(argv=argv), 100.0)
+        snap = validate(sec.collect(r.st, Context((), True, "")))
+        self.assertLess(time.perf_counter() - t, 3.0)
+        [row] = snap["panels"][0]["rows"]
+        self.assertTrue(row["cells"][4].startswith("su <120000 chars> <120000 chars>"))
+        [g] = r.st.groups.values()
+        self.assertLessEqual(len(g.argvs[0]), sec.MAX_LINE + 16)
+        self.assertTrue(row["cells"][4].endswith("https://bob:***@h"))      # cell masked
+        self.assertTrue(g.argvs[0].endswith("https://bob:pw@h"))           # detail raw: UI masks
+        rules = watch.parse(b'[[rule]]\nid = "u"\nsev = "warn"\ncmd = "su https://*"\n'
+                            b'why = "w"\n')
+        self.assertEqual(watch.rate(rules, "/usr/bin/su", argv).id, "u")   # past the cut
 
     def test_journal_note_in_title(self):
         r = Run()
@@ -649,6 +678,17 @@ class TestKernel(unittest.TestCase):
         self.assertTrue(all(c["at"] <= 410.0 for c in snap["checks"]))  # line times
         snap = r.collect([], 410.0 + 60)
         self.assertEqual(snap["checks"], [])                            # nothing new
+
+    def test_slow_patterns_linear(self):
+        """Lines that took quadratic time before 2026-12-05 (bounded / split patterns)."""
+        for rx, s in ((kernel.AVC_RE, "avc:  denied { " * 10_000),
+                      (kernel.DEBUGFS_RE, "debugfs " * 20_000),
+                      (kernel.FAIL_RE, "debugfs " * 20_000)):
+            t = time.perf_counter()
+            rx.search(s)
+            self.assertLess(time.perf_counter() - t, 1.0, rx.pattern)
+        m = kernel.AVC_RE.search('type=1400 audit(1.2:3): avc:  denied  { read write } for pid=1')
+        self.assertEqual(m.group(1), "read write")
 
     def test_debugfs_failure_known_with_debugfs_off(self):
         lines = (("3", "wlan_x 0000:00:01.0: Failed to create debugfs directory", "pci"),

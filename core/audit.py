@@ -27,7 +27,8 @@ ENCODED = {"a", "acct", "addr", "cmd", "comm", "cwd", "data", "dir", "exe", "fil
 MAX_PENDING = 1000       # open events kept; the oldest is given out as it is
 TIMEOUT = 2.0            # an event without PROCTITLE is given out this long after its last record
 
-TOKEN_RE = re.compile(r"""([A-Za-z0-9_\-\[\]]+)=("[^"]*"|'[^']*'|\S*)""")
+# key at most 64 chars: unbounded, a long run without "=" took quadratic time (2026-12-05)
+TOKEN_RE = re.compile(r"""([A-Za-z0-9_\-\[\]]{1,64})=("[^"]*"|'[^']*'|\S*)""")
 HEX_RE = re.compile(r"(?:[0-9A-F]{2})+")
 ARG_RE = re.compile(r"a(\d+)(?:\[(\d+)\]|(_len))?")
 

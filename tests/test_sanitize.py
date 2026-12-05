@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from core.sanitize import clean, display, mask_ips, mask_secrets, truncate
@@ -114,6 +115,20 @@ class TestSecrets(unittest.TestCase):
     def test_plain_unchanged(self):
         for s in ("sudo dnf upgrade", "rpm-ostree status", "", "--token"):
             self.assertEqual(mask_secrets(s), s)
+
+    def test_linear_time(self):
+        """"a.a.a..." took quadratic time (64k chars 7 s): a setuid program's argv reaches
+        mask_secrets. 1M chars now well under a second."""
+        for s in ("a." * 500_000, "a-" * 500_000, "A " * 500_000):
+            t = time.perf_counter()
+            self.assertEqual(mask_secrets(s), s)
+            self.assertLess(time.perf_counter() - t, 3.0)
+
+    def test_scheme_length(self):
+        self.assertEqual(mask_secrets("git+ssh://bob:pw@host svn+ssh://a:b@h"),
+                         "git+ssh://bob:***@host svn+ssh://a:***@h")
+        s = "x" * 33 + "://bob:pw@host"                       # scheme over 32 chars: kept
+        self.assertEqual(mask_secrets(s), s)
 
 
 class TestDisplay(unittest.TestCase):

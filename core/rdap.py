@@ -165,8 +165,9 @@ def main(argv=None, get=fetch, stdin=None) -> int:
             raise ValueError("no RDAP server for this address in the IANA bootstrap")
         url = base + ("" if base.endswith("/") else "/") + "ip/" + str(ip)
         result = {"ok": True, "fields": pick(get(url)) + [("source", url)]}
-    except (OSError, ValueError, KeyError, TypeError) as e:     # URLError, HTTPError: OSError
-        # UnicodeDecodeError of the request is a ValueError
+    except (OSError, ValueError, KeyError, TypeError, RecursionError) as e:
+        # URLError, HTTPError: OSError. UnicodeDecodeError of the request: ValueError.
+        # RecursionError: JSON nested too deep (a server can send it; no answer before)
         result = {"ok": False, "error": f"{type(e).__name__}: {e}"[:MAX_VALUE]}
         if isinstance(e, urllib.error.HTTPError):
             e.close()                  # holds the response body; not left to the gc

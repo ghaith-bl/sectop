@@ -86,9 +86,11 @@ KNOWN_AVC = {
 }
 DEBUGFS_OFF_WHY = ("known, harmless: debugfs=off on the kernel command line (hardening), so a "
                    "driver cannot make its debugfs folder")
-DEBUGFS_FAIL_RE = re.compile(r"\bdebugfs\b.*\b(fail|failed|failure|unable|cannot|error)\b|"
-                             r"\b(fail|failed|failure|unable|cannot|error)\b.*\bdebugfs\b", re.I)
-AVC_RE = re.compile(r"avc:\s+denied\s+\{\s*([^}]*?)\s*\}")
+# debugfs + a failure word, any order: two searches (one pattern with ".*" between them
+# took quadratic time on a line with many "debugfs", 2026-12-05)
+DEBUGFS_RE = re.compile(r"\bdebugfs\b", re.I)
+FAIL_RE = re.compile(r"\b(fail|failed|failure|unable|cannot|error)\b", re.I)
+AVC_RE = re.compile(r"avc:\s{1,8}denied\s{1,8}\{\s{0,8}([^}]{0,400}?)\s{0,8}\}")
 USB_NEW_RE = re.compile(r"usb (\S+): New USB device found, idVendor=([0-9A-Fa-f]{4}), "
                         r"idProduct=([0-9A-Fa-f]{4})(?:, bcdDevice=\s*(\S+))?")
 USB_STR_RE = re.compile(r"usb (\S+): (Product|Manufacturer): (.*)")
@@ -363,7 +365,7 @@ def _log(k: Kernel, e: dict, msg: str, prio: str, ts: float) -> None:
         return
     src = _first(e.get("_KERNEL_SUBSYSTEM")) or "kernel"
     sev, why = LOG_SEV[prio], f"kernel log {PRIORITIES[prio]} (PRIORITY {prio})"
-    if sev != "crit" and k.debugfs_off and DEBUGFS_FAIL_RE.search(msg):
+    if sev != "crit" and k.debugfs_off and DEBUGFS_RE.search(msg) and FAIL_RE.search(msg):
         sev, why = "info", f"{DEBUGFS_OFF_WHY}; {why}"
     key = "\x1f".join(("log", prio, norm))
     r = _add(k, key, "log", src, msg, sev, why, ts)
