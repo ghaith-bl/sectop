@@ -38,7 +38,8 @@ def close(state: object) -> None: ...     # optional
   Returns module state (any object). Raise -> module disabled, error shown.
 - `collect`: every INTERVAL. Returns Snapshot. Raise -> see Errors.
   `ctx` (`core.module.Context`, frozen): `journal` (entries since the last collect),
-  `journal_up`, `journal_note` (see Journal). Empty for a module without JOURNAL.
+  `journal_up`, `journal_note`, `journal_dropped` (entries dropped since the last
+  collect, buffer full; see Journal). Empty for a module without JOURNAL.
   No `visible`: the collector cannot know which screen the UI shows
   (docs/architecture.md, Resources).
 - `close`: on exit, if defined.
@@ -444,13 +445,17 @@ JOURNAL = {"groups": [["_TRANSPORT=kernel"]], "fields": ["MESSAGE"]}
   doubling, max 60 s; 1 s again after 60 s up. A start from a cursor that exits without
   an entry (cursor refused) -> next start from the second of the last entry
   (`--since`), entries already given skipped by cursor (last 256).
-- Each entry goes to every module whose groups match it. Buffer per module: 5000
-  entries until its next collect, oldest dropped.
+- Each entry goes to every module whose groups match it. Two buffers per module, 5000
+  entries each until its next collect, oldest dropped (2026-12-05): kernel / audit
+  entries (`_TRANSPORT`, set by journald, no client can) and the rest. Any user can
+  write thousands of log lines; in one shared buffer they pushed audit records out.
+  `ctx.journal` merges both in arrival order.
 - `ctx.journal`: entries since the last collect, journal order, dicts as `-o json` prints
   them (str; byte array for non-UTF-8; list when a field repeats). Given once, also
   when `collect` raises.
 - `ctx.journal_up`: journalctl runs. `ctx.journal_note`: what happened since the last
-  collect, "" = nothing. Parts (joined by `; `): `N entries dropped (buffer full)`,
+  collect, "" = nothing. Parts (joined by `; `): `N entries dropped (buffer full)`
+  (`, M of them kernel / audit` when that buffer dropped too),
   `N bad line(s)` (not JSON, no or bad cursor, longer than 64 KiB),
   `journalctl exited (rc N: <stderr>)`, `journalctl restarted from the last entry` /
   `from time @T`, while down `<why>, restart in N s`.

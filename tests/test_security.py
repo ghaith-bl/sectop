@@ -18,8 +18,14 @@ USERS = {"0": "root", "1000": "null", "1001": "sectop-locktest"}   # 1001: test 
 
 
 def fix(name):
+    """Host fixtures. They were captured before sectop read _EXE: journald sets it on
+    sudo's own lines (host 2026-12-05: 3636 of 3638), so it is added here."""
     with open(os.path.join(FIX, name + ".json"), encoding="ascii") as f:
-        return [json.loads(line) for line in f if line.strip()]
+        out = [json.loads(line) for line in f if line.strip()]
+    for e in out:
+        if e.get("SYSLOG_IDENTIFIER") == "sudo" and e.get("_TRANSPORT") == "syslog":
+            e.setdefault("_EXE", "/usr/bin/sudo")
+    return out
 
 
 def end(entries):
@@ -67,7 +73,7 @@ class TestModule(unittest.TestCase):
                                      "_AUDIT_LOGINUID", "_PID", "PRIORITY",
                                      "_KERNEL_SUBSYSTEM", "_KERNEL_DEVICE", "SYSLOG_IDENTIFIER",
                                      "_COMM", "_SYSTEMD_UNIT", "_SYSTEMD_USER_UNIT",
-                                     "_SYSTEMD_CGROUP"))
+                                     "_SYSTEMD_CGROUP", "_EXE"))
         with WatchFile(None):                                   # not the host's file
             self.assertIsInstance(sec.init({}), sec.State)
             with self.assertRaises(ValueError):
@@ -334,6 +340,16 @@ class TestCommands(unittest.TestCase):
                             b'why = "w"\n')
         self.assertEqual(watch.rate(rules, "/usr/bin/su", argv).id, "u")   # past the cut
 
+    def test_dropped_entries_alert(self):
+        r = Run()
+        snap = validate(sec.collect(r.st, Context((), True, "7 entries dropped (buffer full)",
+                                                  7)))
+        [c] = [c for c in snap["checks"] if c["key"] == "journal:dropped"]
+        self.assertEqual((c["sev"], c["n"], c["title"]),
+                         ("warn", 7, "journal: 7 entries dropped (buffer full)"))
+        snap = validate(sec.collect(r.st, Context((), True, "")))
+        self.assertEqual([c for c in snap["checks"] if c["key"] == "journal:dropped"], [])
+
     def test_journal_note_in_title(self):
         r = Run()
         snap = validate(sec.collect(r.st, Context((), True, "3 bad line(s)")))
@@ -447,7 +463,8 @@ class TestAuth(unittest.TestCase):
     def test_sudo_alert_lines(self):
         a = auth.Auth()
         name = lambda uid: USERS.get(uid, uid or "-")
-        line = lambda msg: {"MESSAGE": msg, "_AUDIT_LOGINUID": "1000", "_PID": "7"}
+        line = lambda msg: {"MESSAGE": msg, "_AUDIT_LOGINUID": "1000", "_PID": "7",
+                            "_EXE": "/usr/bin/sudo"}
         auth.sudo_alert(a, line("    null : 3 incorrect password attempts ; TTY=pts/1 ; "
                                 "USER=root ; COMMAND=/usr/sbin/id"), 1.0, name)
         self.assertEqual(a.rows, {})                                      # USER_AUTH has them
@@ -459,6 +476,26 @@ class TestAuth(unittest.TestCase):
         got = {(r.user, r.result): (r.sev, r.tty, r.login) for r in a.rows.values()}
         self.assertEqual(got, {("bob", "not allowed"): ("crit", "pts/3", "null"),
                                ("bob", "a password is required"): ("warn", "pts/3", "null")})
+
+    def test_sudo_alert_who_wrote_it(self):
+        """SYSLOG_IDENTIFIER / PRIORITY are the sender's words; journald's _EXE decides."""
+        a = auth.Auth()
+        name = lambda uid: USERS.get(uid, uid or "-")
+        msg = "bob : command not allowed ; TTY=pts/3 ; USER=root ; COMMAND=/usr/bin/vi"
+        forged = {"MESSAGE": msg, "_AUDIT_LOGINUID": "1000", "_PID": "8",
+                  "_EXE": "/usr/bin/logger"}                      # logger -t sudo, any user
+        auth.sudo_alert(a, forged, 5.0, name)
+        auth.sudo_alert(a, {**forged, "_EXE": ["/usr/bin/logger"]}, 6.0, name)
+        gone = {"MESSAGE": msg, "_AUDIT_LOGINUID": "1000", "_PID": "9"}     # no _EXE
+        auth.sudo_alert(a, gone, 7.0, name)
+        got = {(r.user, r.result): (r.sev, r.n, r.exe) for r in a.rows.values()}
+        self.assertEqual(got, {("?", "forged"): ("warn", 2, "/usr/bin/logger"),
+                               ("bob", "not allowed"): ("warn", 1, "?")})
+        r = next(r for r in a.rows.values() if r.result == "not allowed")
+        self.assertIn("program not confirmed", r.why)
+        [c] = auth.checks(a, 8.0, 3600.0, str)                    # forged: an alert, warn
+        self.assertEqual((c["sev"], c["title"], c["n"]),
+                         ("warn", "forged sudo line from /usr/bin/logger", 2))
 
     def test_limits_and_names(self):
         self.assertEqual((auth.service("/usr/libexec/gdm-session-worker"),
@@ -960,12 +997,14 @@ class TestLogs(unittest.TestCase):
             ("3", "sectop-collector", "security: collect failed", "sectop.service"),
             ("4", "gnome-shell", "warn 1", "user@1000.service"),
             ("1", "sudo", "bob : user NOT in sudoers ; TTY=pts/0", "session-c1.scope"),
-            ("5", "systemd", "notice line", "init.scope")), 710.0)
+            ("5", "systemd", "notice line", "init.scope"),
+            ("3", "sectop", "not ours", "app-x.scope")), 710.0)
         got = log_rows(snap)
         self.assertEqual({k: v[1] for k, v in got.items()}, {
             ("systemd", "Freezing execution."): "crit",
             ("sectop-collector (own)", "security: collect failed"): "warn",
-            ("gnome-shell", "warn 1"): "info"})                       # sudo alert: auth box
+            ("gnome-shell", "warn 1"): "info",                       # sudo alert: auth box
+            ("sectop", "not ours"): "warn"})          # a name is not our unit (_SYSTEMD_UNIT)
         self.assertIn("own", got[("sectop-collector (own)", "security: collect failed")][2])
         [c] = [c for c in snap["checks"] if c["key"].startswith("log:")]
         self.assertEqual((c["title"], c["n"]), ("systemd crit: Freezing execution.", 1))

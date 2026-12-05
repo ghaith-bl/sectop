@@ -43,7 +43,6 @@ PRIORITIES = {"0": "emerg", "1": "alert", "2": "crit", "3": "err", "4": "warning
 LOG_SEV = {"0": "crit", "1": "crit", "2": "crit", "3": "warn", "4": "info"}
 SELINUX_ERR = 1401
 OWN_UNITS = re.compile(r"sectop(-net|-whois@.*)?\.service")
-OWN_IDS = ("sectop", "sectop-collector", "sectop-net")
 # file watch key -> programs that own those files (exe names); others writing: warn
 OWNERS = {
     "sudo_log_file": {"sudo"},
@@ -130,8 +129,10 @@ def _add(lg: Logs, gkey: str, src: str, what: str, sev: str, why: str, ts: float
 
 
 def _own(e: dict) -> bool:
-    unit = _first(e.get("_SYSTEMD_UNIT"))
-    return bool(OWN_UNITS.fullmatch(unit)) or _first(e.get("SYSLOG_IDENTIFIER")) in OWN_IDS
+    """sectop's own units, by journald's _SYSTEMD_UNIT (from the cgroup: no client can set
+    it). Not by SYSLOG_IDENTIFIER: any program could name itself sectop and have its lines
+    marked as ours (2026-12-05; 0 such lines on the host in a month)."""
+    return bool(OWN_UNITS.fullmatch(_first(e.get("_SYSTEMD_UNIT"))))
 
 
 def wanted(e: dict) -> bool:

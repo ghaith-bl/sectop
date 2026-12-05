@@ -17,7 +17,7 @@ box), read once in init, and `/proc/sys/kernel/tainted`, read each collect (kern
                "fields": ["MESSAGE", "_AUDIT_ID", "_AUDIT_TYPE", "_AUDIT_TYPE_NAME",
                           "_AUDIT_LOGINUID", "_PID", "PRIORITY", "_KERNEL_SUBSYSTEM",
                           "_KERNEL_DEVICE", "SYSLOG_IDENTIFIER", "_COMM", "_SYSTEMD_UNIT",
-                          "_SYSTEMD_USER_UNIT", "_SYSTEMD_CGROUP"]}
+                          "_SYSTEMD_USER_UNIT", "_SYSTEMD_CGROUP", "_EXE"]}
 
 2026-10-26 (logs box): the PRIORITY group is every transport now (kernel lines for the
 kernel box, the rest for the logs box). Host 2026-10-26: 127 such lines in 1.75 h
@@ -65,7 +65,9 @@ kernel_modules: commands and kernel box; every other key: logs box.
 
 Cols: last (age), n, who>as, via, cmd. Full width. Newest first. Title:
 `commands <rows>  (<root runs> root runs since start)`, plus `(journal: <note>)` when the
-follower is down or dropped lines.
+follower is down or dropped lines. Dropped lines are also an alert (2026-12-05): warn
+`journal: N entries dropped (buffer full)`, key `journal:dropped` (a burst of log lines
+can be cover; kernel / audit entries have a buffer of their own, core/journal.py).
 
 - Row = group: who (auid) > as (euid), exe, normalized argv[1:] (secrets, UUIDs, IPs, hex
   ids, numbers -> placeholders). Max 200 groups, least recent dropped.
@@ -116,6 +118,13 @@ service, result, tty. Full width, below the commands box. Newest first. Title:
   polkit-agent-helper-1 -> polkit, pkexec, login, sshd, else its name), result.
   Max 200 rows, least recent dropped. Detail: why, first, exe, ran as (uid), pid,
   tty seen.
+- Who wrote a sudo alert line (2026-12-05): SYSLOG_IDENTIFIER and PRIORITY are what the
+  sender says (`logger -t sudo -p auth.alert ...` works for any user). journald's `_EXE`
+  (from /proc, no client sets it) decides: `/usr/bin/sudo` = as below; another program
+  = result `forged`, warn, an alert (`forged sudo line from <exe>`); no `_EXE` (process
+  gone before journald read it: host 2 of 3638 sudo lines in a month) = shown, warn at
+  most, why `program not confirmed`. `_UID` cannot decide: sudo logs with the caller's
+  real uid (host: 1000+ for 3286 of 3638).
 - Results: `ok`, `failed` (USER_AUTH res); `locked` (2207); `lock reset` (1102); sudo
   policy: `not in sudoers`, `not allowed`, `not on host`. Other sudo alert reasons: the
   reason, warn. `N incorrect password attempts`: left out (its USER_AUTH failures are
@@ -228,7 +237,7 @@ from, what. Full width, below the kernel box. Newest first. Title:
 
 | from | row = group | what |
 |---|---|---|
-| SYSLOG_IDENTIFIER (else _COMM, unit), `(own)` for sectop | identifier + PRIORITY + normalized message (quoted names, UUIDs, IPs, hex, numbers) | newest line |
+| SYSLOG_IDENTIFIER (else _COMM, unit), `(own)` for sectop's units | identifier + PRIORITY + normalized message (quoted names, UUIDs, IPs, hex, numbers) | newest line |
 | `audit <key>` | key + exe + file (mkstemp suffix `.XXXXXX` folded); no PATH record (af-alg socket rule): key + exe + syscall + result | `<exe name> <file>`, `<exe name> socket failed EAFNOSUPPORT` |
 | `selinux` | op + invalid context type | `setxattr invalid context <type>` |
 
@@ -263,8 +272,9 @@ from, what. Full width, below the kernel box. Newest first. Title:
 - Detail: why, first, last 3 distinct lines, priority, unit (`session-#.scope` for
   sudo / login scopes), user unit; audit: exe, file, login, syscall (name for socket)
   ok / failed, result (`failed <errno>`, when failed), pid, cmdline; `noise key security/log:<12 hex>`; noise reason when one matches.
-- Own entries: sectop.service, sectop-net.service, sectop-whois@*.service or
-  SYSLOG_IDENTIFIER sectop, sectop-collector, sectop-net: `<id> (own)`, never dropped.
+- Own entries: sectop.service, sectop-net.service, sectop-whois@*.service, by journald's
+  `_SYSTEMD_UNIT` only: `<id> (own)`, never dropped. Not by SYSLOG_IDENTIFIER since
+  2026-12-05: any program could name itself sectop (host: 0 such lines in a month).
 - Noise (`/etc/sectop/noise.toml`, read once in init, same list as the alert engine): an
   entry whose match fits `security/log:<id>` (copy the noise key from the detail) marks
   the row dim with the reason in the detail; the row stays and counts. Expired entries

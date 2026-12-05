@@ -99,7 +99,8 @@ class Core:
         """collect()'s ctx. Journal entries are handed over once (also if collect fails)."""
         if self.journal is None or name not in self.journal.specs:
             return Context()
-        return Context(*self.journal.take(name))
+        entries, up, note = self.journal.take(name)
+        return Context(entries, up, note, getattr(self.journal, "lost", {}).get(name, 0))
 
     def nap(self, seconds: float) -> None:
         """The loop's sleep: reads the journal meanwhile (no full pipe, no lost wakeup)."""

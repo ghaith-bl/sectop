@@ -6,6 +6,13 @@ it without threads (selectors, in the collector loop), gives each entry to the
 modules whose groups match and keeps it in a bounded buffer per module until
 that module's next collect. Modules never start long-lived children; core does.
 
+Two buffers per module (2026-12-05): entries journald itself marks as kernel or audit
+(_TRANSPORT, a trusted field no client can set) and the rest. Any local user can write
+thousands of log lines (logger, one unit each to pass the rate limit); in one shared
+buffer they pushed audit records out (a failed su password, a root command). Each buffer
+drops its own oldest when full; take() gives both back in arrival order and the module
+gets the count of dropped entries (Context.journal_dropped), so a drop is never silent.
+
 Start: --since=@<collector start>, so lines written while the modules ran init()
 are not lost (a module skips what its own start scan already saw). Restart after
 an exit: --after-cursor=<last entry>, never together with -n (journalctl 255
@@ -22,6 +29,7 @@ file maps); bad cursor: exit 1 "Failed to seek to cursor: Invalid argument".
 
 import collections
 import fcntl
+import heapq
 import json
 import os
 import re
@@ -36,7 +44,8 @@ BIN = "/usr/bin/journalctl"
 MAX_GROUPS = 8
 MAX_TERMS = 8            # FIELD=VALUE per group
 MAX_FIELDS = 32
-MAX_ENTRIES = 5000       # buffer per module between two collects (oldest dropped)
+MAX_ENTRIES = 5000       # per buffer per module between two collects (oldest dropped)
+TRUSTED = frozenset({"kernel", "audit"})   # _TRANSPORT values only journald sets
 MAX_LINE = 64 * 1024     # longer JSON line: dropped, counted as bad
 MAX_PUMP = 4 * 1024 * 1024    # bytes read per pump() call
 PIPE_SIZE = 1024 * 1024  # fcntl F_SETPIPE_SZ (pipe-max-size default), fewer wakeups
@@ -176,8 +185,13 @@ class Reader:
         self.delay = 0.0
         self.restart_at = 0.0
         self.why = "not started yet"
-        self.buf = {n: collections.deque(maxlen=MAX_ENTRIES) for n in self.specs}
+        # per module: (kernel / audit entries, the rest), items (arrival number, entry)
+        self.buf = {n: (collections.deque(maxlen=MAX_ENTRIES),
+                        collections.deque(maxlen=MAX_ENTRIES)) for n in self.specs}
+        self.seq = 0
         self.dropped = dict.fromkeys(self.specs, 0)
+        self.dropped_trusted = dict.fromkeys(self.specs, 0)
+        self.lost = dict.fromkeys(self.specs, 0)    # dropped before the last take()
         self.bad = dict.fromkeys(self.specs, 0)
         self.notes = {n: [] for n in self.specs}
 
@@ -368,29 +382,39 @@ class Reader:
         ts = e.get("__REALTIME_TIMESTAMP")
         if isinstance(ts, str) and ts.isdigit():
             self.last_us = int(ts)
+        trusted = bool(TRUSTED.intersection(values(e.get("_TRANSPORT"))))
+        self.seq += 1
         for name, want in self.want.items():
             if matches(e, want):
-                q = self.buf[name]
+                q = self.buf[name][0 if trusted else 1]
                 if len(q) == q.maxlen:
                     self.dropped[name] += 1
-                q.append(e)
+                    if trusted:
+                        self.dropped_trusted[name] += 1
+                q.append((self.seq, e))
 
     # --- modules ----------------------------------------------------------
 
     def take(self, name: str) -> tuple:
-        """-> (entries since the last take, up, note). note "" = nothing went wrong."""
-        q = self.buf[name]
-        entries = tuple(q)
-        q.clear()
+        """-> (entries since the last take, up, note). note "" = nothing went wrong.
+        self.lost[name] = entries dropped since the take before (Context.journal_dropped)."""
+        first, rest = self.buf[name]
+        entries = tuple(e for _, e in heapq.merge(first, rest, key=lambda x: x[0]))
+        first.clear()
+        rest.clear()
         notes = [n for n in self.notes[name] if self.up or n != self.why]
+        self.lost[name] = self.dropped[name]
         if self.dropped[name]:
-            notes.append(f"{self.dropped[name]} entries dropped (buffer full)")
+            kept = (f", {self.dropped_trusted[name]} of them kernel / audit"
+                    if self.dropped_trusted[name] else "")
+            notes.append(f"{self.dropped[name]} entries dropped (buffer full{kept})")
         if self.bad[name]:
             notes.append(f"{self.bad[name]} bad line(s)")
         if not self.up:
             left = max(0, self.restart_at - self.clock())
             notes.append(f"{self.why or 'down'}, restart in {left:.0f} s")
         self.notes[name], self.dropped[name], self.bad[name] = [], 0, 0
+        self.dropped_trusted[name] = 0
         seen = set()
         note = "; ".join(n for n in notes if not (n in seen or seen.add(n)))
         return entries, self.up, note

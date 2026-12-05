@@ -198,7 +198,33 @@ class TestFeed(unittest.TestCase):
         fw, _, note = self.r.take("fw")
         self.assertEqual(len(fw), journal.MAX_ENTRIES)
         self.assertEqual(fw[0]["__CURSOR"], ent(7)["__CURSOR"])     # oldest dropped
-        self.assertIn("7 entries dropped (buffer full)", note)
+        self.assertIn("7 entries dropped (buffer full, 7 of them kernel / audit)", note)
+        self.assertEqual(self.r.lost["fw"], 7)
+        self.r.take("fw")
+        self.assertEqual(self.r.lost["fw"], 0)                      # per take
+
+    def test_flood_keeps_audit(self):
+        """Any user can write many log lines; they must not push audit records out
+        (2026-12-05: one failed su + 5001 lines lost the su record)."""
+        n = journal.MAX_ENTRIES + 3
+        flood = [ent(10 + i, "syslog", SYSLOG_IDENTIFIER="sudo") for i in range(n)]
+        self.r.feed(lines(ent(1, "audit", _AUDIT_TYPE="1123"), *flood,
+                          ent(9999, "audit", _AUDIT_TYPE="1123")))
+        sec, _, note = self.r.take("sec")
+        audit = [e["__CURSOR"] for e in sec if e["_TRANSPORT"] == "audit"]
+        self.assertEqual(audit, [ent(1)["__CURSOR"], ent(9999)["__CURSOR"]])
+        self.assertEqual(len(sec), journal.MAX_ENTRIES + 2)
+        self.assertEqual(sec[0]["_TRANSPORT"], "audit")             # arrival order kept
+        self.assertEqual(sec[-1]["_TRANSPORT"], "audit")
+        self.assertIn("3 entries dropped (buffer full)", note)
+        self.assertNotIn("kernel / audit", note)
+        self.assertEqual(self.r.lost["sec"], 3)
+
+    def test_transport_is_journald_only(self):
+        """A client cannot set _TRANSPORT (underscore fields are journald's): an entry
+        claiming it in a list still counts by its values, nothing else."""
+        self.r.feed(lines(ent(1, ["syslog"], SYSLOG_IDENTIFIER="sudo")))
+        self.assertEqual(len(self.r.take("sec")[0]), 1)
 
 
 class TestChild(unittest.TestCase):

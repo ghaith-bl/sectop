@@ -57,7 +57,7 @@ JOURNAL = {"groups": [["_TRANSPORT=audit"], ["SYSLOG_IDENTIFIER=sudo", "PRIORITY
            "fields": ["MESSAGE", "_AUDIT_ID", "_AUDIT_TYPE", "_AUDIT_TYPE_NAME",
                       "_AUDIT_LOGINUID", "_PID", "PRIORITY", "_KERNEL_SUBSYSTEM",
                       "_KERNEL_DEVICE", "SYSLOG_IDENTIFIER", "_COMM", "_SYSTEMD_UNIT",
-                      "_SYSTEMD_USER_UNIT", "_SYSTEMD_CGROUP"]}
+                      "_SYSTEMD_USER_UNIT", "_SYSTEMD_CGROUP", "_EXE"]}
 
 ROOT_KEY = "root_cmds"          # hardening audit rules: execve as root after a login
 LAUNCH_KEY = "user_emulation"   # setuid exec: uid != euid (sudo, pkexec, nvidia-modprobe)
@@ -459,6 +459,20 @@ def _checks(st: State, now: float) -> list:
     return list(out.values())
 
 
+def _lost_check(ctx, now: float) -> list:
+    """Entries dropped since the last collect (buffer full): never silent (2026-12-05,
+    a burst of log lines could push audit records out unseen). warn, one event check."""
+    n = getattr(ctx, "journal_dropped", 0)
+    if not n:
+        return []
+    return [{"key": "journal:dropped", "sev": "warn",
+             "title": f"journal: {n} entries dropped (buffer full)",
+             "detail": f"{ctx.journal_note}; more lines between two collects than the "
+                       "buffer holds (5000 kernel / audit + 5000 others): a burst of log "
+                       "lines, maybe to hide something; journalctl has them all",
+             "n": n, "at": now}]
+
+
 def init(cfg: dict) -> State:
     if cfg:
         raise ValueError(f"unknown option(s): {', '.join(sorted(cfg))}")
@@ -502,6 +516,7 @@ def collect(st: State, ctx) -> dict:
     groups = sorted(st.groups.items(), key=lambda kv: -kv[1].last)
     rows = [_row(st, key, g) for key, g in groups]
     title = f"commands {len(rows)}  ({st.runs} root runs since start)"
+    lost = _lost_check(ctx, now)
     items_note = ctx.journal_note if ctx.journal_up else (ctx.journal_note or "follower down")
     if items_note:
         title += f"  (journal: {items_note})"
@@ -526,6 +541,6 @@ def collect(st: State, ctx) -> dict:
         (f"watch {len(st.rules)} rules" if st.watch_file else "no watch list")
     return {"v": 2, "status": "ok", "summary": summary,
             "panels": [panel, apanel, kpanel, lpanel], "events": [],
-            "checks": _checks(st, now) + auth.checks(st.auth, now, WINDOW, st.stamp)
+            "checks": lost + _checks(st, now) + auth.checks(st.auth, now, WINDOW, st.stamp)
             + kernel.checks(st.kernel, now, WINDOW, st.stamp)
             + logs.checks(st.logs, now, WINDOW, st.stamp)}

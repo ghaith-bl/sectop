@@ -71,6 +71,7 @@ class Context:
     journal: tuple = ()          # entries since the last collect (module with JOURNAL)
     journal_up: bool = False     # the follower runs (core/journal.py)
     journal_note: str = ""       # what went wrong since the last collect, "" = nothing
+    journal_dropped: int = 0     # entries dropped since the last collect (buffer full)
 
 
 def worst(*sevs: str) -> str:

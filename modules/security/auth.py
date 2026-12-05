@@ -10,6 +10,12 @@ Who tried to get in, from the same journal entries as the commands box:
 - sudo syslog PRIORITY 1 (alert): the policy said no (user NOT in sudoers, command not
   allowed, user NOT authorized on host). Login from journald's _AUDIT_LOGINUID.
   `N incorrect password attempts` is left out: its USER_AUTH failures are rows already.
+  Who wrote the line (2026-12-05): SYSLOG_IDENTIFIER and PRIORITY are the sender's own
+  words (`logger -t sudo -p auth.alert ...` from any user); journald's _EXE (from /proc,
+  no client can set it) decides. /usr/bin/sudo = as above. Another program = row
+  "forged", warn + alert: something wrote as sudo. No _EXE (the process was gone before
+  journald read /proc: 2 of 3638 sudo lines on the host in a month) = shown, warn at most,
+  "program not confirmed". _UID is no help: sudo logs with the caller's real uid.
 
 Host fixtures 2026-10-25 (tests/fixtures/security: unlock-fail, su-fail, not-sudoers,
 faillock): a locked account still prompts (pam_faillock preauth silent) and every try
@@ -39,6 +45,7 @@ POLICY = {"user NOT in sudoers": "not in sudoers", "command not allowed": "not a
           "user NOT authorized on host": "not on host"}
 TRIES_RE = re.compile(r"\d+ incorrect password attempts?")
 SAFE_RE = re.compile(r"[^A-Za-z0-9_.@%+-]")
+SUDO_EXE = "/usr/bin/sudo"
 MAX_ROWS = 200
 MAX_CHECKS = 50
 COLUMNS = ["last", "n", "login>user", "service", "result", "tty"]
@@ -128,10 +135,27 @@ def audit_event(a: Auth, ev, ts: float, name, prog=_none) -> None:
              name(ev.get("uid")), p)
 
 
+def _one(v) -> str:
+    """A journald field: its value, the first of a list, "" otherwise."""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, list) and v and isinstance(v[0], str):
+        return v[0]
+    return ""
+
+
 def sudo_alert(a: Auth, entry: dict, ts: float, name, prog=_none) -> None:
-    """sudo syslog line with PRIORITY 1: `<user> : <reason> ; TTY=.. ; PWD=.. ; ...`."""
+    """sudo syslog line with PRIORITY 1: `<user> : <reason> ; TTY=.. ; PWD=.. ; ...`.
+    Who wrote it: journald's _EXE (module doc)."""
     msg = entry.get("MESSAGE")
     if not isinstance(msg, str):
+        return
+    exe, pid = _one(entry.get("_EXE")), _one(entry.get("_PID"))
+    login = name(entry.get("_AUDIT_LOGINUID"))
+    if exe and exe != SUDO_EXE:
+        _add(a, login, "?", "sudo", "forged", ts, "warn",
+             f"a program wrote a line as sudo (alert level): {exe}; not sudo's own line",
+             "-", exe, pid, prog=prog(pid, ts))
         return
     head, *rest = msg.strip().split(" ; ")
     user, sep, reason = head.partition(" : ")
@@ -140,11 +164,11 @@ def sudo_alert(a: Auth, entry: dict, ts: float, name, prog=_none) -> None:
     reason = reason.strip()
     kv = dict(p.partition("=")[::2] for p in rest)
     result = POLICY.get(reason)
-    sev = "crit" if result else "warn"
-    _add(a, name(entry.get("_AUDIT_LOGINUID")), user.strip() or "?", "sudo",
-         result or reason[:40], ts, sev, f"sudo: {reason}", _tty(kv.get("TTY")),
-         "/usr/bin/sudo", str(entry.get("_PID") or ""),
-         prog=prog(str(entry.get("_PID") or ""), ts))
+    sev, why = ("crit" if result else "warn"), f"sudo: {reason}"
+    if not exe:
+        sev, why = "warn", why + " (program not confirmed: no _EXE, the process was gone)"
+    _add(a, login, user.strip() or "?", "sudo", result or reason[:40], ts, sev, why,
+         _tty(kv.get("TTY")), exe or "?", pid, prog=prog(pid, ts))
 
 
 def rows(a: Auth, stamp) -> list:
@@ -168,11 +192,12 @@ def _safe(s: str) -> str:
 
 
 def checks(a: Auth, now: float, window: float, stamp) -> list:
-    """crit rows with new lines since the last report, last one under `window` old ->
-    one event check each, at = the newest line."""
+    """crit rows (and warn rows of forged sudo lines) with new lines since the last
+    report, last one under `window` old -> one event check each, at = the newest line."""
     out = []
     hot = sorted((r for r in a.rows.values()
-                  if r.sev == "crit" and r.n > r.reported and now - r.last <= window),
+                  if (r.sev == "crit" or r.result == "forged") and r.n > r.reported
+                  and now - r.last <= window),
                  key=lambda r: -r.last)[:MAX_CHECKS]
     for r in hot:
         key = "auth:" + ":".join(_safe(x) for x in (r.service, r.result, r.login, r.user))
@@ -180,11 +205,13 @@ def checks(a: Auth, now: float, window: float, stamp) -> list:
             key = "auth:" + hashlib.sha256(key.encode()).hexdigest()[:12]
         if r.result == "locked":
             title = f"account locked: {r.user} ({r.service})"
+        elif r.result == "forged":
+            title = f"forged sudo line from {r.exe}"
         elif r.service == "su":
             title = f"su by {r.login} to {r.user}: {r.result}"
         else:
             title = f"{r.service} refused: {r.user} {r.result}"
-        out.append({"key": key, "sev": "crit", "title": title[:160],
+        out.append({"key": key, "sev": r.sev, "title": title[:160],
                     "detail": f"{r.login}>{r.user} tty {r.tty}, last {stamp(r.last)}, "
                               f"{r.why}", "n": r.n - r.reported, "at": r.last})
         r.reported = r.n
