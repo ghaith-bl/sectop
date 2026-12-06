@@ -12,11 +12,11 @@ Boxes:
   own severity, its type (category / local kind), signature, from, to.
 - eve: the newest alert lines (any age), newest first.
 - ids key: what the colours mean and what the ET rule groups are. Not a box on the
-  screen (2026-11-28, Ghaith: the severity column already shows each row's colour): a
+  screen (2026-11-28: the severity column already shows each row's colour): a
   panel with width "help", shown in the help (?); each ids row's detail has one line
   pointing there.
 
-Colour (decision 2026-11-27, Ghaith): the hardening's own rules by kind (leak, scan =
+Colour (decision 2026-11-27): the hardening's own rules by kind (leak, scan =
 red; probe, vm_lan, vm_probe = yellow). ET Open: red = signature_severity Critical, or
 priority 1 not marked low; white (info, row only, no alert) = marked Informational /
 Minor AND not a dangerous type AND not priority 1; yellow = a dangerous type (malware,

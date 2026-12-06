@@ -1,5 +1,5 @@
-"""What LAN devices say to everyone: parsers for broadcast / multicast frames (step L1,
-2026-11-30). Used by sectop-lanwatch.service (core/lanwatch.py). docs/modules/lan.md
+"""What LAN devices say to everyone: parsers for broadcast / multicast frames
+(2026-11-30). Used by sectop-lanwatch.service (core/lanwatch.py). docs/modules/lan.md
 
 Pure: bytes in, a Seen (or None) out. No socket, no file, no clock.
 
@@ -601,7 +601,7 @@ def parse_icmp6(s: Seen, src6: str, d: bytes):
 # --- a whole frame ------------------------------------------------------------------------
 
 # other traffic sent to everyone (a group address): the sender is a device too, even when
-# its protocol is not one of the above (step L1 fix, 2026-11-30: a TV that only sends IGMP
+# its protocol is not one of the above (2026-11-30: a TV that only sends IGMP
 # reports or a vendor's UDP discovery port). Kept: who, its address, a short tag.
 ETHERTYPES = {0x88CC: "lldp", 0x893A: "ieee1905 (mesh / easymesh)", 0x888E: "eapol",
               0x88E1: "homeplug av", 0x8912: "homeplug", 0x8899: "realtek rrcp",

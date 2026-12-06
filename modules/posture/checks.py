@@ -926,7 +926,7 @@ def k_audit_rules(c, cx: Cx) -> Res:
     return res
 
 
-# --- audit-rules.service and auditd's own lines (review 2026-11-17, L-2 / L-4) ------
+# --- audit-rules.service and auditd's own lines (review 2026-11-17) ------
 # The units' own journal lines this boot (_SYSTEMD_UNIT: set by journald, a process
 # outside the unit cannot fake it). sectop has the journal group, no root needed.
 
@@ -1050,7 +1050,7 @@ def _mib(n: int) -> str:
 
 def k_setuid_known(c, cx: Cx) -> Res:
     """Every setuid / setgid file under /usr is on my list of seen programs (review
-    2026-11-22, with L-1). silverblue-privacy-hardening writes an audit rule for a new one
+    2026-11-22). silverblue-privacy-hardening writes an audit rule for a new one
     at the next boot by itself, so the audit-rules row stays green: this row stays yellow
     until I accept it (install.sh --setuid-accept). A program that left: detail only."""
     src = f"{c.path}, setuid / setgid files under {SETUID_ROOT}"
@@ -1240,8 +1240,8 @@ HOME_ACCEPT = "sudo ./install.sh --home-accept (the admin's sectop clone)"
 
 
 def k_home_watch(c, cx: Cx) -> Res:
-    """The start places in the desktop user's home as the admin accepted them (step 8b2,
-    2026-11-23): a new, changed or gone entry, a place that became unreadable (ACL taken
+    """The start places in the desktop user's home as the admin accepted them
+    (2026-11-23): a new, changed or gone entry, a place that became unreadable (ACL taken
     away), or no fresh report: fail (sev warn: yellow) until it is back or accepted. The
     report comes from sectop-home, never from the desktop user."""
     src = f"{c.path} + {homed.RUN_DIR}/<user>/{homed.FILE}"

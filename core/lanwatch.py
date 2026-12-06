@@ -1,4 +1,4 @@
-"""sectop lan listener: sectop-lanwatch.service (step L1, 2026-11-30). docs/modules/lan.md
+"""sectop lan listener: sectop-lanwatch.service (2026-11-30). docs/modules/lan.md
 
 What: the devices on the LAN, from what they say to everyone (passive discovery, NIST SP
 800-115 section 4: the precedent is arpwatch / passive asset discovery). Listen only:
@@ -19,7 +19,7 @@ How:
 - each frame: core/lanparse.py (headers + names only, no payload kept)
 - per network (uplink device, router address, subnet, Wi-Fi name in memory only): a
   device list keyed by MAC, since this network came up; the answer-side counters for the
-  detection rules (step L3, core/lanrules.py): ARP (an address with two MACs, a MAC with
+  detection rules (core/lanrules.py): ARP (an address with two MACs, a MAC with
   many addresses, gratuitous ARP bursts, ARP sender != frame sender), DHCP servers and DISCOVER rates, who answers which names
   (mDNS / LLMNR / NBNS), IPv6 router advertisements
 - every INTERVAL s (when something changed, else every ALIVE s):
@@ -27,7 +27,7 @@ How:
   (core/statefile.py). The collector reads it through group sectop-feed.
 
 Privacy: the MACs and names of devices on my own LAN, kept on this machine only (tmpfs,
-gone at reboot): Ghaith 2026-11-29, MAC shown in sectop's device detail. No Wi-Fi name
+gone at reboot): decided 2026-11-29, MAC shown in sectop's device detail. No Wi-Fi name
 in the file. Nothing is written to disk.
 
 Who: system user sectop-lanwatch, group sectop-feed, CAP_NET_RAW only (ambient, bounding

@@ -1,6 +1,6 @@
 """system: screen 3, the system box (docs/architecture.md, Processes screen).
 
-Step 2 of the screen 3 plan. One row per metric: cpu, load, memory, swap, pressure
+One row per metric: cpu, load, memory, swap, pressure
 (cpu, memory, io), io per whole disk, free space of /var and /boot, one row per
 temperature sensor. Columns: metric, now, peak (highest of the last 60 reads = 5 min),
 limit (size, 100 %, cpus, crit), info. Numbers only (2026-10-27: no bars). Files only

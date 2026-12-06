@@ -1,4 +1,4 @@
-"""sectop home watch: sectop-home@<user>.service (step 8b2, 2026-11-23).
+"""sectop home watch: sectop-home@<user>.service (2026-11-23).
 
 What: the places in the desktop user's home where a program can set itself to run again
 (autostart, user units, shell start files, PATH dirs, D-Bus services, ...): every entry's

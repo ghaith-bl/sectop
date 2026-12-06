@@ -1,4 +1,4 @@
-"""LAN attack rules (step L3, 2026-11-30): what the lan listener counted -> signs of an
+"""LAN attack rules (2026-11-30): what the lan listener counted -> signs of an
 attack on this network. docs/modules/lan.md (Rules).
 
 Red = act now (an attack technique is plainly at work), yellow = look at it (unusual, can

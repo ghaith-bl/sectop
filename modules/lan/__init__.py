@@ -1,6 +1,6 @@
 """lan: the network this laptop is on, on screen 1 (firewall). docs/modules/lan.md
 
-Step 11b2a (2026-11-27; design 2026-11-24): two of the four red alerts Ghaith asked for.
+2026-11-27 (design 2026-11-24): two of the four red alerts asked for.
 - Router MAC (ARP spoofing, a fake router): per network, the router's MAC compared with
   the routers accepted for that network (`sudo ./install.sh --lan-accept`). A network
   not accepted yet: compared with the first MAC seen for it since sectop started (trust
@@ -12,7 +12,7 @@ Step 11b2a (2026-11-27; design 2026-11-24): two of the four red alerts Ghaith as
   sectop-ids (core/idsd.py, the summary's dhcp part). On the uplink only answers since
   this network came up count (minus 60 s: the answer that brought it up comes first).
 
-Port scan results (step 11b2b-2, 2026-11-29): the last `tools/lan-scan.py --ports` of
+Port scan results: the last `tools/lan-scan.py --ports` of
 this network (hardening repo), from /var/lib/lan-scan/summary.json (root:sectop 0640, no
 MAC): row "port scan" in the lan box and the ports box, one row per device, enter =
 open ports, OS guess, what changed since the scan before, risky services with what to
@@ -20,27 +20,27 @@ do. The network is matched by the router's address and a tag of its MAC (SHA-256
 fixed prefix + the MAC from the ARP table). A high-risk service = yellow (worth fixing),
 no alert: the scan is a snapshot the owner runs, not a live event.
 
-Devices (step L2, 2026-11-30): the devices sectop-lanwatch.service sees on this network
+Devices (2026-11-30): the devices sectop-lanwatch.service sees on this network
 (core/lanwatch.py: what they broadcast), from /run/sectop-lanwatch/devices.json (core/
 landev.py checks every field): row "devices" in the lan box and the devices box, enter =
 MAC, addresses, names, model, how seen, its port scan, the scan commands for its address.
 My devices per network: /etc/sectop/lan-devices.txt (ids only, root:sectop 0640,
 `sudo ./install.sh --lan-devices-accept`): a device not in it on a network that has a
-list = yellow (new; step L3: one alert per network). MACs only in the devices box (local,
-Ghaith 2026-11-29); never the router's MAC elsewhere, never a Wi-Fi name.
+list = yellow (new; one alert per network). MACs only in the devices box (local,
+decided 2026-11-29); never the router's MAC elsewhere, never a Wi-Fi name.
 
-The router's own list (step R4, 2026-12-02): the devices the router lists as connected
+The router's own list (2026-12-02): the devices the router lists as connected
 when the hardening repo's `tools/lan-scan.py --router-tool` last ran on this network,
 from /var/lib/lan-scan/router-devices.json (root:sectop 0640, core/landev.py checks every
 field): row "router list" in the lan box (shown once the file exists). Merged into the
 devices box by MAC: the name set on the router comes first, "router" in the how column,
 the router's line (name, link, Wi-Fi network letter) in the detail. A device only the
 router lists (quiet, or on another Wi-Fi of the same router) gets its own row, and on a
-network with my devices list it is NEW like any other device (Ghaith 2026-12-02). The
+network with my devices list it is NEW like any other device (2026-12-02). The
 router's count of devices it remembers but that are not connected: a number only. The
-MAC is a column of the devices box and in its detail (Ghaith 2026-12-02: local devices).
+MAC is a column of the devices box and in its detail (2026-12-02: local devices).
 
-Attack rules (step L3, 2026-11-30): core/lanrules.py turns the listener's counters into
+Attack rules (2026-11-30): core/lanrules.py turns the listener's counters into
 signs of an attack (MITRE ATT&CK mapped): ARP spoofing of the router or of a device, a
 DHCP server that is not the router, DHCP starvation, name poisoning (Responder-type),
 rogue IPv6 router adverts, a flood of MACs; here also new devices on a network with my
@@ -471,7 +471,7 @@ def port_rows(devs: list, stamp) -> list:
     return rows
 
 
-# --- devices (step L2) ----------------------------------------------------------------------
+# --- devices ----------------------------------------------------------------------
 
 def _in(ip: str, net) -> bool:
     return net is not None and ipaddress.IPv4Address(ip) in net
@@ -804,7 +804,7 @@ def _rule_detail(rule: str, what: str, sev: str, lines, alert: bool) -> list:
 
 
 def rule_rows(st: State, key: bytes, nid: str, parts: tuple, scan_devs: list) -> tuple:
-    """The rules box rows + the checks of the rules (step L3). -> (rows, checks)."""
+    """The rules box rows + the checks of the rules. -> (rows, checks)."""
     findings, ids_found, new_ids, has_list = parts
     id8 = nid[:8]
     rows, checks, live = [], [], set()
@@ -871,7 +871,7 @@ def rule_rows(st: State, key: bytes, nid: str, parts: tuple, scan_devs: list) ->
 
 
 def rules_detail(rule_panel: list, watched: bool, router_known: bool) -> list:
-    """The attack rules item's detail (enter on the row, like hostfw's rules item; Ghaith
+    """The attack rules item's detail (enter on the row, like hostfw's rules item;
     2026-12-01): every rule, its state now, why it exists and what to check."""
     hits = {}
     for r in rule_panel:

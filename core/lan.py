@@ -1,4 +1,4 @@
-"""The network this laptop is on: router, ARP table, own addresses (step 11b2a, 2026-11-27).
+"""The network this laptop is on: router, ARP table, own addresses (2026-11-27).
 
 Read only: three files in /proc and one netlink question to the kernel. No command, no
 packet on the network, no capability. Used by the lan box (modules/lan, the collector,

@@ -18,7 +18,7 @@ Tests: tests/test_ids.py (real eve lines in tests/fixtures/ids/eve-local-rules.j
 - Every alert line is counted: no `limit` / `threshold` inside Suricata for this, and
   eve.json stays as Suricata wrote it (NIST SP 800-53 AU-7 b: reduction never alters the
   original records; SP 800-92 event aggregation: one entry with its count). Decision
-  2026-11-27 (Ghaith): one alert per rule + source per hour, with the count.
+  2026-11-27: one alert per rule + source per hour, with the count.
 - Counts per rule (sid) + source address in clock-hour buckets: `24 h` = the last 24 clock
   hours, `hour` = since hh:00. At start: yesterday's file (`eve.json.1`, logrotate
   `delaycompress`) and today's from their start (max 64 MiB each), so a restart keeps the

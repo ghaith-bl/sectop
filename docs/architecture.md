@@ -670,7 +670,7 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
   type test). `RestrictAddressFamilies=AF_PACKET AF_NETLINK` + `IPAddressDeny=any`: it
   cannot open an IP socket. Parsing of hostile frames happens in this process only, with
   every length checked (core/lanparse.py); the collector validates its file again. MACs
-  of devices stay on this machine, in /run (Ghaith 2026-11-29: shown in the device
+  of devices stay on this machine, in /run (2026-11-29: shown in the device
   detail); no Wi-Fi name in the file.
 - Output: `RuntimeDirectory=sectop`, mode 0750 -> `/run/sectop/state.json` (write +
   rename). The admin in group `sectop`, read only. File, not socket: one-way, less code.

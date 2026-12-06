@@ -121,7 +121,7 @@ accepted; the router's client list shows and blocks it.
 | a device not in my list, on a network that has a list | yellow row `NEW`, lan row `N NEW` yellow, header `N NEW`; one yellow alert per network `new_device:<id8>` (count = devices new since the last collect) |
 | no list for this network | `seen`, info hint with the accept command |
 | a device with the router's address that is not the router's MAC | `claims router` (never `router`); the accept lists it as `CLAIMS the router's address: not the router, do not accept` |
-| a device only the router's own list has (quiet, or on another Wi-Fi of the router) | its own row: how `router`, last = the time of that list; `NEW` on a network with a list, like any other device (Ghaith 2026-12-02) |
+| a device only the router's own list has (quiet, or on another Wi-Fi of the router) | its own row: how `router`, last = the time of that list; `NEW` on a network with a list, like any other device (2026-12-02) |
 | a device whose IPv4 is outside this subnet | `other net`: another network (a guest Wi-Fi) whose broadcasts reach this one; no scan from here |
 
 ## Boxes

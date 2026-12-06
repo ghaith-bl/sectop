@@ -1,5 +1,5 @@
 """My devices on the LAN: the lan listener's list read and checked, device ids, the list
-of my devices per network, and its accept (step L2, 2026-11-30). docs/modules/lan.md
+of my devices per network, and its accept (2026-11-30). docs/modules/lan.md
 
 - /run/sectop-lanwatch/devices.json: written by sectop-lanwatch.service (core/lanwatch.py),
   a less trusted process that parses frames from any device on the LAN. Read with the
@@ -155,7 +155,7 @@ def check_devices(doc) -> Devices:
     good = [x for x in (check_device(d) for d in devs[:MAX_DEVICES]) if x]
     out.dropped = min(len(devs), MAX_DEVICES) - len(good)
     out.devices = good
-    out.rules = lanrules.check_rules(doc.get("rules"))     # step L3: bad parts dropped
+    out.rules = lanrules.check_rules(doc.get("rules"))     # bad parts dropped
     return out
 
 

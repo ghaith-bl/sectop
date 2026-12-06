@@ -1,4 +1,4 @@
-"""Step L2: the lan listener's list in the lan box and the devices box (modules/lan,
+"""The lan listener's list in the lan box and the devices box (modules/lan,
 core/landev.py), my devices list and its accept."""
 
 import json
@@ -135,7 +135,7 @@ class DevicesBoxTest(unittest.TestCase):
         self.assertEqual(rs[GW]["cells"][6], "router")
         self.assertEqual(rs[GUEST]["cells"][6], "NEW, other net")
         self.assertEqual(snap["status"], "warn")
-        # step L3: one yellow alert per network with NEW devices, n = the new ones
+        # one yellow alert per network with NEW devices, n = the new ones
         self.assertEqual([(c["key"][:11], c["sev"], c["n"]) for c in snap["checks"]],
                          [("new_device:", "warn", 2)])
         self.assertEqual(r.collect()["checks"][0]["n"], 0)    # the same ones: nothing new
@@ -421,7 +421,7 @@ class AcceptDevicesTest(unittest.TestCase):
         self.assertTrue(any("router list not used" in x for x in self.lines), self.lines)
 
     def test_router_impostor_marked(self):
-        """step L3: a device that claims the router's address is not shown as the router."""
+        """a device that claims the router's address is not shown as the router."""
         self.write_key()
         fake = arp("00:00:02:00:00:0b", 2, "00:00:02:00:00:0b", GW, "ff:ff:ff:ff:ff:ff", GW)
         doc = lanwatch.make_doc(self.now, T0 - 200, UP, inventory(self.now, extra=[fake]), "",

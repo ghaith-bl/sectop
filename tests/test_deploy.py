@@ -161,7 +161,7 @@ class TestUnits(unittest.TestCase):
                              ("on-failure", "5s", "5", "5min"), name)
 
     def test_home_watch(self):
-        """sectop-home@<user>.service (step 8b2): system user sectop-home, never the
+        """sectop-home@<user>.service: system user sectop-home, never the
         desktop user (%i is only the argument), group sectop-feed, no network."""
         h = svc("sectop-home@.service")
         self.assertEqual((h["User"], h["Group"], h["RuntimeDirectory"],
@@ -177,7 +177,7 @@ class TestUnits(unittest.TestCase):
             self.assertNotIn(k, h)                            # no mounton (lessons)
 
     def test_ids_summary_unit(self):
-        """sectop-ids.service (step 11b1): system user sectop-ids, group sectop-feed, reads
+        """sectop-ids.service: system user sectop-ids, group sectop-feed, reads
         eve.json through group suricata (read only), no network; the collector is not in
         group suricata."""
         h = svc("sectop-ids.service")
@@ -196,7 +196,7 @@ class TestUnits(unittest.TestCase):
         self.assertEqual(before, ["sectop.service"])
 
     def test_lan_listener_unit(self):
-        """sectop-lanwatch.service (step L1): system user sectop-lanwatch, group sectop-feed,
+        """sectop-lanwatch.service: system user sectop-lanwatch, group sectop-feed,
         CAP_NET_RAW only; a packet socket and netlink (the Wi-Fi name), never an IP socket
         (receive only); host network namespace (the uplink); tmpfs output only."""
         h = svc("sectop-lanwatch.service")
@@ -327,7 +327,7 @@ class TestInstallScript(unittest.TestCase):
             self.assertEqual(kept("admin", "Bad*Name"), "")
 
     def test_lan_accept(self):
-        """--lan-accept (step 11b2a): root-owned code asks, both files relabeled, the usage
+        """--lan-accept: root-owned code asks, both files relabeled, the usage
         line names it."""
         with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
             text = f.read()
@@ -338,7 +338,7 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn("| --lan-accept | --lan-devices-accept]", text)
 
     def test_lan_devices_accept(self):
-        """--lan-devices-accept (step L2): root-owned code asks, the list relabeled."""
+        """--lan-devices-accept: root-owned code asks, the list relabeled."""
         with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
             text = f.read()
         start = text.index("lan_devices_accept() {")
@@ -455,7 +455,7 @@ class TestInstallScript(unittest.TestCase):
         self.assertEqual(sorted(line[len("UNITS=("):-1].split()), units)
 
     def test_ids_helper_only_with_group_suricata(self):
-        """install.sh (step 11b1): sectop-ids.service enabled + started only when group
+        """install.sh: sectop-ids.service enabled + started only when group
         suricata exists, else stopped + disabled; the drop-in an older install wrote (the
         collector in group suricata, 2026-11-25) is removed; --remove removes it too."""
         with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:

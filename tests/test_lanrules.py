@@ -1,4 +1,4 @@
-"""Step L3: the LAN attack rules (core/lanrules.py) on their own, then in the lan module
+"""The LAN attack rules (core/lanrules.py) on their own, then in the lan module
 (rules box, device signs, checks) from real listener frames."""
 
 import json
@@ -336,7 +336,7 @@ class ModuleTest(unittest.TestCase):
         snap = r.collect()
         self.assertEqual(items(snap)["attack rules"],
                          (f"{len(R.RULES) - 1} watched, none hit (enter: the list)", "ok"))
-        # enter on the row: every rule, its state, why + check (Ghaith 2026-12-01)
+        # enter on the row: every rule, its state, why + check (2026-12-01)
         it = next(x for x in panel(snap, "lan")["items"] if x["k"] == "attack rules")
         d = it["detail"]
         self.assertLessEqual(len(d), module.MAX_DETAIL)

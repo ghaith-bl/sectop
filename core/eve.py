@@ -1,4 +1,4 @@
-"""Suricata eve.json: follow the file, parse alert and DHCP lines (step 11b1 / 11b2a).
+"""Suricata eve.json: follow the file, parse alert and DHCP lines.
 
 Used by the ids summary helper (core/idsd.py, sectop-ids.service), the only part of sectop
 that opens eve.json. The collector reads the helper's summary, never eve.json
@@ -11,7 +11,7 @@ boundary). At most `budget` bytes per read; lines over LINE_MAX are skipped. Ale
 comes from rules (ET Open, local), never from a packet: the eve config has no payload /
 app-layer metadata (hardening ids/suricata.yaml).
 
-DHCP lines (step 11b2a, for the lan box's rogue DHCP check): only who answered, where and
+DHCP lines (for the lan box's rogue DHCP check): only who answered, where and
 when: the server's address (src_ip: Suricata writes a DHCP record in packet direction),
 the interface (in_iface), the message type. The client's MAC, address, name and id in
 the same line are never read.

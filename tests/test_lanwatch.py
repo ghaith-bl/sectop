@@ -296,7 +296,7 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(inv.doc_rules(T0 + 3700)["garp"], [])  # older than an hour
 
     def test_claims_one_mac_many_addresses(self):
-        """step L3: a MAC with 2+ addresses in the last hour (core/lanrules.py arp_claims)."""
+        """a MAC with 2+ addresses in the last hour (core/lanrules.py arp_claims)."""
         inv = self.inv()
         feed(inv, arp(A, 1, A, TV, "00:00:00:00:00:00", GW))
         for k, ip in enumerate(("192.168.8.50", "192.168.8.51")):

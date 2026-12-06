@@ -1,4 +1,4 @@
-"""sectop ids summary: sectop-ids.service (step 11b1, 2026-11-27).
+"""sectop ids summary: sectop-ids.service (2026-11-27).
 
 What: Suricata's alerts counted, every line of eve.json, no sampling and no limit inside
 Suricata (NIST SP 800-53 AU-7 b: the reduction never alters the original records; SP
@@ -11,7 +11,7 @@ uncompressed by logrotate delaycompress) and today's file from their start (max
 START_BYTES each), so a restart keeps exact 24 h counts. Then followed live
 (core/eve.py). Plus the newest TAIL alert lines and a count of the other event types.
 
-DHCP answers (step 11b2a, for the lan box's rogue DHCP check): per interface + server
+DHCP answers (for the lan box's rogue DHCP check): per interface + server
 address, the same hour buckets, the message types; nothing about the client.
 
 Who: system user sectop-ids, group sectop-feed (unit Group=), supplementary group

@@ -5,12 +5,13 @@ traffic per program, root commands, logins, kernel events, logs, and whether my
 hardening baseline still holds. Like btop, but for security. Python 3 stdlib only
 (curses, tomllib), no third-party packages, nothing runs as root.
 
-> **Status: built for one machine.** It reads what
+> **Status: built for one machine, not production ready.** It reads what
 > [silverblue-privacy-hardening](https://github.com/ghaith-bl/silverblue-privacy-hardening) sets
 > up on my laptop: its audit rule keys, its nftables table `hostfw`, its posture
 > baseline, Mullvad VPN. On another host many boxes stay empty and many posture checks
 > fail. Other distros, no VPN, no hostfw: not supported (maybe later). Read-only: it changes nothing
-> on the host. No warranty (GPL-3.0, sections 15-16).
+> on the host. A local monitor: root can stop it ([Known limits](#known-limits)). No
+> warranty (GPL-3.0, sections 15-16). Security issues: [SECURITY.md](SECURITY.md).
 
 ## Screenshots
 
@@ -68,6 +69,22 @@ columns, the admin's login name.
 - Read-only: no blocking, no killing, no unit stops (planned last, behind polkit)
 - Secrets in command lines masked; public IPs masked until key m
 - Details: docs/architecture.md (Privilege split), docs/install.md
+
+## Known limits
+
+- Root beats it: sectop watches this machine from this machine. Root can stop its
+  services, change its code in /usr/local/lib/sectop (AIDE of silverblue-privacy-hardening
+  shows the change, if root leaves AIDE alone) or feed it false data. A stopped or stuck
+  collector shows as "no update" in the UI
+- Logs stay on this disk: no sealed journal, no log server off the host
+- A flood of audit records (for example many setuid runs in a loop) can fill the
+  kernel's audit backlog: records past it are lost, the kernel's `audit_lost` lines show
+  in the kernel box. More journal lines between two collects than sectop's buffer holds
+  (5000 kernel / audit + 5000 others): a warn row, never silent
+- whois (key w) sends the address to a public RDAP server through the tunnel, only when
+  asked
+- Tested on one machine with silverblue-privacy-hardening; not tested end to end in a VM
+  yet (0.2.2)
 
 ## Design
 
@@ -162,10 +179,32 @@ terminal, else the 8 basic colors.
 - `z`: the focused box alone on the screen (all rows, wide columns); `z` / `Esc` back.
 - `?` (help): the keys, then what the ids colours, counts and rule groups mean.
 
+## Verify a release
+
+From v0.2.1 on, release tags are signed with an SSH key (ed25519) that only my admin
+account holds (made and used on the text console, never in the desktop session). Take
+the public key from GitHub, not only from this repository: a changed copy of the
+repository could carry a changed key.
+
+    curl -s https://api.github.com/users/ghaith-bl/ssh_signing_keys
+    # its "key" value = the key in docs/allowed_signers (from v0.2.1 on)
+
+Then, in the clone's top folder:
+
+    git fetch --tags
+    git -c gpg.ssh.allowedSignersFile=docs/allowed_signers verify-tag v0.2.1
+    git checkout v0.2.1
+
+`Good "git" signature for <...@users.noreply.github.com> with ED25519 key SHA256:...` =
+this is the tag I signed, and what you check out is the tree I released. Commits are not
+signed, the release tags are. GitHub shows the tag as Verified. How the tags are made:
+`tools/release-tag.sh` in silverblue-privacy-hardening.
+
 ## Install
 
     git clone https://github.com/ghaith-bl/sectop.git && cd sectop
     sudo ./install.sh --check    # requirements only, changes nothing
+    sudo ./install.sh --verify   # installed code = its git commit, nothing changed
     sudo ./install.sh            # git HEAD -> /usr/local/lib/sectop, users, units
     sudo ./install.sh --desktop-user <daily user>   # admin + daily account
     sudo ./install.sh --remove

@@ -88,7 +88,7 @@ Current DNS Server: 10.2.0.1
         DNS Domain: ~.
      Default Route: yes
 """
-# journalctl -o json --output-fields=MESSAGE lines of one unit (review 2026-11-17 L-2 / L-4).
+# journalctl -o json --output-fields=MESSAGE lines of one unit (review 2026-11-17).
 # auditd texts from auditd 4 (auditd.c, auditd-event.c); augenrules / auditctl lines as
 # auditctl prints them (the host's boot lines: admin script 46 shows them).
 def jl(*msgs, t0=1792899000):
@@ -357,7 +357,7 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(res(rows["irq-remap"]), ("pass", "2 IR- interrupt lines"))
         self.assertEqual(res(rows["early-pci-dma"]), ("pass", "efi=disable_early_pci_dma"))
         self.assertEqual(kinds.want_text(rows["iommu-groups"]), "every type DMA")
-        # before the reboot of step 10b: only the old args
+        # before the reboot (kernel arg trial): only the old args
         h = FakeHost()
         h.files["/proc/cmdline"] = h.files["/proc/cmdline"].replace(
             " iommu.passthrough=0 efi=disable_early_pci_dma", "")
@@ -934,7 +934,7 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(res(chk(kind="audit-locked"), audit=a), ("unknown", "journal scan: x"))
 
     def test_audit_load(self):
-        """audit-rules.service: ran, success, no error line (review 2026-11-17 L-2)."""
+        """audit-rules.service: ran, success, no error line (review 2026-11-17)."""
         c = chk(kind="audit-load")
         h = FakeHost()
         r = kinds.check(c, cx(h), [])
@@ -967,7 +967,7 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(kinds.want_text(c), "loaded, no error")
 
     def test_auditd_logging(self):
-        """auditd's own lines: suspended until a resume or a new start (L-4)."""
+        """auditd's own lines: suspended until a resume or a new start."""
         c = chk(kind="auditd-logging", sev="crit")
         h = FakeHost()
         self.assertEqual(res(c, h), ("pass", "logging"))
@@ -1080,7 +1080,7 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(kinds.want_text(c), "none new")
 
     def test_home_watch(self):
-        """Start places in the desktop home as accepted (step 8b2, 2026-11-23): new /
+        """Start places in the desktop home as accepted (2026-11-23): new /
         changed / gone / unreadable yellow until accepted; no report: yellow too."""
         c = chk(kind="home-watch", path="/etc/sectop/home-known.txt")
         h = FakeHost()
@@ -1214,12 +1214,12 @@ class TestModule(unittest.TestCase):
                                 "auditd-logging", "iommu-groups", "suricata-running",
                             "usbguard-active"})
         refs = {c.id for c in checks if c.ref}
-        self.assertEqual(refs, set())                                    # step 9 done
+        self.assertEqual(refs, set())                                    # Secure Boot on
         self.assertEqual(set(policy.KINDS) - {c.kind for c in checks}, set())   # all used
 
     def test_host_like_mine(self):
         """Deploy policy as install.sh writes it (admin "admin") on a host like mine after
-        step 9 (2026-10-26) and the account split (2026-11-05): all pass."""
+        Secure Boot (2026-10-26) and the account split (2026-11-05): all pass."""
         with open(DEPLOY, "rb") as f:
             checks = policy.parse(f.read().replace(b'"@admin"', b'"admin"'), DEPLOY)
         h = FakeHost()
@@ -1274,7 +1274,7 @@ class TestModule(unittest.TestCase):
                          ("pass", "pass", "pass"))
 
     def test_host_secure_boot_off_again(self):
-        """After step 9 Secure Boot off is crit + alert; lockdown none is warn, no alert."""
+        """With Secure Boot set up, off is crit + alert; lockdown none is warn, no alert."""
         with open(DEPLOY, "rb") as f:
             checks = [c for c in policy.parse(f.read(), DEPLOY)
                       if c.id in ("secure-boot", "lockdown")]

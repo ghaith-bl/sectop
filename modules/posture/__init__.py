@@ -1,5 +1,5 @@
 """posture: is my baseline still true (docs/modules/posture.md; docs/architecture.md,
-Security posture). Screen 2, below the security boxes. Phase 4 step 6.
+Security posture). Screen 2, below the security boxes.
 
 Baseline = silverblue-privacy-hardening. Policy /etc/sectop/posture.toml (policy.py): which
 check, the value my baseline wants, the severity when it fails, an optional ref

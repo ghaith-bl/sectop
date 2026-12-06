@@ -1,6 +1,6 @@
 """security: screen 2 (docs/architecture.md, Security screen; docs/modules/security.md).
 
-Phase 4 steps 3 - 5, 7: commands box, auth box (auth.py), kernel box (kernel.py), logs
+Boxes: commands box, auth box (auth.py), kernel box (kernel.py), logs
 box (logs.py). Source: core's journal follower (JOURNAL: every audit record, sudo's
 syslog alerts, every journal line PRIORITY 0..4, kernel USB lines), audit records
 assembled into events by core/audit.py, plus /proc/sys/kernel/tainted (kernel box).

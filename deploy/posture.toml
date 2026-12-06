@@ -78,7 +78,7 @@ setuid_rules = 2
 
 # audit-rules.service (audit 4 loads the rules there, augenrules --load): with -c
 # (01-continue.rules) a bad rule is skipped, the others load, the unit fails. The rule
-# is missing until the next boot (-e 2). Review 2026-11-17 L-2.
+# is missing until the next boot (-e 2). Review 2026-11-17.
 [[check]]
 id = "audit-load"
 kind = "audit-load"
@@ -87,7 +87,7 @@ why = "audit rules loaded at boot without an error"
 
 # silverblue-privacy-hardening auditd: SUSPEND, not HALT, at admin_space_left, a full
 # disk and a write error: auditd's log stops, the laptop goes on. /var also holds the
-# homes (Steam games): the disk can fill. Review 2026-11-17 L-4.
+# homes (Steam games): the disk can fill. Review 2026-11-17.
 [[check]]
 id = "auditd-logging"
 kind = "auditd-logging"
@@ -117,7 +117,7 @@ path = "/var/lib/harden-check/result"
 # sectop home watch (sectop-home@<user>.service): the places in the desktop user's home a
 # program can set itself to run again from (autostart, user units, shell files, PATH dirs,
 # ...), names + metadata. New / changed / gone / unreadable: yellow until the admin accepts
-# it (install.sh --home-accept). Step 8b2, 2026-11-23.
+# it (install.sh --home-accept). 2026-11-23.
 [[check]]
 id = "home-watch"
 kind = "home-watch"
@@ -355,7 +355,7 @@ id = "taint"
 kind = "taint"
 sev = "warn"
 why = "kernel taint only what is known"
-want = ""                           # none since step 9 (akmod-nvidia removed, 2026-10-26)
+want = ""                           # none since 2026-10-26 (akmod-nvidia removed)
 
 [[check]]
 id = "modules-blocked"
@@ -451,7 +451,7 @@ sev = "warn"
 why = "no device DMA before the IOMMU is up (kernel arg, trial)"
 want = ["efi=disable_early_pci_dma"]
 
-# Secure Boot on since step 9 (2026-10-26). Off again = switched off in the firmware
+# Secure Boot on since 2026-10-26. Off again = switched off in the firmware
 # setup (admin password): crit. Lockdown follows it: warn, one alert is enough.
 
 [[check]]
