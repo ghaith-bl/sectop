@@ -9,6 +9,7 @@
 #   sudo ./install.sh --home-accept         start places in the desktop home as now: accepted
 #   sudo ./install.sh --lan-accept          this network's router: trusted (lan box)
 #   sudo ./install.sh --lan-devices-accept  the devices seen now on this network: mine
+#   sudo ./install.sh --verify              installed = the commit it came from, nothing changed
 #   sudo ./install.sh --remove              stop + remove units, code, launcher, sysusers file
 #
 # Users: the one running sudo is the admin: member of group sectop (reads the UI state,
@@ -31,13 +32,26 @@ UNITS=(sectop-net.service sectop.service sectop-whois.socket sectop-whois@.servi
 SYSUSERS=/etc/sysusers.d/sectop.conf
 CONF=/etc/sectop
 SETUID_LIST=$CONF/setuid-known.txt
+COMMIT_FILE=INSTALLED-COMMIT   # in $DEST: the commit install took the tree from
+SETTLE=8            # s after the restart: a unit that dies at start has restarted once (RestartSec=5s)
 TMP=""
+SWAPPED=0           # 1 = the new code is in $DEST, the version before in $DEST.old
+STARTED=()          # units (re)started by this run: checked, rolled back
 
 log()  { printf '\e[32m[+]\e[0m %s\n' "$*"; }
 warn() { printf '\e[33m[!]\e[0m %s\n' "$*" >&2; }
 die()  { printf '\e[31m[x]\e[0m %s\n' "$*" >&2; exit 1; }
 
 relabel() { if command -v restorecon >/dev/null; then restorecon -R "$@"; fi; }
+
+# An exit with an error once the new code is in (a die, Ctrl-C, a failed command): the
+# version before comes back (rollback below).
+on_exit() {
+  local rc=$?
+  if [[ -n $TMP ]]; then rm -rf "$TMP"; fi
+  if (( SWAPPED )) && (( rc != 0 )); then rollback || true; fi
+}
+trap on_exit EXIT
 
 remove() {
   systemctl disable --now sectop.service sectop-net.service sectop-whois.socket \
@@ -55,7 +69,7 @@ remove() {
   rmdir "$UNIT_DIR/sectop.service.d" 2>/dev/null || true
   systemctl daemon-reload
   rm -f "$BIN"
-  rm -rf "$DEST"
+  rm -rf "$DEST" "$DEST.old"
   rm -f "$SYSUSERS"
   log "removed: units, $DEST, $BIN, $SYSUSERS"
   log "kept: $CONF (config, lists, lan.key); users sectop, sectop-net, sectop-home, sectop-ids,"
@@ -110,34 +124,45 @@ no_links() {   # $1 = unpacked tree
   [[ -z $l ]] || die "symbolic link in HEAD: ${l#"$1"/} (refused: root installs this tree)"
 }
 
+# A commit's tree as install puts it, before byte-compiling: git archive as my user (root
+# refuses a repo owned by someone else: safe.directory), no tests/, no link, the posture
+# default rendered. $4 = an empty root-owned dir; the tar goes next to it (root's, my user
+# must not write there: the redirect stays root on purpose).
+commit_tree() {   # $1 = repo, $2 = user, $3 = commit, $4 = dir
+  local repo=$1 user=$2 rev=$3 out=$4
+  # shellcheck disable=SC2024
+  sudo -u "$user" git -C "$repo" archive --format=tar "$rev" > "$out.tar" \
+    || die "git archive $rev failed"
+  tar -x -C "$out" -f "$out.tar"
+  rm -f "$out.tar"
+  rm -rf "$out/tests"                           # not needed to run; fixtures stay in the repo
+  no_links "$out"                               # (the test fixtures hold links: gone above)
+  render_defaults "$out" "$user"
+}
+
 install_code() {   # $1 = repo, $2 = admin (runs git, posture default)
-  local repo=$1 user=$2
+  local repo=$1 user=$2 rev
   install -d -m 0755 "$(dirname "$DEST")"
   TMP=$(mktemp -d "$(dirname "$DEST")/.sectop.XXXXXX")     # same filesystem: mv = rename
-  trap 'rm -rf "$TMP"' EXIT
-  # git runs as my user: root refuses a repo owned by someone else (safe.directory).
-  # The redirect stays root on purpose: $TMP is root's, my user must not write there.
-  # shellcheck disable=SC2024
-  sudo -u "$user" git -C "$repo" archive --format=tar HEAD > "$TMP/head.tar" \
-    || die "git archive HEAD failed"
+  rev=$(sudo -u "$user" git -C "$repo" rev-parse --verify HEAD) || die "no HEAD in $repo"
   if [[ -n $(sudo -u "$user" git -C "$repo" status --porcelain --untracked-files=no) ]]; then
     warn "uncommitted changes are not installed (HEAD only)"
   fi
   mkdir "$TMP/new"
-  tar -x -C "$TMP/new" -f "$TMP/head.tar"
-  rm -rf "$TMP/new/tests"                       # not needed to run; fixtures stay in the repo
-  no_links "$TMP/new"                           # (the test fixtures hold links: gone above)
-  render_defaults "$TMP/new" "$user"
+  commit_tree "$repo" "$user" "$rev" "$TMP/new"
+  printf '%s\n' "$rev" > "$TMP/new/$COMMIT_FILE"     # what --verify compares against
   /usr/bin/python3 -I -m compileall -q "$TMP/new/core" "$TMP/new/modules" >/dev/null
   chown -R root:root "$TMP/new"
   find "$TMP/new" -type d -exec chmod 0755 {} +
   find "$TMP/new" -type f -exec chmod 0644 {} +
   chmod 0755 "$TMP/new/bin/"*
+  # the version before stays in $DEST.old until every unit runs the new one (check_units)
   rm -rf "$DEST.old"
   if [[ -e $DEST ]]; then mv "$DEST" "$DEST.old"; fi
+  SWAPPED=1
   mv "$TMP/new" "$DEST"
-  rm -rf "$DEST.old" "$TMP"
-  trap - EXIT
+  rm -rf "$TMP"
+  TMP=""
   relabel "$DEST"
   install -d -m 0755 "$(dirname "$BIN")"
   ln -sfn "$DEST/bin/sectop" "$BIN"
@@ -314,15 +339,93 @@ install_units() {  # $1 = desktop user: its user helper + home watch
   # sectop-lanwatch before the collector restarts: its first file is there sooner
   systemctl enable sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket \
     "$helper" "$watch" >/dev/null
+  STARTED+=(sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket
+            "$helper" "$watch")
   systemctl restart sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket \
     "$helper" "$watch"
-  for u in sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket "$helper" "$watch"; do
-    if systemctl is-active --quiet "$u"; then
+}
+
+# every unit this run started: active SETTLE s later and not restarted by systemd meanwhile
+# (Restart=on-failure: a unit that dies at start is "activating" or has a higher NRestarts;
+# sockets have no NRestarts, both reads empty). 0 = all fine
+units_ok() {   # $@ = units
+  local u st n1 bad=0
+  local -A n0=()
+  for u in "$@"; do n0[$u]=$(systemctl show -p NRestarts --value "$u" 2>/dev/null || true); done
+  sleep "$SETTLE"
+  for u in "$@"; do
+    st=$(systemctl show -p ActiveState --value "$u" 2>/dev/null || true)
+    n1=$(systemctl show -p NRestarts --value "$u" 2>/dev/null || true)
+    if [[ $st == active && $n1 == "${n0[$u]}" ]]; then
       log "$u active"
     else
-      warn "$u not active: journalctl -b -u $u"
+      warn "$u ${st:-unknown}, restarts ${n0[$u]:-0} -> ${n1:-0}: journalctl -b -u $u"
+      bad=1
     fi
   done
+  return "$bad"
+}
+
+# after install_units: all active -> the version before is removed; else rollback + exit 1
+check_units() {
+  log "units: ${#STARTED[@]} started, checked in $SETTLE s (active, no restart meanwhile)"
+  if units_ok "${STARTED[@]}"; then
+    if [[ -e $DEST.old ]]; then rm -rf "$DEST.old"; fi
+    SWAPPED=0
+    log "all units run the new version (the version before removed)"
+    return 0
+  fi
+  rollback || true
+  die "install failed: see the unit lines above"
+}
+
+# The version before back: units stopped, $DEST.old -> $DEST, unit files from its deploy/
+# (a unit it did not have: disabled + removed), the same units started and checked.
+# First install (no version before): the units stay stopped, the new code stays for the
+# journal. Config, lists, users and the sysusers file are not touched (a new default file
+# was only written where none was).
+rollback() {
+  local u f
+  local -a back=()
+  SWAPPED=0
+  warn "rollback: units stopped, the version installed before comes back"
+  if (( ${#STARTED[@]} )); then systemctl stop "${STARTED[@]}" >/dev/null 2>&1 || true; fi
+  if [[ ! -d $DEST.old ]]; then
+    warn "first install, no version before: units stay stopped, code in $DEST (journalctl -b -u <unit>)"
+    return 1
+  fi
+  rm -rf "$DEST.failed"
+  if [[ -e $DEST ]]; then mv "$DEST" "$DEST.failed"; fi
+  mv "$DEST.old" "$DEST"
+  rm -rf "$DEST.failed"
+  relabel "$DEST"
+  for u in "${UNITS[@]}"; do
+    if [[ -f $DEST/deploy/$u ]]; then
+      install -m 0644 -o root -g root "$DEST/deploy/$u" "$UNIT_DIR/$u"
+    elif [[ -e $UNIT_DIR/$u ]]; then
+      systemctl disable --now "$u" >/dev/null 2>&1 || true
+      rm -f "$UNIT_DIR/$u"
+      warn "rollback: $u removed (not in the version before)"
+    fi
+  done
+  relabel "$UNIT_DIR"/sectop*
+  systemctl daemon-reload
+  for u in "${STARTED[@]}"; do
+    f=$u
+    if [[ $u == *@*.service ]]; then f=${u%%@*}@.service; fi
+    if [[ -f $UNIT_DIR/$f ]]; then back+=("$u"); fi
+  done
+  if (( ${#back[@]} == 0 )); then
+    warn "rollback: code back in $DEST, no unit was started by this run"
+    return 0
+  fi
+  systemctl restart "${back[@]}"
+  if units_ok "${back[@]}"; then
+    warn "rollback done: the version before runs again (${#back[@]} units active)"
+    return 0
+  fi
+  warn "rollback: the version before does not run either (lines above)"
+  return 1
 }
 
 # ids box (modules/ids): sectop-ids.service reads Suricata's eve.json (suricata 0640)
@@ -343,16 +446,153 @@ ids_old_dropin() {   # before daemon-reload
 ids_helper() {       # after daemon-reload
   if getent group suricata >/dev/null; then
     systemctl enable "$IDS_UNIT" >/dev/null
+    STARTED+=("$IDS_UNIT")
     systemctl restart "$IDS_UNIT"
-    if systemctl is-active --quiet "$IDS_UNIT"; then
-      log "ids: $IDS_UNIT active (eve.json read through group suricata, read only)"
-    else
-      warn "ids: $IDS_UNIT not active: journalctl -b -u $IDS_UNIT"
-    fi
+    log "ids: $IDS_UNIT started (eve.json read through group suricata, read only)"
   else
     systemctl disable --now "$IDS_UNIT" >/dev/null 2>&1 || true
     log "ids: no group suricata (Suricata not installed): $IDS_UNIT off, ids box empty"
   fi
+}
+
+# --verify: what is installed = the tree of the commit it came from (INSTALLED-COMMIT),
+# nothing more, nothing changed: every file byte for byte, every .pyc = its source as
+# Python compiles it (code objects compared), root-owned, modes as install sets them, no
+# link; unit files = its deploy/; the launcher link. Read only, any time; before
+# harden-check --accept after an update. The code that checks comes from this clone,
+# never from $DEST. Installed commit != this clone's HEAD: said, checked against the
+# installed one (that commit must be in the clone).
+verify() {
+  local user=${SUDO_USER:-} repo rc=0 u inst cur
+  [[ $user =~ $USER_RE && $user != root ]] || die "run with sudo from your login"
+  [[ -d $DEST && ! -L $DEST ]] || die "not installed: $DEST"
+  repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+  inst=$(head -c 41 "$DEST/$COMMIT_FILE" 2>/dev/null | tr -d '\n' || true)
+  [[ $inst =~ ^[0-9a-f]{40}$ ]] || die "$DEST/$COMMIT_FILE missing or bad (installed before --verify existed: install once more)"
+  cur=$(sudo -u "$user" git -C "$repo" rev-parse --verify HEAD)
+  sudo -u "$user" git -C "$repo" cat-file -e "$inst^{commit}" 2>/dev/null ||
+    die "installed commit ${inst:0:12} is not in this clone (git fetch, or another clone)"
+  if [[ $inst != "$cur" ]]; then
+    warn "installed: ${inst:0:12}, this clone's HEAD: ${cur:0:12} (checked against the installed one)"
+  fi
+  TMP=$(mktemp -d)
+  mkdir "$TMP/tree"
+  commit_tree "$repo" "$user" "$inst" "$TMP/tree"
+  /usr/bin/python3 -I -B - "$TMP/tree" "$DEST" owner <<'PY' || rc=1
+import importlib.util, marshal, os, stat, sys
+
+want_dir, dest, owner = sys.argv[1], sys.argv[2], sys.argv[3] == "owner"
+SKIP = {"INSTALLED-COMMIT"}
+bad, notes = [], []
+
+
+def show(p):
+    return "".join(c if " " <= c <= "~" else "?" for c in p)[:150]
+
+
+want, want_dirs = {}, {"."}
+for root, dirs, files in os.walk(want_dir):
+    for d in dirs:
+        want_dirs.add(os.path.relpath(os.path.join(root, d), want_dir))
+    for f in files:
+        p = os.path.join(root, f)
+        want[os.path.relpath(p, want_dir)] = p
+
+
+def pyc(path, rel):
+    """__pycache__/<mod>.<tag>[.opt-N].pyc = <mod>.py one level up, compiled."""
+    parts = rel.split("/")
+    name = parts[-1].split(".")
+    if len(name) < 3 or name[-1] != "pyc":
+        return bad.append(f"{show(rel)}: not a .pyc name")
+    mod, tag, opt = name[0], name[1], name[2] if len(name) == 4 else ""
+    src = "/".join(parts[:-2] + [mod + ".py"])
+    if src not in want:
+        return bad.append(f"{show(rel)}: no source {show(src)} in the commit")
+    if tag != sys.implementation.cache_tag:
+        return notes.append(f"{show(rel)}: for another Python ({tag}), never loaded")
+    level = {"": 0, "opt-1": 1, "opt-2": 2}.get(opt)
+    if level is None:
+        return bad.append(f"{show(rel)}: odd optimization part")
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:4] != importlib.util.MAGIC_NUMBER:
+        return bad.append(f"{show(rel)}: wrong magic number")
+    try:
+        code = marshal.loads(data[16:])
+    except (ValueError, EOFError, TypeError):
+        return bad.append(f"{show(rel)}: not readable")
+    with open(want[src], "rb") as f:
+        ref = compile(f.read(), os.path.join(dest, src), "exec", dont_inherit=True,
+                      optimize=level)
+    if code != ref:
+        bad.append(f"{show(rel)}: CHANGED (not what its source compiles to)")
+
+
+seen = set()
+for root, dirs, files in os.walk(dest):
+    for d in dirs + files:
+        p = os.path.join(root, d)
+        rel = os.path.relpath(p, dest)
+        st = os.lstat(p)
+        if stat.S_ISLNK(st.st_mode):
+            bad.append(f"{show(rel)}: a link")
+            continue
+        isdir = stat.S_ISDIR(st.st_mode)
+        if not isdir and not stat.S_ISREG(st.st_mode):
+            bad.append(f"{show(rel)}: not a regular file")
+            continue
+        if owner and (st.st_uid, st.st_gid) != (0, 0):
+            bad.append(f"{show(rel)}: owner {st.st_uid}:{st.st_gid}, not root")
+        mode = stat.S_IMODE(st.st_mode)
+        want_mode = 0o755 if isdir or (rel.startswith("bin/") and rel.count("/") == 1) else 0o644
+        if rel in SKIP or rel.split("/")[-1] == "__pycache__":
+            want_mode = 0o755 if isdir else 0o644
+        if mode != want_mode:
+            bad.append(f"{show(rel)}: mode {mode:o}, want {want_mode:o}")
+        if isdir:
+            if d != "__pycache__" and rel not in want_dirs:
+                bad.append(f"{show(rel)}/: not in the commit")
+            continue
+        if rel in SKIP:
+            continue
+        if "/__pycache__/" in "/" + rel:
+            pyc(p, rel)
+            continue
+        if rel not in want:
+            bad.append(f"{show(rel)}: not in the commit")
+            continue
+        seen.add(rel)
+        with open(p, "rb") as f1, open(want[rel], "rb") as f2:
+            if f1.read() != f2.read():
+                bad.append(f"{show(rel)}: CHANGED")
+for rel in sorted(set(want) - seen):
+    bad.append(f"{show(rel)}: missing")
+for n in notes[:10]:
+    print(f"  note: {n}")
+for b in bad[:60]:
+    print(f"  DIFF {b}")
+if len(bad) > 60:
+    print(f"  ... {len(bad) - 60} more")
+print(f"  files: {len(seen)} same as the commit, .pyc checked against their sources")
+sys.exit(1 if bad else 0)
+PY
+  for u in "${UNITS[@]}"; do
+    if ! cmp -s "$TMP/tree/deploy/$u" "$UNIT_DIR/$u"; then
+      warn "  DIFF $UNIT_DIR/$u: not deploy/$u of the installed commit (or missing)"
+      rc=1
+    fi
+  done
+  if [[ ! -L $BIN || $(readlink "$BIN") != "$DEST/bin/sectop" ]]; then
+    warn "  DIFF $BIN: not the link to $DEST/bin/sectop"
+    rc=1
+  fi
+  if (( rc == 0 )); then
+    log "verify ok: $DEST, ${#UNITS[@]} unit files and $BIN = commit ${inst:0:12}"
+  else
+    warn "verify: DIFFERENCES above (installed commit ${inst:0:12}): changed after the install, or by hand"
+  fi
+  return "$rc"
 }
 
 USER_RE='^[a-z_][a-z0-9_-]{0,31}$'
@@ -399,6 +639,7 @@ main() {
   [[ $EUID -eq 0 ]] || die "run with sudo"
   [[ ${1:-} == --remove ]] && { remove; return; }
   [[ ${1:-} == --check ]] && { preflight; return; }
+  [[ ${1:-} == --verify ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --verify"; verify; return; }
   [[ ${1:-} == --setuid-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --setuid-accept"; setuid_accept; return; }
   [[ ${1:-} == --home-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --home-accept"; home_accept; return; }
   [[ ${1:-} == --lan-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --lan-accept"; lan_accept; return; }
@@ -408,7 +649,7 @@ main() {
     [[ $# -eq 2 ]] || die "usage: sudo $0 --desktop-user NAME"
     desktop=$2; shift 2
   fi
-  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --remove | --setuid-accept | --home-accept | --lan-accept | --lan-devices-accept]"
+  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --lan-accept | --lan-devices-accept]"
   local user=${SUDO_USER:-} repo
   [[ $user =~ $USER_RE && $user != root ]] \
     || die "run with sudo from your login (SUDO_USER missing or root)"
@@ -429,6 +670,7 @@ main() {
   check_conf
   seed_setuid_list
   install_units "$desktop"
+  check_units
   if [[ $desktop == "$user" ]]; then
     log "one account: $user reads sectop and runs the user helper"
   else

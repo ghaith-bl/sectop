@@ -1,5 +1,6 @@
 """deploy/, bin/ and install.sh agree with the code (users, paths, rights)."""
 
+import marshal
 import os
 import shutil
 import subprocess
@@ -277,7 +278,8 @@ class TestInstallScript(unittest.TestCase):
             line = units[units.index(f"  systemctl {verb} "):]
             line = line[:line.index('"$watch"')]
             self.assertLess(line.index("sectop-lanwatch.service"), line.index("sectop.service"), verb)
-        self.assertIn("for u in sectop-lanwatch.service sectop-net.service", units)
+        started = units[units.index("  STARTED+=(sectop-lanwatch.service"):]
+        self.assertLess(started.index("sectop-net.service"), started.index('"$watch")'))
         rm = text[text.index("remove() {"):text.index("\n}\n", text.index("remove() {"))]
         self.assertIn("sectop-ids.service sectop-lanwatch.service >/dev/null", rm)
 
@@ -350,10 +352,11 @@ class TestInstallScript(unittest.TestCase):
         install. The test fixtures hold links: removed before the check."""
         with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
             text = f.read()
-        rm, check = 'rm -rf "$TMP/new/tests"', 'no_links "$TMP/new"'
+        rm, check = 'rm -rf "$out/tests"', 'no_links "$out"'
         self.assertLess(text.index(rm), text.index(check))
-        self.assertLess(text.index(check), text.index('render_defaults "$TMP/new"'))
-        self.assertLess(text.index(check), text.index('chmod 0755 "$TMP/new/bin/"*'))
+        self.assertLess(text.index(check), text.index('render_defaults "$out" "$user"'))
+        self.assertLess(text.index('commit_tree "$repo" "$user" "$rev" "$TMP/new"'),
+                        text.index('chmod 0755 "$TMP/new/bin/"*'))
         cut = "/^die()/p; /^no_links()/,/^}/p"
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "bin"))
@@ -413,8 +416,8 @@ class TestInstallScript(unittest.TestCase):
         self.assertEqual(want["sectop-feed"], ())
         with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
             text = f.read()
-        self.assertLess(text.index('  rm -rf "$TMP/new/tests"'),
-                        text.index('  render_defaults "$TMP/new" "$user"'))
+        self.assertLess(text.index('  rm -rf "$out/tests"'),
+                        text.index('  render_defaults "$out" "$user"'))
         with tempfile.TemporaryDirectory() as d:
             os.mkdir(os.path.join(d, "deploy"))
             path = os.path.join(d, "deploy", "posture.toml")
@@ -493,8 +496,290 @@ class TestInstallScript(unittest.TestCase):
             run()
             with open(calls, encoding="ascii") as f:
                 self.assertEqual(f.read().splitlines(),
-                                 ["enable sectop-ids.service", "restart sectop-ids.service",
-                                  "is-active --quiet sectop-ids.service"])
+                                 ["enable sectop-ids.service", "restart sectop-ids.service"])
+
+
+FAKE_SYSTEMCTL = r"""#!/bin/sh
+# fake systemctl: calls logged; unit state from $ST/<unit>.state (default active),
+# NRestarts from $ST/<unit>.n, +1 at every read while $ST/<unit>.crash exists;
+# restart of any unit while $ST/old-ok exists: the crash files go (old code runs)
+echo "systemctl $*" >> "$ST/calls"
+case "$1" in
+  show)
+    p=$3; u=$5
+    if [ "$p" = ActiveState ]; then cat "$ST/$u.state" 2>/dev/null || echo active; exit 0; fi
+    case "$u" in *.socket) exit 0;; esac
+    n=$(cat "$ST/$u.n" 2>/dev/null || echo 0)
+    if [ -e "$ST/$u.crash" ]; then n=$((n + 1)); echo "$n" > "$ST/$u.n"; fi
+    echo "$n";;
+  restart)
+    if [ -e "$ST/old-ok" ]; then rm -f "$ST"/*.crash; fi;;
+esac
+exit 0
+"""
+
+
+class TestInstallRollback(unittest.TestCase):
+    """install.sh keeps the version before in $DEST.old until every unit it started is
+    active SETTLE s later with no restart meanwhile; else the version before comes back
+    (code + unit files from its deploy/), the same units start again (2026-12-04 review)."""
+
+    FUNCS = ("log", "warn", "die", "relabel", "on_exit", "units_ok", "check_units",
+             "rollback")
+
+    def setUp(self):
+        self.bash = shutil.which("bash")
+        if self.bash is None:
+            self.skipTest("no bash")
+        with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
+            self.text = f.read()
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        d = self.d
+        for sub in ("bin", "st", "units", "lib"):
+            os.mkdir(os.path.join(d, sub))
+        path = os.path.join(d, "bin", "systemctl")
+        with open(path, "w") as f:
+            f.write(FAKE_SYSTEMCTL)
+        os.chmod(path, 0o755)
+        self.dest = os.path.join(d, "lib", "sectop")
+
+    def tree(self, path, version, units):
+        os.makedirs(os.path.join(path, "deploy"))
+        with open(os.path.join(path, "VERSION"), "w") as f:
+            f.write(version)
+        for u in units:
+            with open(os.path.join(path, "deploy", u), "w") as f:
+                f.write(f"{version} {u}\n")
+
+    def run_sh(self, body, started, swapped=1):
+        funcs = []
+        for name in self.FUNCS:
+            start = self.text.index(f"\n{name}() ") + 1
+            funcs.append(self.text[start:self.text.index("\n}\n", start) + 3])
+        units = next(ln for ln in self.text.splitlines() if ln.startswith("UNITS=("))
+        script = ("set -euo pipefail\n" + "\n".join(funcs) + f"\n{units}\n"
+                  f"DEST={self.dest}\nUNIT_DIR={self.d}/units\nSETTLE=0\nTMP=\n"
+                  f"SWAPPED={swapped}\nSTARTED=({' '.join(started)})\n"
+                  "install() { cp \"${@: -2:1}\" \"${@: -1}\"; }\n"   # no chown in the test
+                  "trap on_exit EXIT\n" + body + "\n")
+        env = dict(os.environ, PATH=f"{self.d}/bin:/usr/bin:/bin", ST=f"{self.d}/st")
+        return subprocess.run([self.bash, "-c", script], capture_output=True, text=True,
+                              timeout=60, env=env)
+
+    def calls(self):
+        try:
+            with open(os.path.join(self.d, "st", "calls")) as f:
+                return f.read()
+        except FileNotFoundError:
+            return ""
+
+    def version(self):
+        with open(os.path.join(self.dest, "VERSION")) as f:
+            return f.read()
+
+    def unit_text(self, u):
+        with open(os.path.join(self.d, "units", u)) as f:
+            return f.read()
+
+    def touch(self, name, text=""):
+        with open(os.path.join(self.d, "st", name), "w") as f:
+            f.write(text)
+
+    STARTED = ["sectop-lanwatch.service", "sectop-net.service", "sectop.service",
+               "sectop-whois.socket", "sectop-user@daily.service", "sectop-home@daily.service"]
+    OLD_UNITS = ["sectop.service", "sectop-net.service", "sectop-whois.socket",
+                 "sectop-whois@.service", "sectop-user@.service", "sectop-home@.service",
+                 "sectop-lanwatch.service"]
+
+    def install_both(self):
+        self.tree(self.dest + ".old", "old", self.OLD_UNITS)
+        self.tree(self.dest, "new", self.OLD_UNITS + ["sectop-ids.service"])
+        for u in self.OLD_UNITS + ["sectop-ids.service"]:
+            shutil.copy(os.path.join(self.dest, "deploy", u), os.path.join(self.d, "units", u))
+
+    def test_all_active_keeps_new_removes_old(self):
+        self.install_both()
+        r = self.run_sh("check_units; echo swapped=$SWAPPED", self.STARTED)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("swapped=0", r.stdout)
+        self.assertEqual(self.version(), "new")
+        self.assertFalse(os.path.exists(self.dest + ".old"))
+        self.assertIn("all units run the new version", r.stdout)
+        self.assertNotIn("restart", self.calls())
+
+    def test_unit_restarting_rolls_back(self):
+        self.install_both()
+        self.touch("sectop.service.crash")
+        self.touch("old-ok")
+        r = self.run_sh("check_units; echo not-reached", self.STARTED)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("not-reached", r.stdout)
+        self.assertIn("sectop.service active, restarts 1 -> 2", r.stderr)
+        self.assertEqual(self.version(), "old")
+        self.assertFalse(os.path.exists(self.dest + ".old"))
+        self.assertFalse(os.path.exists(self.dest + ".failed"))
+        self.assertEqual(self.unit_text("sectop.service"), "old sectop.service\n")
+        self.assertFalse(os.path.exists(os.path.join(self.d, "units", "sectop-ids.service")))
+        calls = self.calls()
+        self.assertIn("systemctl stop " + " ".join(self.STARTED), calls)
+        self.assertIn("systemctl disable --now sectop-ids.service", calls)
+        self.assertIn("systemctl restart " + " ".join(self.STARTED), calls)
+        self.assertLess(calls.index("daemon-reload"), calls.index("restart"))
+        self.assertIn("rollback done: the version before runs again (6 units active)", r.stderr)
+        self.assertIn("install failed", r.stderr)
+
+    def test_inactive_unit_rolls_back_and_old_fails_too(self):
+        self.install_both()
+        self.touch("sectop-net.service.state", "failed\n")
+        r = self.run_sh("check_units", self.STARTED)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("sectop-net.service failed", r.stderr)
+        self.assertEqual(self.version(), "old")
+        self.assertIn("the version before does not run either", r.stderr)
+
+    def test_first_install_units_stopped_code_kept(self):
+        self.tree(self.dest, "new", self.OLD_UNITS)
+        self.touch("sectop.service.crash")
+        r = self.run_sh("check_units", self.STARTED)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.version(), "new")
+        self.assertIn("first install, no version before", r.stderr)
+        self.assertIn("systemctl stop " + " ".join(self.STARTED), self.calls())
+        self.assertNotIn("restart", self.calls())
+
+    def test_error_after_swap_rolls_back(self):
+        """A die (or a failed command under set -e) after the new code went in: on_exit
+        brings the version before back; before the swap nothing is rolled back."""
+        self.install_both()
+        r = self.run_sh('die "sysusers failed"', [])
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.version(), "old")
+        self.assertIn("no unit was started by this run", r.stderr)
+        shutil.rmtree(self.dest)
+        self.install_both()
+        r = self.run_sh('die "before the swap"', [], swapped=0)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.version(), "new")
+        self.assertTrue(os.path.isdir(self.dest + ".old"))
+
+    def test_order_in_install(self):
+        t = self.text
+        code = t[t.index("install_code() {"):t.index("\n}\n", t.index("install_code() {"))]
+        self.assertNotIn('rm -rf "$DEST.old" "$TMP"', code)          # old: removed at once
+        self.assertLess(code.index('mv "$DEST" "$DEST.old"'), code.index("SWAPPED=1"))
+        self.assertLess(code.index("SWAPPED=1"), code.index('mv "$TMP/new" "$DEST"'))
+        main = t[t.index("main() {"):]
+        self.assertLess(main.index('  install_units "$desktop"\n'),
+                        main.index("  check_units\n"))
+        self.assertIn("trap on_exit EXIT\n", t)
+        self.assertEqual(t.count("trap "), 1)
+        self.assertRegex(t, r"\nSETTLE=([6-9]|[1-9][0-9]) ")                 # > RestartSec=5s
+
+
+
+class TestInstallVerify(unittest.TestCase):
+    """install.sh --verify: the installed tree = its commit, byte for byte; each .pyc = its
+    source compiled; nothing extra, nothing missing; modes as install sets them, no link."""
+
+    def setUp(self):
+        with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
+            text = f.read()
+        start = text.index("<<'PY' || rc=1\n") + len("<<'PY' || rc=1\n")
+        self.code = text[start:text.index("\nPY\n", start) + 1]
+        self.text = text
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        self.want = os.path.join(self.d, "tree")
+        self.dest = os.path.join(self.d, "dest")
+        for rel, body in (("core/a.py", "X = 1\n"), ("core/b.py", "def f():\n    return 2\n"),
+                          ("modules/m/__init__.py", "Y = [1, 2]\n"), ("bin/sectop", "#!x\n"),
+                          ("deploy/sectop.service", "[Unit]\n"), ("README.md", "r\n")):
+            p = os.path.join(self.want, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write(body)
+        # as install.sh puts it: copy, commit file, compileall, modes
+        shutil.copytree(self.want, self.dest)
+        with open(os.path.join(self.dest, "INSTALLED-COMMIT"), "w") as f:
+            f.write("0" * 40 + "\n")
+        subprocess.run([sys.executable, "-I", "-m", "compileall", "-q",
+                        os.path.join(self.dest, "core"), os.path.join(self.dest, "modules")],
+                       check=True, capture_output=True)
+        for root, dirs, files in os.walk(self.dest):
+            for n in dirs:
+                os.chmod(os.path.join(root, n), 0o755)
+            for n in files:
+                os.chmod(os.path.join(root, n), 0o644)
+        os.chmod(os.path.join(self.dest, "bin", "sectop"), 0o755)
+        os.chmod(self.dest, 0o755)
+
+    def check(self):
+        r = subprocess.run([sys.executable, "-I", "-B", "-", self.want, self.dest, "no-owner"],
+                           input=self.code, capture_output=True, text=True, timeout=60)
+        return r.returncode, r.stdout + r.stderr
+
+    def pyc(self, mod):
+        d = os.path.join(self.dest, "core", "__pycache__")
+        return os.path.join(d, next(n for n in os.listdir(d) if n.startswith(mod + ".")))
+
+    def test_clean(self):
+        rc, out = self.check()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("files: 6 same as the commit", out)
+
+    def test_changed_source(self):
+        with open(os.path.join(self.dest, "core", "a.py"), "a") as f:
+            f.write("import os\n")
+        rc, out = self.check()
+        self.assertEqual(rc, 1)
+        self.assertIn("DIFF core/a.py: CHANGED", out)
+
+    def test_changed_pyc_source_kept(self):
+        """The trick that hides from a source check: a .pyc compiled from other code,
+        the .py left as it was (Python loads the .pyc when its header matches)."""
+        target = self.pyc("a")
+        with open(target, "rb") as f:
+            header = f.read(16)
+        evil = compile("import os\nX = 1\n", "a.py", "exec", dont_inherit=True)
+        with open(target, "wb") as f:
+            f.write(header + marshal.dumps(evil))
+        rc, out = self.check()
+        self.assertEqual(rc, 1)
+        self.assertIn("CHANGED (not what its source compiles to)", out)
+
+    def test_extra_missing_link_mode(self):
+        with open(os.path.join(self.dest, "core", "evil.py"), "w") as f:
+            f.write("x\n")
+        os.chmod(os.path.join(self.dest, "core", "evil.py"), 0o644)
+        os.unlink(os.path.join(self.dest, "README.md"))
+        os.symlink("/etc/passwd", os.path.join(self.dest, "bin", "x"))
+        os.chmod(os.path.join(self.dest, "core", "b.py"), 0o666)
+        os.makedirs(os.path.join(self.dest, "core", "plug"), mode=0o755)
+        rc, out = self.check()
+        self.assertEqual(rc, 1)
+        for line in ("core/evil.py: not in the commit", "README.md: missing", "bin/x: a link",
+                     "core/b.py: mode 666, want 644", "core/plug/: not in the commit"):
+            self.assertIn(line, out)
+
+    def test_pyc_without_source_and_other_python(self):
+        d = os.path.join(self.dest, "core", "__pycache__")
+        shutil.copy(self.pyc("a"), os.path.join(d, "ghost." + sys.implementation.cache_tag + ".pyc"))
+        shutil.copy(self.pyc("b"), os.path.join(d, "b.cpython-29.pyc"))
+        rc, out = self.check()
+        self.assertEqual(rc, 1)
+        self.assertIn("no source core/ghost.py in the commit", out)
+        self.assertIn("note: core/__pycache__/b.cpython-29.pyc: for another Python", out)
+
+    def test_wiring(self):
+        t = self.text
+        self.assertIn('[[ ${1:-} == --verify ]] && { [[ $# -eq 1 ]]', t)
+        self.assertIn('printf \'%s\\n\' "$rev" > "$TMP/new/$COMMIT_FILE"', t)
+        v = t[t.index("verify() {"):t.index("\n}\n", t.index("verify() {"))]
+        self.assertIn('commit_tree "$repo" "$user" "$inst" "$TMP/tree"', v)
+        self.assertIn('/usr/bin/python3 -I -B - "$TMP/tree" "$DEST" owner', v)
+        self.assertNotRegex(v, r'(?m)^\s*"?\$DEST/|python3[^\n]*"\$DEST/')   # runs nothing from it
+
 
 if __name__ == "__main__":
     unittest.main()

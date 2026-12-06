@@ -35,7 +35,8 @@ socket, auditd + rule key root_cmds, nft / ss / ip, table inet hostfw, wg, resto
 
 - Installs git HEAD: commit first. Uncommitted changes -> warning, not installed.
 - `git archive HEAD` (as the sudo user) -> `/usr/local/lib/sectop`, without tests/. Root-owned,
-  dirs 0755, files 0644, bin/* 0755, byte-compiled. Old tree replaced in one rename.
+  dirs 0755, files 0644, bin/* 0755, byte-compiled. Swapped in by rename: the version
+  before stays in `/usr/local/lib/sectop.old` until the units run the new one (below).
   Silverblue: `/usr/local` -> `/var/usrlocal`, kept across rpm-ostree updates.
 - `/usr/local/bin/sectop` -> `/usr/local/lib/sectop/bin/sectop` (symlink).
 - `/etc/sysusers.d/sectop.conf` = deploy/sectop.sysusers + `m <admin> sectop`, then
@@ -59,10 +60,27 @@ socket, auditd + rule key root_cmds, nft / ss / ip, table inet hostfw, wg, resto
   `org.gnome.Shell/?`), sectop-home@<desktop>.service (home watch),
   sectop-lanwatch.service (LAN listener), sectop-ids.service (only when group suricata
   exists). A helper instance of another user is stopped and disabled.
+- `INSTALLED-COMMIT` in /usr/local/lib/sectop: the commit the tree came from.
+- Check, 8 s after the restart (longer than RestartSec=5s): every unit it started must be
+  active with no automatic restart meanwhile (NRestarts). All fine -> `sectop.old` removed.
+  Not fine -> rollback: units stopped, `sectop.old` back, unit files from its `deploy/`
+  (a unit it did not have: disabled + removed), the same units started and checked
+  again, exit 1 with the unit lines. Any error once the new code is in (a failed step,
+  Ctrl-C) rolls back the same way. First install (no version before): units stay
+  stopped, exit 1. Config, lists, users, the sysusers file: not rolled back (defaults
+  are only written where no file was).
 - `--desktop-user NAME`: login account (uid >= 1000), not root. Warnings when NAME is in
   wheel or sectop. Not given while one other user's helper is enabled (two accounts,
   installed before): that user stays the desktop user (an update from the admin's account
   does not move the helper and the home watch to the admin).
+- `sudo ./install.sh --verify` (read only, any time; run by the admin who installed):
+  /usr/local/lib/sectop = the tree of `INSTALLED-COMMIT`, nothing more, nothing changed:
+  every file byte for byte, every .pyc = its .py as Python compiles it (code objects
+  compared: a .pyc changed with its .py left alone is found), root-owned, modes as
+  installed, no link; the unit files = that commit's deploy/; the launcher link. The
+  checking code comes from the clone, never from the installed tree. Installed commit !=
+  the clone's HEAD: said, checked against the installed one. Run it after an install,
+  before `sudo harden-check --accept`: AIDE then watches the same files from there on.
 - SELinux labels: restorecon on everything it wrote.
 - First install: the admin is new in group sectop -> log out and in once.
 
