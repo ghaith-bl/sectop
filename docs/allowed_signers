@@ -1,0 +1,4 @@
+# Release tag signing key (tools/release-tag.sh in silverblue-privacy-hardening; README,
+# Verify a release). The same key as on GitHub:
+# https://api.github.com/users/ghaith-bl/ssh_signing_keys
+218418853+ghaith-bl@users.noreply.github.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILJeAh4thgiK6/fErauC6aQw1bdwuS3ruTcUIYmQnRgy

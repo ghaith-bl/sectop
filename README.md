@@ -83,6 +83,9 @@ columns, the admin's login name.
   (5000 kernel / audit + 5000 others): a warn row, never silent
 - whois (key w) sends the address to a public RDAP server through the tunnel, only when
   asked
+- Right after a boot the tunnel is often up before sectop starts: late replies from the
+  VPN's own service inside the tunnel can then show as one warn alert (in_vpn) for a few
+  minutes (0.2.2; at a connect while sectop runs they are info)
 - Tested on one machine with silverblue-privacy-hardening; not tested end to end in a VM
   yet (0.2.2)
 

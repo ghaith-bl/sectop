@@ -47,3 +47,6 @@ uuid  tests/fixtures/*  b638ab7e-94e2-4ea2-a552-d1c54b627f04|fbf6fcf1-96cf-4e2e-
 uuid  tests/fixtures/security/*  11a65ea7-d27c-408c-97fb-fc23916e6f2f|5b4252ef-cf15-41e0-a315-01989acbde94|c50b64c9-b0ea-491f-80f8-92d1237b51e5
 # A made-up /etc/passwd.
 generic-secret  tests/test_posture.py  passwd".*
+# The public half of the release signing key (README, Verify a release): published on
+# purpose, the same key GitHub lists as this account's SSH signing key.
+ssh-pubkey  docs/allowed_signers  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILJeAh4thgiK6/fErauC6aQw1bdwuS3ruTcUIYmQnRgy
