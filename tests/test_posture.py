@@ -120,7 +120,7 @@ class FakeHost(kinds.Host):
                              "hash_pointers=always proc_mem.force_override=never "
                              "module.sig_enforce=1 intel_iommu=on debugfs=off "
                              "bdev_allow_write_mounted=0 systemd.ssh_auto=no "
-                             "iommu.passthrough=0 efi=disable_early_pci_dma\n",
+                             "iommu.passthrough=0 efi=disable_early_pci_dma ia32_emulation=off\n",
             # IOMMU (host 2026-11-24: Alder Lake-P, x2apic IRQ remapping, 16 groups DMA)
             "/proc/cpuinfo": "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\n",
             "/proc/interrupts": ("            CPU0       CPU1\n"
@@ -386,6 +386,17 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(res(rows["irq-remap"], h), ("fail", "no IR- interrupt"))
         h.denied.add("/proc/interrupts")
         self.assertEqual(res(rows["irq-remap"], h)[0], "unknown")
+
+    def test_ia32_row(self):
+        """32-bit off (2026-12-11): pass with the arg; Steam mode (arg deleted) = warn row."""
+        with open(DEPLOY, "rb") as f:
+            rows = {c.id: c for c in policy.parse(f.read(), DEPLOY) if c.id == "ia32-off"}
+        row = rows["ia32-off"]
+        self.assertEqual((row.kind, row.sev), ("cmdline", "warn"))
+        self.assertEqual(res(row), ("pass", "ia32_emulation=off"))
+        h = FakeHost()
+        h.files["/proc/cmdline"] = h.files["/proc/cmdline"].replace(" ia32_emulation=off", "")
+        self.assertEqual(res(row, h), ("fail", "missing ia32_emulation=off"))
 
     def test_file_sep_space(self):
         """login.defs: KEY, spaces / tabs, value (2026-11-18, pwage min age)."""

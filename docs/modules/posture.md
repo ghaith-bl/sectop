@@ -117,7 +117,7 @@ without `..`.
 
 From silverblue-privacy-hardening (harden-workstation.sh, docs/deviations.md,
 docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agreed
-2026-10-26. 93 checks.
+2026-10-26. 94 checks.
 
     crit  SELinux enforcing now; audit=1 + backlog in kernel args; audit not switched
           off; auditd, firewalld, USBGuard running; Suricata running or not needed now
@@ -139,7 +139,7 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
           lockdown integrity; crypto policy not LEGACY; masked units (sshd, its local
           socket, nftables, rpcbind, nfs); no local SSH socket (kernel arg); printing
           off (CUPS, cups-browsed masked); Thunderbolt level not none + IOMMU DMA
-          protection on;
+          protection on; no 32-bit programs (kernel arg; on for Steam only);
           no failed units; core dumps off; journal persistent, one month; GNOME locks;
           every mic off (WirePlumber); location off + locked, geoclue masked; GNOME
           privacy keys locked + their values; IPv6 off
@@ -297,3 +297,7 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
   `efi=disable_early_pci_dma`, trial: the row goes if the trial ends). Read as user
   sectop from sysfs / proc: the kernel log lines (`DMAR: IOMMU enabled`, `Enabled IRQ
   remapping`) need root, the admin checks them after a reboot.
+- 32-bit off (2026-12-11, silverblue-privacy-hardening kargs `IA32_EMULATION=off`):
+  `ia32-off` (warn, cmdline `ia32_emulation=off`): no 32-bit programs or 32-bit system
+  calls. On for Steam only (its `tools/ia32.sh on`, a reboot): the row stays a warning
+  while it is on, a reminder to switch it off again.
