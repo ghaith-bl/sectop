@@ -69,6 +69,8 @@ KINDS = {
     "free-space": ({"path", "min_mb"}, set()),
     "setuid-known": ({"path"}, set()),
     "harden-check": ({"path"}, set()),
+    "logseal-due": ({"path", "max_days"}, set()),
+    "logseal-result": ({"path"}, set()),
     "home-watch": ({"path"}, set()),
     "iommu-vendor": (set(), set()),
     "iommu-groups": ({"want"}, set()),
@@ -268,6 +270,12 @@ def _check(t, i: int, path: str, seen: set) -> Check:
         d = t["max_days"]
         if type(d) is not int or not 1 <= d <= 3650:
             raise ConfigError(f"{w}.max_days: whole number 1..3650 required")
+        args["max_days"] = d
+    if kind == "logseal-due":
+        # CIS Controls v8.1 8.11: review audit logs weekly or more often
+        d = t["max_days"]
+        if type(d) is not int or not 1 <= d <= 7:
+            raise ConfigError(f"{w}.max_days: whole number 1..7 required (days)")
         args["max_days"] = d
     return Check(**args)
 

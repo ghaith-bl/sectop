@@ -114,6 +114,27 @@ sev = "warn"
 why = "no file changed since accepted (AIDE), boot files = image, root-only values as set"
 path = "/var/lib/harden-check/result"
 
+# silverblue-privacy-hardening logseal: the weekly check with the offline drive (sudo
+# logseal-check: logseal verify + a checkpoint) writes the date and the result to a
+# root-owned file anyone may read. Due after max_days (1..7; CIS Controls v8.1 8.11:
+# review audit logs weekly or more often): yellow until checked. A check that found a
+# problem (a sealed log part or a seal changed, seals removed) is evidence of log
+# tampering: red + alert. 2026-12-15.
+[[check]]
+id = "logseal-due"
+kind = "logseal-due"
+sev = "warn"
+why = "the offline drive checked in the last 6 days (sudo logseal-check)"
+path = "/var/lib/logseal-check/last"
+max_days = 6
+
+[[check]]
+id = "logseal-result"
+kind = "logseal-result"
+sev = "crit"
+why = "the last drive check found every seal and sealed log part as sealed"
+path = "/var/lib/logseal-check/last"
+
 # sectop home watch (sectop-home@<user>.service): the places in the desktop user's home a
 # program can set itself to run again from (autostart, user units, shell files, PATH dirs,
 # ...), names + metadata. New / changed / gone / unreadable: yellow until the admin accepts

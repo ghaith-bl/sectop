@@ -18,6 +18,7 @@ import re
 import stat
 import time
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from core import homed, netd
 from core.config import ConfigError, read_file
@@ -1234,6 +1235,85 @@ def k_harden_check(c, cx: Cx) -> Res:
     return res
 
 
+# --- logseal-due / logseal-result (silverblue-privacy-hardening logseal-check) ---------
+
+LC_FIX = "sudo logseal-check (admin, text console, the offline drive at hand)"
+LC_RE = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d) (ok|problem)")
+LC_SKEW = 300                      # a record dated later than this ahead: not trusted
+
+
+def parse_logseal_check(text: str) -> tuple | None:
+    """logseal-check's record: one line "<date -Iseconds> ok|problem".
+    -> (epoch, "YYYY-MM-DD", result) or None."""
+    m = LC_RE.fullmatch(text.strip())
+    if not m:
+        return None
+    try:
+        when = datetime.fromisoformat(m.group(1)).timestamp()
+    except ValueError:
+        return None
+    return when, m.group(1)[:10], m.group(2)
+
+
+def _logseal_last(c, cx: Cx) -> tuple:
+    """-> (Res to return now or None, record or None, source). The record is written by
+    root (logseal-check, after logseal verify) and read like harden-check's: root-owned,
+    not group / other writable, no link."""
+    src = f"{c.path} (logseal-check, root)"
+    try:
+        text = cx.host.read_owned(c.path)
+    except (ConfigError, OSError) as e:
+        return Res("unknown", (str(e) if isinstance(e, ConfigError) else _err(e))[:120], source=src), None, src
+    if text is None:
+        return None, None, src
+    rec = parse_logseal_check(text)
+    if rec is None:
+        return Res("unknown", "record not readable", source=src), None, src
+    if rec[0] > cx.now + LC_SKEW:
+        return Res("unknown", f"record dated {rec[1]}, after now", source=src), None, src
+    return None, rec, src
+
+
+def k_logseal_due(c, cx: Cx) -> Res:
+    """The weekly drive check (sudo logseal-check: logseal verify + a checkpoint with the
+    offline drive): due max_days after the last one (CIS Controls v8.1 8.11: review audit
+    logs weekly or more often). Due or never done: fail (sev warn: yellow) until done."""
+    early, rec, src = _logseal_last(c, cx)
+    if early:
+        return early
+    if rec is None:
+        res = Res("fail", "no drive check yet", source=src)
+        res.lines = [("fix", LC_FIX)]
+        return res
+    when, day, _ = rec
+    age = max(0.0, cx.now - when)
+    days = int(age // 86400)
+    due = time.strftime("%Y-%m-%d", time.localtime(when + c.max_days * 86400))
+    have = f"{day}, {days} day{'' if days == 1 else 's'} ago"
+    if age >= c.max_days * 86400:
+        res = Res("fail", f"{have}: due", source=src)
+        res.lines = [("due since", due), ("fix", LC_FIX)]
+        return res
+    return Res("pass", have, source=src, lines=[("next by", due)])
+
+
+def k_logseal_result(c, cx: Cx) -> Res:
+    """What the last drive check found: every seal and sealed log part as sealed, or a
+    problem (a sealed part or a seal changed, seals removed up to a checkpoint): fail."""
+    early, rec, src = _logseal_last(c, cx)
+    if early:
+        return early
+    if rec is None:
+        return Res("unknown", "no drive check yet", source=src)
+    _, day, result = rec
+    if result == "ok":
+        return Res("pass", f"{day}: all seals check out", source=src)
+    res = Res("fail", f"{day}: logseal found a problem", source=src)
+    res.lines = [("what", "a sealed log part or a seal changed, or seals removed"),
+                 ("next", "keep the drive as it is; sudo logseal-check again, read its PROBLEM lines")]
+    return res
+
+
 # --- home-watch (sectop-home@<user>.service, core/homed.py) ---------------------------
 
 HOME_ACCEPT = "sudo ./install.sh --home-accept (the admin's sectop clone)"
@@ -1346,6 +1426,7 @@ KINDS = {
     "fwupd-reports": k_fwupd_reports, "audit-load": k_audit_load,
     "auditd-logging": k_auditd_logging, "free-space": k_free_space,
     "setuid-known": k_setuid_known, "harden-check": k_harden_check,
+    "logseal-due": k_logseal_due, "logseal-result": k_logseal_result,
     "home-watch": k_home_watch, "iommu-vendor": k_iommu_vendor,
     "iommu-groups": k_iommu_groups, "irq-remap": k_irq_remap,
 }
@@ -1373,6 +1454,8 @@ def want_text(c) -> str:
         return f"{c.mode:o} {c.owner}"
     if k == "ostree-age":
         return f"<= {c.max_days} days"
+    if k == "logseal-due":
+        return f"checked in the last {c.max_days} days"
     if k == "free-space":
         return f">= {_mib(c.min_mb)} free"
     if k == "listeners":
@@ -1396,6 +1479,7 @@ def want_text(c) -> str:
             "fwupd-reports": "no report address", "audit-load": "loaded, no error",
             "auditd-logging": "not suspended",
             "setuid-known": "none new", "harden-check": "no change, all pass",
+            "logseal-result": "all seals check out",
             "home-watch": "as accepted", "iommu-vendor": "arg of the CPU vendor",
             "irq-remap": "on"}.get(k, "-")
 

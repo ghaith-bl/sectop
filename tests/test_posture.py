@@ -2,6 +2,7 @@ import json
 import os
 import stat
 import tempfile
+import time
 import unittest
 
 import modules.posture as pos
@@ -1129,6 +1130,55 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(res(c, h)[0], "unknown")
         self.assertEqual(kinds.want_text(c), "as accepted")
 
+    def test_logseal_due(self):
+        """The weekly drive check (logseal-check): yellow from max_days after the last one,
+        and when there was none."""
+        c = chk(kind="logseal-due", path="/var/lib/logseal-check/last", max_days=6)
+        h = FakeHost()
+        r = kinds.check(c, cx(h), [])
+        self.assertEqual((r.status, r.have), ("fail", "no drive check yet"))
+        self.assertEqual(r.lines[-1][0], "fix")
+        self.assertIn("sudo logseal-check", r.lines[-1][1])
+        day = time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(NOW - 86400))
+        day = day[:-2] + ":" + day[-2:]
+        h.owned[c.path] = f"{day} ok\n"
+        r = kinds.check(c, cx(h), [])
+        self.assertEqual((r.status, r.have), ("pass", f"{day[:10]}, 1 day ago"))
+        self.assertEqual(r.lines[0][0], "next by")
+        self.assertEqual(res(c, h, now=NOW + 4 * 86400 + 3600), ("pass", f"{day[:10]}, 5 days ago"))
+        self.assertEqual(res(c, h, now=NOW + 5 * 86400), ("fail", f"{day[:10]}, 6 days ago: due"))
+        h.owned[c.path] = f"{day} problem\n"                    # due counts any result
+        self.assertEqual(res(c, h)[0], "pass")
+        h.owned[c.path] = "2026-10-27T10:00:00+03:00 ok\n"     # after now
+        self.assertEqual(res(c, h), ("unknown", "record dated 2026-10-27, after now"))
+        for bad in ("garbage\n", f"{day} fine\n", f"{day} ok extra\n", "2026-13-40T10:00:00+03:00 ok"):
+            h.owned[c.path] = bad
+            self.assertEqual(res(c, h), ("unknown", "record not readable"), bad)
+        h.owned[c.path] = ConfigError("/var/lib/logseal-check/last: group/other writable")
+        self.assertEqual(res(c, h)[0], "unknown")
+        self.assertEqual(kinds.want_text(c), "checked in the last 6 days")
+
+    def test_logseal_result(self):
+        """The last drive check's result: a problem is red (crit in the defaults)."""
+        c = chk(kind="logseal-result", path="/var/lib/logseal-check/last", sev="crit")
+        h = FakeHost()
+        self.assertEqual(res(c, h), ("unknown", "no drive check yet"))
+        h.owned[c.path] = "2026-10-24T10:00:00+03:00 ok\n"
+        self.assertEqual(res(c, h), ("pass", "2026-10-24: all seals check out"))
+        h.owned[c.path] = "2026-10-24T10:00:00+03:00 problem\n"
+        r = kinds.check(c, cx(h), [])
+        self.assertEqual((r.status, r.have), ("fail", "2026-10-24: logseal found a problem"))
+        self.assertIn("PROBLEM", r.lines[-1][1])
+        self.assertEqual(kinds.want_text(c), "all seals check out")
+
+    def test_logseal_policy_days(self):
+        base = ('[[check]]\nid = "d"\nkind = "logseal-due"\nsev = "warn"\nwhy = "w"\n'
+                'path = "/var/lib/logseal-check/last"\n')
+        self.assertEqual(policy.parse((base + "max_days = 7\n").encode())[0].max_days, 7)
+        for bad in ("max_days = 0\n", "max_days = 8\n", 'max_days = "6"\n', ""):
+            with self.assertRaises(ConfigError, msg=bad):
+                policy.parse((base + bad).encode())
+
     def test_real_read_owned(self):
         h = kinds.Host()
         with tempfile.TemporaryDirectory() as d:
@@ -1223,7 +1273,7 @@ class TestModule(unittest.TestCase):
                                 "wheel", "luks-var", "ostree-locked", "ostree-gpg", "listeners",
                                 "secure-boot", "mac-random", "hostname", "fwupd-no-reports",
                                 "auditd-logging", "iommu-groups", "suricata-running",
-                            "usbguard-active"})
+                            "usbguard-active", "logseal-result"})
         refs = {c.id for c in checks if c.ref}
         self.assertEqual(refs, set())                                    # Secure Boot on
         self.assertEqual(set(policy.KINDS) - {c.kind for c in checks}, set())   # all used
@@ -1275,6 +1325,7 @@ class TestModule(unittest.TestCase):
             "# x\n[Timer]\nOnCalendar=\nOnCalendar=*-*-1/2\n")
         st.audit.enabled = "2"   # -e 2 at boot
         h.owned["/var/lib/harden-check/result"] = HC_RESULT
+        h.owned["/var/lib/logseal-check/last"] = "2026-10-24T20:00:00+03:00 ok\n"   # weekly drive check
         snap = validate(pos.collect(st, Context((), True, "")))
         got = {r["cells"][0]: r["cells"][1] for r in snap["panels"][0]["rows"]}
         self.assertEqual({k: v for k, v in got.items() if v != "pass"}, {})

@@ -104,6 +104,8 @@ Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 | auditd-logging | - | auditd.service's own journal lines this boot: no `suspending logging` / `logging suspended` / `Could not reopen a log after resume` after the last `Init complete, auditd` or `resume logging` line. Detail: the space / write-error lines |
 | setuid-known | path | every setuid / setgid file under /usr (the `audit-rules` scan, once per start) is on the list in path (root-owned, not group / other writable, no symlink: core/config.py `read_file`; one path per line, `#` comments; read every collect). Not on it: fail, `new` lines + fix hint. On it, not under /usr: `gone` lines only. No list: fail. Unsafe list: unknown |
 | harden-check | path | the last result of silverblue-privacy-hardening's root drift check (aidecheck.service: `aide --check`, then `harden-check`; read like setuid-known: root-owned, not group / other writable). Lines `time`, `check<TAB>id<TAB>status<TAB>summary`, `item<TAB>id<TAB>text`. A failed check: fail, have = its summary, detail = failed / not checked checks and their items, `more` when cut, a fix hint (`sudo harden-check --accept`) when `aide` fails. Older than 26 h: fail, unknown in the first 15 min after boot (the timer runs 5 min after boot). No result: fail |
+| logseal-due | path, max_days | the weekly drive check of silverblue-privacy-hardening's log seals (`sudo logseal-check`: `logseal verify` + a checkpoint with the offline drive) writes one line `<date -Iseconds> ok|problem` to a root-owned file (read like harden-check). Pass while the last check is younger than max_days (1..7, CIS Controls v8.1 8.11: weekly or more often), detail `next by`; older: fail `<day>, <n> days ago: due` with the fix line. No record: fail `no drive check yet`. Not readable, or dated more than 5 min after now: unknown |
+| logseal-result | path | the same record: `ok` pass, `problem` fail (a sealed log part or a seal changed, seals removed up to a checkpoint: evidence of tampering, so crit in the defaults). No record: unknown |
 | home-watch | path | the home watch's report (sectop-home@<user>.service, `/run/sectop-home/<user>/report.json`, owner sectop-home, max 180 s old) against the accepted list in path (root-owned, like setuid-known; lines `user<TAB>name`, `entry<TAB>path<TAB>sig`). New / changed / gone / unreadable entries: fail, have = count + the first, detail = each (`changed` names the fields: mode, size, ctime, link target, ...), `more` when cut, fix hint `--home-accept`. No list or no fresh report: fail. Unsafe list: unknown |
 | iommu-vendor | - | the IOMMU arg of the CPU (`vendor_id` in `/proc/cpuinfo`) is in `/proc/cmdline`: GenuineIntel `intel_iommu=on`, AuthenticAMD `amd_iommu=force_isolation`. Another vendor: unknown |
 | iommu-groups | want | every `/sys/kernel/iommu_groups/<n>/type` = want (`DMA`: translated, strict flush; not `identity`, not `DMA-FQ`). No group: fail (IOMMU off). have = counts per type, detail = the groups that differ |
@@ -117,7 +119,7 @@ without `..`.
 
 From silverblue-privacy-hardening (harden-workstation.sh, docs/deviations.md,
 docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agreed
-2026-10-26. 94 checks.
+2026-10-26. 96 checks.
 
     crit  SELinux enforcing now; audit=1 + backlog in kernel args; audit not switched
           off; auditd, firewalld, USBGuard running; Suricata running or not needed now
@@ -126,11 +128,13 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
           auditd not suspended; firewalld zone drop; only root UID 0; wheel =
           the admin; /var on LUKS; system image not unlocked; ostree remotes verify; listeners;
           Secure Boot on; no hardware MAC on a link that is up; hostname localhost; fwupd
-          sends no reports; every IOMMU group type DMA
+          sends no reports; every IOMMU group type DMA; the last drive check of the log
+          seals found no problem (logseal-result)
     warn  SELinux config enforcing + targeted; audit rules >= 53 + 2 per setuid file; audit locked
           (-e 2); audit rules loaded without an error; >= 2 GiB free on /var; no setuid
           / setgid program I have not seen; no file changed since I accepted it and
-          the root checks pass (harden-check, daily); start places in the desktop home
+          the root checks pass (harden-check, daily); the log seals checked with the
+          offline drive in the last 6 days (logseal-due); start places in the desktop home
           as accepted (home-watch); firmware metadata every second day; journald audit
           socket; su closed (sugroup empty, pam_wheel); faillock 5 / 900 s; pwquality 15
           / 4 classes; login.defs min age >= 1 (new accounts: existing ones are in
