@@ -85,7 +85,7 @@ IFACE_RE = netd.IFACE_RE
 
 # hostfw counter / log kind -> severity. None = hidden (counter only, no event).
 SEV = {
-    "out_leak": "crit", "out_split": "crit",
+    "out_leak": "crit", "out_split": "crit", "fwd_vm_split": "crit",
     "out_dns": "warn", "in_lan": "warn", "in_vpn": "warn", "out_noscope": "warn",
     "fwd_vm_lan": "warn", "fwd_in": "warn",
     "out_disco": "info", "out_share": "info", "out_lan": "info",
@@ -93,11 +93,11 @@ SEV = {
 }
 # allowed traffic: counted, never raises status
 ALLOWED = {"out_dns_vpn", "out_wg", "out_vpn_api", "out_router_admin", "out_lan_allow",
-           "out_lan_scan", "out_new", "fwd_vm_new"}
+           "out_lan_scan", "out_new", "fwd_vm_new", "fwd_vm_mss"}
 AUDIT_ONLY = {"out_new", "fwd_vm_new"}          # every new flow: audit box, no event
 LOG_ONLY = {"in_noise", "in_lan", "in_vpn"}     # hostfw logs, firewalld zone decides
 # blocked in every mode: their chain has its own reject / drop, no jump enforce
-ALWAYS_BLOCK = {"out_split", "in_disco"}
+ALWAYS_BLOCK = {"out_split", "fwd_vm_split", "in_disco"}
 AUDIT_COLUMNS = ["last", "n", "dir", "verdict", "proto", "uid", "prog", "src", "dst", "iface"]
 LEAK_COLUMNS = ["age", "uid", "proto", "dst", "iface", "context"]
 PEER_COLUMNS = ["peer", "open", "new", "drop", "prog", "last"]
@@ -171,6 +171,10 @@ MATCH = {
     "out_split": "VPN split tunneling (ct mark 0xf41, or the relay mark on a non-root "
                  "socket: mullvad-exclude) not to a VM bridge: a program tried to leave "
                  "the tunnel; rejected in every mode",
+    "fwd_vm_split": "forwarded VM traffic with the split tunneling mark (ct mark 0xf41): "
+                    "Mullvad would route it to the uplink; rejected in every mode",
+    "fwd_vm_mss": "new VM tcp flows via the tunnel (SYN out, SYN-ACK back): segment size "
+                  "clamped to fit the tunnel (not a verdict)",
     "fwd_vm_lan": "VM traffic to LAN / uplink (not via the tunnel)",
     "fwd_in": "new forwarded traffic not from a VM",
     "in_noise": "LAN broadcast / multicast to the host (not via the tunnel)",
@@ -181,7 +185,7 @@ MATCH = {
 }
 # Counted-only (volume) counters when the ruleset is not readable (older output, no
 # rules). Normally the kind comes from the ruleset itself: nft.logs() (2026-11-07).
-NOT_LOGGED = {"out_dns_vpn", "out_wg", "out_vpn_api"}
+NOT_LOGGED = {"out_dns_vpn", "out_wg", "out_vpn_api", "fwd_vm_mss"}
 PER = {"second": "s", "minute": "min", "hour": "h", "day": "d"}
 VERDICT_NOTE = {
     "allow": "allowed by hostfw (logged new flow or exception)",
@@ -1757,6 +1761,8 @@ KIND_WHY = {
                  "mode, still red",
     "out_dns": "DNS to a resolver that is not the VPN's: a DNS leak attempt",
     "out_noscope": "an app without its own scope (in GNOME Shell's cgroup) made a new flow",
+    "fwd_vm_split": "a VM flow carried the split tunneling mark (it would leave around the "
+                    "tunnel): rejected in every mode, still red",
     "fwd_vm_lan": "a VM sent to the LAN or outside the tunnel",
     "fwd_in": "forwarded traffic that is not from a VM",
     "in_lan": "a new connection to this host from the LAN (the firewalld zone drops it)",
@@ -1836,6 +1842,10 @@ RULE = {
                     "(no scope of their own)"),
     "out_split": ("anything", "around the tunnel (split tunneling), not to a VM bridge",
                   "programs started with mullvad-exclude"),
+    "fwd_vm_mss": ("the SYN and SYN-ACK of each new VM tcp connection",
+                   "outside, via the tunnel (segment size clamped)", "VMs"),
+    "fwd_vm_split": ("VM traffic with the split tunneling mark", "anywhere (it would take "
+                     "the uplink)", "VMs"),
     "fwd_vm_lan": ("VM traffic", "the LAN / uplink, not via the tunnel", "VMs"),
     "fwd_in": ("new forwarded traffic", "onward, through this host",
                "anything that is not a VM"),

@@ -966,6 +966,29 @@ class TestCollect(Base):
         flow = self.panel(s, "audit")["rows"][0]
         self.assertEqual(flow["cells"][2:4], ["out", "block"])
 
+    def test_vm_split_always_blocked(self):
+        """fwd_vm_split (hostfw 2026-12-21): a forwarded VM packet with the split
+        tunneling mark (Mullvad would route it to the uplink); rejected in every mode,
+        still red. fwd_vm_mss (MSS clamp) never raises status."""
+        self.add_counters("fwd_vm_split", "fwd_vm_mss")
+        for live in ("observe", "enforce", "?"):
+            self.assertEqual(fw._verdict("fwd_vm_split", live), "block", live)
+        self.assertEqual(fw.kind_sev("fwd_vm_split"), "crit")
+        self.assertIsNone(fw.kind_sev("fwd_vm_mss"))
+        self.collect()
+        self.tick()
+        self.bump("fwd_vm_mss", 30)
+        self.assertEqual(self.collect()["status"], "ok")
+        self.tick()
+        self.bump("fwd_vm_split", 2)
+        self.host.set("journalctl", ok(jline(
+            "vs1", self.wall - 1, "HFW-FWD-VM-SPLIT: IN=virbr-browse OUT=wlp0s20f3 "
+            "SRC=192.168.123.50 DST=198.51.100.7 LEN=52 PROTO=TCP SPT=40100 DPT=443 ACK ")))
+        s = self.collect()
+        c = self.check(s, "new:fwd_vm_split")
+        self.assertEqual((c["sev"], c["n"]), ("crit", 2))
+        self.assertIn("split tunneling mark", c["why"])
+
     def test_counter_reset(self):
         self.collect()
         self.tick()

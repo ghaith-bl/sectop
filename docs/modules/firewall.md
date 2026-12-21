@@ -110,11 +110,11 @@ Log kind = counter name: `HFW-OUT-LEAK` -> `out_leak`, `HFW-FWD-VM-LAN` -> `fwd_
 
 | sev | kinds |
 |---|---|
-| crit | out_leak (warn when blocked: enforce, 2026-11-04), out_split (always blocked, still crit) |
+| crit | out_leak (warn when blocked: enforce, 2026-11-04), out_split, fwd_vm_split (always blocked, still crit) |
 | warn | out_dns, in_lan, in_vpn, fwd_vm_lan, fwd_in, out_noscope |
 | info | out_disco, out_share, out_lan, unknown kinds |
 | hidden | in_noise (counter only, no event, no audit row); in_disco (hostfw drops it in every mode, not logged: counter only, 2026-11-16) |
-| ok | out_dns_vpn, out_wg, out_vpn_api, out_router_admin, out_lan_allow, out_lan_scan (the LAN port scan's window, 2026-11-29), out_new, fwd_vm_new (allowed) |
+| ok | out_dns_vpn, out_wg, out_vpn_api, out_router_admin, out_lan_allow, out_lan_scan (the LAN port scan's window, 2026-11-29), out_new, fwd_vm_new (allowed), fwd_vm_mss (MSS clamp of new VM tcp flows, not a verdict, 2026-12-21) |
 
 - Alerts come from counter deltas, not totals: totals since boot include the
   pre-connect window. First tick never alarms.
@@ -151,6 +151,11 @@ Log kind = counter name: `HFW-OUT-LEAK` -> `out_leak`, `HFW-FWD-VM-LAN` -> `fwd_
   outside the tunnel) not to a VM bridge.
   Own reject in hostfw, no `jump enforce`: verdict `block` in every mode (ALWAYS_BLOCK).
   crit all the same: blocked, but someone tried to leave the tunnel.
+- fwd_vm_split (hostfw 2026-12-21): a forwarded VM packet with the split tunneling mark
+  (ct mark 0xf41): Mullvad would route it to the uplink. Own reject in hostfw (tcp reset,
+  else icmpx), verdict `block` in every mode (ALWAYS_BLOCK), crit all the same: a VM flow
+  was marked (2026-12-20: the host's ICMP errors about VM flows marked them, fixed in
+  kvmlan).
 - out_noscope (hostfw 2026-11-03): new flows from GNOME Shell's cgroup (an app without
   its own scope). Own switch in hostfw, chain `enforce_noscope` (`hostfw noscope observe
   | enforce`), read from the same table (`nft.mode(text, "enforce_noscope")`): verdict
