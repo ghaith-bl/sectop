@@ -245,19 +245,19 @@ want = []
 id = "su-pam"
 kind = "lines"
 sev = "warn"
-why = "su closed: pam_wheel group=sugroup"
+why = "su closed: pam_wheel group=sugroup, requisite (no faillock count)"
 path = "/etc/pam.d/su"
-want = ["auth required pam_wheel.so use_uid group=sugroup"]
+want = ["auth requisite pam_wheel.so use_uid group=sugroup"]
 
 [[check]]
 id = "faillock-deny"
 kind = "file"
 sev = "warn"
-why = "faillock locks after 5 failures"
+why = "faillock locks after 3 failures (STIG RHEL-10-600410)"
 path = "/etc/security/faillock.conf"
 key = "deny"
 op = "<="
-want = "5"
+want = "3"
 
 [[check]]
 id = "faillock-unlock"

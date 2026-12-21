@@ -129,7 +129,7 @@ class FakeHost(kinds.Host):
                                  " 140:          0         12  IR-PCI-MSIX-0000:00:14.3    0-edge"
                                  "      iwlwifi:default_queue\n"
                                  " NMI:          0          0   Non-maskable interrupts\n"),
-            "/etc/security/faillock.conf": "# deny = 3\ndeny = 5\nunlock_time = 900\n",
+            "/etc/security/faillock.conf": "# deny = 5\ndeny = 3\nunlock_time = 900\n",
             "/etc/security/pwquality.conf": "minlen = 15\nminclass = 4\nenforce_for_root\n",
             "/etc/login.defs": "#\tPASS_MIN_DAYS\tMinimum number of days allowed\n"
                                "PASS_MAX_DAYS\t365\nPASS_MIN_DAYS\t1\nPASS_WARN_AGE\t14\n",
@@ -140,7 +140,7 @@ class FakeHost(kinds.Host):
             "/sys/kernel/security/lockdown": "[none] integrity confidentiality\n",
             "/etc/passwd": "root:x:0:0:root:/root:/bin/bash\nnull:x:1000:1000::/home/null:/bin/bash\n",
             "/etc/group": "wheel:x:10:null\nsugroup:x:1001:\n",
-            "/etc/pam.d/su": "auth\t\tsufficient\tpam_rootok.so\nauth            required"
+            "/etc/pam.d/su": "auth\t\tsufficient\tpam_rootok.so\nauth            requisite"
                              "        pam_wheel.so use_uid group=sugroup\n#auth required x\n",
             "/etc/ostree/remotes.d/fedora.conf": '[remote "fedora"]\nurl=x\ngpg-verify=true\n',
             "/etc/crypto-policies/config": "# comment\nDEFAULT\n",
@@ -309,9 +309,9 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(res(chk(path="/etc/selinux/config", key="SELINUX", want="enforcing")),
                          ("pass", "enforcing"))
         self.assertEqual(res(chk(path="/etc/security/faillock.conf", key="deny", op="<=",
-                                 want="5")), ("pass", "5"))           # commented deny = 3 skipped
+                                 want="3")), ("pass", "3"))           # commented deny = 5 skipped
         self.assertEqual(res(chk(path="/etc/security/faillock.conf", key="deny", op="<=",
-                                 want="4")), ("fail", "5"))
+                                 want="2")), ("fail", "3"))
         self.assertEqual(res(chk(path="/etc/security/pwquality.conf", key="minlen", op=">=",
                                  want="15")), ("pass", "15"))
         self.assertEqual(res(chk(path="/etc/crypto-policies/config", op="!=", want="LEGACY")),
@@ -421,10 +421,10 @@ class TestKinds(unittest.TestCase):
 
     def test_lines(self):
         c = chk(kind="lines", path="/etc/pam.d/su",
-                want=("auth required pam_wheel.so use_uid group=sugroup",))
+                want=("auth requisite pam_wheel.so use_uid group=sugroup",))
         self.assertEqual(res(c), ("pass", "1 of 1"))                     # spaces / tabs: same
         h = FakeHost()
-        h.files["/etc/pam.d/su"] = "#auth required pam_wheel.so use_uid group=sugroup\n"
+        h.files["/etc/pam.d/su"] = "#auth requisite pam_wheel.so use_uid group=sugroup\n"
         self.assertEqual(res(c, h), ("fail", "0 of 1"))                  # commented out
 
     def test_sysctl(self):

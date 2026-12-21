@@ -136,7 +136,7 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
           the root checks pass (harden-check, daily); the log seals checked with the
           offline drive in the last 6 days (logseal-due); start places in the desktop home
           as accepted (home-watch); firmware metadata every second day; journald audit
-          socket; su closed (sugroup empty, pam_wheel); faillock 5 / 900 s; pwquality 15
+          socket; su closed (sugroup empty, pam_wheel requisite); faillock 3 / 900 s; pwquality 15
           / 4 classes; login.defs min age >= 1 (new accounts: existing ones are in
           /etc/shadow, root only); shadow, gshadow, passwd, group perms; sysctls of
           90-hardening.conf (kernel, KSPP, IPv4, IPv6); no taint; CIS module blocks;
