@@ -1069,6 +1069,27 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(res(c, h)[0], "unknown")
         self.assertEqual(kinds.want_text(c), "no change, all pass")
 
+    def test_harden_check_only(self):
+        """One check of the result as its own row: the others do not touch it."""
+        c = chk(kind="harden-check", path="/var/lib/harden-check/result", only="polkit")
+        h = FakeHost()
+        self.assertEqual(res(c, h), ("unknown", "no result"))
+        h.owned[c.path] = HC_RESULT.replace("bpf-jit\tpass", "bpf-jit\tfail")
+        self.assertEqual(res(c, h)[0], "unknown")                        # older harden-check
+        good = h.owned[c.path] + "check\tpolkit\tpass\t20 rules files, 400 actions as accepted\n"
+        h.owned[c.path] = good
+        self.assertEqual(res(c, h), ("pass", "20 rules files, 400 actions as accepted"))
+        self.assertEqual(res(c, h, now=NOW + 27 * 3600)[0], "unknown")   # harden-check's row says it
+        h.owned[c.path] = good.replace("polkit\tpass\t20 rules files, 400 actions as accepted",
+                                       "polkit\tfail\t1 changes, 0 bad files") + \
+            "item\tpolkit\t+ rule /usr/share/polkit-1/rules.d/x.rules\n"
+        r = kinds.check(c, cx(h), [])
+        self.assertEqual((r.status, r.have), ("fail", "polkit: 1 changes, 0 bad files"))
+        self.assertIn(("polkit", "+ rule /usr/share/polkit-1/rules.d/x.rules"), r.lines)
+        with self.assertRaises(ConfigError):
+            policy.parse(b'[[check]]\nid = "x"\nkind = "harden-check"\nsev = "warn"\nwhy = "x"\n'
+                         b'path = "/x"\nonly = "No Good"\n')
+
     def test_setuid_known(self):
         """A setuid program not on my list: yellow until accepted (review 2026-11-22)."""
         c = chk(kind="setuid-known", path="/etc/sectop/setuid-known.txt")
@@ -1283,7 +1304,7 @@ class TestModule(unittest.TestCase):
                                 "secure-boot", "mac-random", "hostname", "fwupd-no-reports",
                                 "auditd-logging", "iommu-groups", "suricata-running",
                             "usbguard-active", "logseal-result", "ld-so-preload",
-                                "module-sig-enforce"})
+                                "module-sig-enforce", "polkit-files"})
         refs = {c.id for c in checks if c.ref}
         self.assertEqual(refs, set())                                    # Secure Boot on
         self.assertEqual(set(policy.KINDS) - {c.kind for c in checks}, set())   # all used
@@ -1334,7 +1355,7 @@ class TestModule(unittest.TestCase):
         h.files["/etc/systemd/system/fwupd-refresh.timer.d/50-schedule.conf"] = (
             "# x\n[Timer]\nOnCalendar=\nOnCalendar=*-*-1/2\n")
         st.audit.enabled = "2"   # -e 2 at boot
-        h.owned["/var/lib/harden-check/result"] = HC_RESULT
+        h.owned["/var/lib/harden-check/result"] = HC_RESULT + "check\tpolkit\tpass\tas accepted\n"
         h.owned["/var/lib/logseal-check/last"] = "2026-10-24T20:00:00+03:00 ok\n"   # weekly drive check
         snap = validate(pos.collect(st, Context((), True, "")))
         got = {r["cells"][0]: r["cells"][1] for r in snap["panels"][0]["rows"]}

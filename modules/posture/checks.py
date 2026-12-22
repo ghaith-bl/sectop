@@ -1198,19 +1198,25 @@ def k_harden_check(c, cx: Cx) -> Res:
     runs aide --check, then harden-check; review D-U1, 2026-11-22). A file changed since
     the admin's last accept, a boot file that is not the image's, a root-only value off:
     fail (sev warn: yellow) until it is gone or accepted. Older than a day: fail, except
-    in the first minutes after boot (the timer runs 5 min after boot)."""
+    in the first minutes after boot (the timer runs 5 min after boot). only = one check
+    of it, for a row with its own severity (no or an old result: unknown, the whole row
+    says it)."""
     src = f"{c.path} (aidecheck.service, root)"
     try:
         text = cx.host.read_owned(c.path)
     except (ConfigError, OSError) as e:
         return Res("unknown", (str(e) if isinstance(e, ConfigError) else _err(e))[:120], source=src)
     if text is None:
-        res = Res("fail", "no result", source=src)
+        res = Res("unknown" if c.only else "fail", "no result", source=src)
         res.lines = [("fix", "sudo ./harden-workstation.sh integrity (aide layered first)")]
         return res
     when, checks = parse_harden_check(text)
     if when is None or not checks:
         return Res("unknown", "result not readable", source=src)
+    if c.only:
+        checks = [x for x in checks if x[0] == c.only]
+        if not checks:
+            return Res("unknown", f"no {c.only} check in the result (older harden-check?)", source=src)
     age = cx.now - when
     if age > HC_STALE:
         try:
@@ -1220,7 +1226,8 @@ def k_harden_check(c, cx: Cx) -> Res:
         hours = int(age // 3600)
         if up < HC_BOOT_GRACE:
             return Res("unknown", f"{hours} h old, the run after boot is due", source=src)
-        res = Res("fail", f"{hours} h old: did aidecheck.service run?", source=src)
+        res = Res("unknown" if c.only else "fail", f"{hours} h old: did aidecheck.service run?",
+                  source=src)
         res.lines = [("fix", "systemctl status aidecheck.timer aidecheck.service")]
         return res
     bad = [x for x in checks if x[1] == "fail"]
@@ -1232,7 +1239,7 @@ def k_harden_check(c, cx: Cx) -> Res:
         res = Res("unknown", f"{len(unk)} of {len(checks)} not checked: "
                              + " ".join(x[0] for x in unk), source=src)
     else:
-        return Res("pass", f"{len(checks)} checks pass", source=src,
+        return Res("pass", checks[0][2][:120] if c.only else f"{len(checks)} checks pass", source=src,
                    lines=[(x[0], x[2]) for x in checks][:MAX_LINES])
     lines = []
     for cid, st, summ, items in bad + unk:

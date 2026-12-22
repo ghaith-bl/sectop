@@ -114,6 +114,17 @@ sev = "warn"
 why = "no file changed since accepted (AIDE), boot files = image, root-only values as set"
 path = "/var/lib/harden-check/result"
 
+# one check of the same result, red: polkit's rules files and the default answers of its
+# actions as the admin accepted them (harden-check --accept-polkit). A new or changed rule
+# can give root without a password. Checked daily + 5 min after boot.
+[[check]]
+id = "polkit-files"
+kind = "harden-check"
+sev = "crit"
+why = "polkit rules files and action defaults as accepted"
+path = "/var/lib/harden-check/result"
+only = "polkit"
+
 # silverblue-privacy-hardening logseal: the weekly check with the offline drive (sudo
 # logseal-check: logseal verify + a checkpoint) writes the date and the result to a
 # root-owned file anyone may read. Due after max_days (1..7; CIS Controls v8.1 8.11:

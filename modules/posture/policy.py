@@ -69,7 +69,7 @@ KINDS = {
     "auditd-logging": (set(), set()),
     "free-space": ({"path", "min_mb"}, set()),
     "setuid-known": ({"path"}, set()),
-    "harden-check": ({"path"}, set()),
+    "harden-check": ({"path"}, {"only"}),
     "logseal-due": ({"path", "max_days"}, set()),
     "logseal-result": ({"path"}, set()),
     "home-watch": ({"path"}, set()),
@@ -117,6 +117,7 @@ class Check:
     setuid_key: str = ""            # audit-rules: key of the rules for setuid programs
     setuid_rules: int = 1           # audit-rules: rules per setuid program (2: one per arch)
     min_mb: int = 0                 # free-space: MiB free at least
+    only: str = ""                  # harden-check: one check of the result
 
 
 def _text(v, w: str, most: int = MAX_TEXT, empty: bool = False) -> str:
@@ -171,6 +172,10 @@ def _check(t, i: int, path: str, seen: set) -> Check:
         args["path"] = p
     if "key" in t:
         args["key"] = _text(t["key"], f"{w}.key", 64)
+    if "only" in t:
+        if not isinstance(t["only"], str) or not ID_RE.fullmatch(t["only"]):
+            raise ConfigError(f"{w}.only: a check id of the result required")
+        args["only"] = t["only"]
     if "op" in t:
         if t["op"] not in OPS:
             raise ConfigError(f"{w}.op: one of {' '.join(OPS)} required")

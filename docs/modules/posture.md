@@ -104,7 +104,7 @@ Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 | audit-load | - | audit-rules.service ran this boot (`ExecMainStartTimestampMonotonic` not 0), `Result=success`, `ExecMainStatus=0`, and none of its own journal lines this boot has the word `error`. Detail: result, the error lines (time + text), a fix hint |
 | auditd-logging | - | auditd.service's own journal lines this boot: no `suspending logging` / `logging suspended` / `Could not reopen a log after resume` after the last `Init complete, auditd` or `resume logging` line. Detail: the space / write-error lines |
 | setuid-known | path | every setuid / setgid file under /usr (the `audit-rules` scan, once per start) is on the list in path (root-owned, not group / other writable, no symlink: core/config.py `read_file`; one path per line, `#` comments; read every collect). Not on it: fail, `new` lines + fix hint. On it, not under /usr: `gone` lines only. No list: fail. Unsafe list: unknown |
-| harden-check | path | the last result of silverblue-privacy-hardening's root drift check (aidecheck.service: `aide --check`, then `harden-check`; read like setuid-known: root-owned, not group / other writable). Lines `time`, `check<TAB>id<TAB>status<TAB>summary`, `item<TAB>id<TAB>text`. A failed check: fail, have = its summary, detail = failed / not checked checks and their items, `more` when cut, a fix hint (`sudo harden-check --accept`) when `aide` fails. Older than 26 h: fail, unknown in the first 15 min after boot (the timer runs 5 min after boot). No result: fail |
+| harden-check | path, only (optional) | the last result of silverblue-privacy-hardening's root drift check (aidecheck.service: `aide --check`, then `harden-check`; read like setuid-known: root-owned, not group / other writable). Lines `time`, `check<TAB>id<TAB>status<TAB>summary`, `item<TAB>id<TAB>text`. A failed check: fail, have = its summary, detail = failed / not checked checks and their items, `more` when cut, a fix hint (`sudo harden-check --accept`) when `aide` fails. Older than 26 h: fail, unknown in the first 15 min after boot (the timer runs 5 min after boot). No result: fail. `only` = one check id of the result, for a row with its own severity (polkit-files); there an old or missing result is unknown |
 | logseal-due | path, max_days | the weekly drive check of silverblue-privacy-hardening's log seals (`sudo logseal-check`: `logseal verify` + a checkpoint with the offline drive) writes one line `<date -Iseconds> ok|problem` to a root-owned file (read like harden-check). Pass while the last check is younger than max_days (1..7, CIS Controls v8.1 8.11: weekly or more often), detail `next by`; older: fail `<day>, <n> days ago: due` with the fix line. No record: fail `no drive check yet`. Not readable, or dated more than 5 min after now: unknown |
 | logseal-result | path | the same record: `ok` pass, `problem` fail (a sealed log part or a seal changed, seals removed up to a checkpoint: evidence of tampering, so crit in the defaults). No record: unknown |
 | home-watch | path | the home watch's report (sectop-home@<user>.service, `/run/sectop-home/<user>/report.json`, owner sectop-home, max 180 s old) against the accepted list in path (root-owned, like setuid-known; lines `user<TAB>name`, `entry<TAB>path<TAB>sig`). New / changed / gone / unreadable entries: fail, have = count + the first, detail = each (`changed` names the fields: mode, size, ctime, link target, ...), `more` when cut, fix hint `--home-accept`. No list or no fresh report: fail. Unsafe list: unknown |
@@ -113,7 +113,7 @@ Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 | irq-remap | - | `/proc/interrupts` names `IR-` chips (IR-PCI-MSI*, IR-IO-APIC): interrupt remapping on |
 | free-space | path, min_mb | `statvfs(path)`: free blocks for users (`f_bavail`) x `f_frsize` >= min_mb MiB. Search on the parent folders is enough (`/var/log/audit` itself is root 0700) |
 
-Limits: 100 checks, 64 items per list / table, paths `A-Z a-z 0-9 _ . @ % + : / -`
+Limits: 150 checks, 64 items per list / table, paths `A-Z a-z 0-9 _ . @ % + : / -`
 without `..`.
 
 ## Defaults (deploy/posture.toml)
@@ -130,7 +130,8 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
           the admin; /var on LUKS; system image not unlocked; ostree remotes verify; listeners;
           Secure Boot on; no hardware MAC on a link that is up; hostname localhost; fwupd
           sends no reports; every IOMMU group type DMA; the last drive check of the log
-          seals found no problem (logseal-result)
+          seals found no problem (logseal-result); polkit rules files and action
+          defaults as accepted (polkit-files)
     warn  SELinux config enforcing + targeted; audit rules >= 53 + 2 per setuid file; audit locked
           (-e 2); audit rules loaded without an error; >= 2 GiB free on /var; no setuid
           / setgid program I have not seen; no file changed since I accepted it and
