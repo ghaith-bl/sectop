@@ -371,6 +371,43 @@ sev = "warn"
 why = "IPv6 sysctls of 90-hardening.conf"
 values = { "net.ipv6.conf.all.accept_ra" = "0", "net.ipv6.conf.default.accept_ra" = "0", "net.ipv6.conf.all.accept_redirects" = "0", "net.ipv6.conf.default.accept_redirects" = "0", "net.ipv6.conf.all.accept_source_route" = "0", "net.ipv6.conf.default.accept_source_route" = "0", "net.ipv6.conf.all.forwarding" = "0", "net.ipv6.conf.default.forwarding" = "0" }
 
+# silverblue-privacy-hardening map items 25 / 29 (2026-12-22): library preload and the
+# loader's folder list (ATT&CK T1574.006; STIG RHEL 10 RHEL-10-400110 .. 400215: library
+# files and folders root-owned, 755 or less), signed modules only
+
+[[check]]
+id = "ld-so-preload"
+kind = "absent"
+sev = "crit"
+why = "no /etc/ld.so.preload (a library loaded into every program)"
+path = "/etc/ld.so.preload"
+
+[[check]]
+id = "ld-so-conf"
+kind = "perms"
+sev = "warn"
+why = "loader folder list root-owned, 644 or less"
+path = "/etc/ld.so.conf"
+mode = "644"
+owner = "root:root"
+
+[[check]]
+id = "ld-so-conf-d"
+kind = "perms"
+sev = "warn"
+why = "loader folder list dir root-owned, 755 or less"
+path = "/etc/ld.so.conf.d"
+mode = "755"
+owner = "root:root"
+
+[[check]]
+id = "module-sig-enforce"
+kind = "file"
+sev = "crit"
+why = "kernel loads signed modules only (module.sig_enforce)"
+path = "/sys/module/module/parameters/sig_enforce"
+want = "Y"
+
 [[check]]
 id = "taint"
 kind = "taint"

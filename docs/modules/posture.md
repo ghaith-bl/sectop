@@ -89,6 +89,7 @@ Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 | uid0 | want (list) | the accounts with UID 0 (`/etc/passwd`) = want |
 | group | group, want (list) | every member is in want (`[]` = must be empty) |
 | perms | path, mode, owner | stat: no mode bit beyond mode, owner = `user:group` |
+| absent | path | nothing there (stat: no such file); present: fail with its size |
 | ostree-unlocked | - | no overlay mounted on `/usr` (`ostree admin unlock`, `rpm-ostree usroverlay`) |
 | ostree-staged | - | no `/run/ostree/staged-deployment` |
 | ostree-age | max_days | booted commit not older (rpm-ostree, once a day) |

@@ -53,6 +53,7 @@ KINDS = {
     "uid0": ({"want"}, set()),
     "group": ({"group", "want"}, set()),
     "perms": ({"path", "mode", "owner"}, set()),
+    "absent": ({"path"}, set()),
     "ostree-unlocked": (set(), set()),
     "ostree-staged": (set(), set()),
     "ostree-age": ({"max_days"}, set()),
@@ -76,7 +77,7 @@ KINDS = {
     "iommu-groups": ({"want"}, set()),
     "irq-remap": (set(), set()),
 }
-MAX_CHECKS = 100
+MAX_CHECKS = 150
 MAX_ITEMS = 64                      # values / units / lines / allow / want lists
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
 TEXT_RE = re.compile(r"[\x20-\x7e]+")         # printable ASCII

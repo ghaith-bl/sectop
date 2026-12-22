@@ -23,8 +23,10 @@ is a USER_AUTH failure; sudo logs `user NOT in sudoers` also after wrong passwor
 
 Severity (decided 2026-10-25: red = dangerous or suspicious, worth following up, not
 everything): crit = account locked, sudo refused by policy, su by a non-root user (su
-is closed on my host: pam_wheel, empty group sugroup); warn = failed authentication;
-info = authentication ok, lock reset. A crit row is also a check (alert) while its last
+is closed on my host: pam_wheel, empty group sugroup), failed authentication of an
+admin account (a member of wheel: faillock locks it after 3 in 15 min, and nothing but
+me should ever type that password; decided 2026-12-21); warn = other failed
+authentication; info = authentication ok, lock reset. A crit row is also a check (alert) while its last
 one is under the window (the same 1 h as the watch list).
 """
 
@@ -32,6 +34,7 @@ import collections
 import hashlib
 import os
 import re
+import time
 
 from core import proc as procmod
 
@@ -46,6 +49,9 @@ POLICY = {"user NOT in sudoers": "not in sudoers", "command not allowed": "not a
 TRIES_RE = re.compile(r"\d+ incorrect password attempts?")
 SAFE_RE = re.compile(r"[^A-Za-z0-9_.@%+-]")
 SUDO_EXE = "/usr/bin/sudo"
+GROUP = "/etc/group"
+ADMIN_GROUP = "wheel"
+ADMIN_TTL = 60                                          # s between reads of GROUP
 MAX_ROWS = 200
 MAX_CHECKS = 50
 COLUMNS = ["last", "n", "login>user", "service", "result", "tty"]
@@ -67,6 +73,30 @@ class Auth:
     def __init__(self):
         self.rows = collections.OrderedDict()           # key -> Row, least recent first
         self.fails = 0                                  # failed authentications since start
+
+
+_admins = {"at": None, "set": frozenset()}
+
+
+def admin_accounts(now: float | None = None) -> frozenset:
+    """The members of ADMIN_GROUP (the sudo accounts), read from GROUP at most every
+    ADMIN_TTL s. Unreadable: the last set (empty at first)."""
+    now = time.monotonic() if now is None else now
+    if _admins["at"] is not None and now - _admins["at"] < ADMIN_TTL:
+        return _admins["set"]
+    _admins["at"] = now
+    try:
+        with open(GROUP, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                parts = line.rstrip("\n").split(":")
+                if len(parts) >= 4 and parts[0] == ADMIN_GROUP:
+                    _admins["set"] = frozenset(m for m in parts[3].split(",") if m)
+                    break
+            else:
+                _admins["set"] = frozenset()
+    except OSError:
+        pass
+    return _admins["set"]
 
 
 def _tty(terminal: str | None) -> str:
@@ -119,6 +149,8 @@ def audit_event(a: Auth, ev, ts: float, name, prog=_none) -> None:
             sev, why = "crit", "su by a non-root user (su is closed: I use sudo)"
         elif ok:
             sev, why = "info", "authentication ok"
+        elif user in admin_accounts():
+            sev, why = "crit", "wrong password for an admin account (3 in 15 min lock it)"
         else:
             sev, why = "warn", "authentication failed (wrong password, or a locked account)"
         _add(a, login, user, svc, "ok" if ok else "failed", ts, sev, why,

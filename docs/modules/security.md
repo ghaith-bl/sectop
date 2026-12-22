@@ -133,8 +133,10 @@ service, result, tty. Full width, below the commands box. Newest first. Title:
   everything):
 
       crit  account locked; sudo refused by policy; su by a non-root user
-            (su is closed on my host: pam_wheel group=sugroup, empty; I use sudo)
-      warn  failed authentication (wrong password, or a locked account trying again)
+            (su is closed on my host: pam_wheel group=sugroup, empty; I use sudo);
+            failed authentication of an admin account (member of wheel, read from
+            /etc/group every 60 s; faillock locks it after 3 in 15 min, 2026-12-21)
+      warn  other failed authentication (wrong password, or a locked account trying again)
       info  authentication ok, lock reset
 
   `sudo su` (root runs su: pam_rootok, uid 0) is ok, not the su alert.

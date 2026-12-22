@@ -421,6 +421,17 @@ def k_perms(c, cx: Cx) -> Res:
     return Res("pass" if ok else "fail", f"{mode:o} {owner}", source=c.path)
 
 
+def k_absent(c, cx: Cx) -> Res:
+    """The path must not exist (a file there would change every program: ld.so.preload)."""
+    try:
+        st = cx.host.stat(c.path)
+    except FileNotFoundError:
+        return Res("pass", "absent", source=c.path)
+    except OSError as e:
+        return Res("unknown", _err(e), source=c.path)
+    return Res("fail", f"present, {st.st_size} bytes", source=c.path)
+
+
 def _remotes(text: str) -> list:
     """-> [(remote, gpg-verify value or None)] of one remotes.d file."""
     out, name = [], None
@@ -1419,7 +1430,7 @@ KINDS = {
     "luks": k_luks, "secureboot": k_secureboot, "lockdown": k_lockdown,
     "audit-rules": k_audit_rules, "audit-enabled": k_audit_enabled,
     "audit-locked": k_audit_locked, "uid0": k_uid0,
-    "group": k_group, "perms": k_perms, "ostree-unlocked": k_ostree_unlocked,
+    "group": k_group, "perms": k_perms, "absent": k_absent, "ostree-unlocked": k_ostree_unlocked,
     "ostree-staged": k_ostree_staged, "ostree-age": k_ostree_age, "ostree-gpg": k_ostree_gpg,
     "firewalld-zone": k_firewalld_zone, "wifi-ipv6": k_wifi_ipv6, "nm-props": k_nm_props,
     "mac-local": k_mac_local, "hostname": k_hostname, "dns-servers": k_dns_servers,
@@ -1450,6 +1461,8 @@ def want_text(c) -> str:
         return f"only {c.want}" if c.want.strip() else "none"
     if k == "audit-rules":
         return f">= {c.want} + {c.setuid_rules} per setuid file" if c.setuid_key else f">= {c.want}"
+    if k == "absent":
+        return "absent"
     if k == "perms":
         return f"{c.mode:o} {c.owner}"
     if k == "ostree-age":

@@ -134,6 +134,7 @@ class FakeHost(kinds.Host):
             "/etc/login.defs": "#\tPASS_MIN_DAYS\tMinimum number of days allowed\n"
                                "PASS_MAX_DAYS\t365\nPASS_MIN_DAYS\t1\nPASS_WARN_AGE\t14\n",
             "/proc/sys/kernel/tainted": "12288\n",
+            "/sys/module/module/parameters/sig_enforce": "Y\n",
             "/proc/self/mountinfo": MOUNTINFO,
             "/sys/block/dm-0/dm/name": "luks-1234\n",
             "/sys/block/dm-0/dm/uuid": "CRYPT-LUKS2-1234abcd-luks-1234\n",
@@ -497,6 +498,14 @@ class TestKinds(unittest.TestCase):
         self.assertEqual((r.status, r.have, r.lines), ("fail", "null eve", [("not allowed", "eve")]))
         self.assertEqual(res(chk(kind="group", group="sugroup", want=()), h), ("fail", "bob"))
         self.assertEqual(res(chk(kind="group", group="nope", want=())), ("fail", "no group nope"))
+
+    def test_absent(self):
+        c = chk(kind="absent", path="/etc/ld.so.preload")
+        self.assertEqual(res(c), ("pass", "absent"))
+        h = FakeHost()
+        h.stats["/etc/ld.so.preload"] = (0o100644, 0, 0)
+        self.assertEqual(res(c, h)[0], "fail")
+        self.assertTrue(res(c, h)[1].startswith("present"))
 
     def test_perms(self):
         c = chk(kind="perms", path="/etc/shadow", mode=0, owner="root:root")
@@ -1273,7 +1282,8 @@ class TestModule(unittest.TestCase):
                                 "wheel", "luks-var", "ostree-locked", "ostree-gpg", "listeners",
                                 "secure-boot", "mac-random", "hostname", "fwupd-no-reports",
                                 "auditd-logging", "iommu-groups", "suricata-running",
-                            "usbguard-active", "logseal-result"})
+                            "usbguard-active", "logseal-result", "ld-so-preload",
+                                "module-sig-enforce"})
         refs = {c.id for c in checks if c.ref}
         self.assertEqual(refs, set())                                    # Secure Boot on
         self.assertEqual(set(policy.KINDS) - {c.kind for c in checks}, set())   # all used

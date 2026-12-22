@@ -358,6 +358,21 @@ class TestCommands(unittest.TestCase):
         self.assertIn("(journal: follower down)", snap["panels"][0]["title"])
 
 
+_GROUPS = tempfile.TemporaryDirectory()
+
+
+def set_wheel(*members):
+    """auth reads the admin accounts (wheel) from this test file, not the host's."""
+    path = os.path.join(_GROUPS.name, "group")
+    with open(path, "w") as f:
+        f.write("root:x:0:\nwheel:x:10:%s\nsugroup:x:1001:\n" % ",".join(members))
+    auth.GROUP = path
+    auth._admins.update(at=None, set=frozenset())
+
+
+set_wheel()                     # fixtures: no fixture account is an admin
+
+
 def auth_rows(snap):
     """login>user, service, result -> (n, sev, tty, detail)."""
     p = snap["panels"][1]
@@ -408,6 +423,31 @@ class TestAuth(unittest.TestCase):
                 _, snap = capture(name)
                 got = {k: v[:3] for k, v in auth_rows(snap).items()}
                 self.assertEqual(got, rows_)
+
+    def test_admin_failure_red(self):
+        """A failed password of an admin account (wheel) is crit + alert (faillock locks it
+        after 3); the same failure for another account stays warn."""
+        set_wheel("sectop-locktest")
+        try:
+            _, snap = capture("not-sudoers")
+        finally:
+            set_wheel()
+        r = auth_rows(snap)
+        self.assertEqual(r[("null>sectop-locktest", "sudo", "failed")][1], "crit")
+        self.assertEqual(r[("null>null", "sudo", "failed")][1], "warn")
+        self.assertIn("auth:sudo:failed:null:sectop-locktest",
+                      [c["key"] for c in snap["checks"]])
+
+    def test_admin_accounts_cached(self):
+        set_wheel("a", "b")
+        self.assertEqual(auth.admin_accounts(100.0), {"a", "b"})
+        with open(auth.GROUP, "w") as f:
+            f.write("wheel:x:10:c\n")
+        self.assertEqual(auth.admin_accounts(120.0), {"a", "b"})       # within the TTL
+        self.assertEqual(auth.admin_accounts(161.0), {"c"})
+        auth.GROUP = os.path.join(_GROUPS.name, "missing")
+        self.assertEqual(auth.admin_accounts(300.0), {"c"})             # unreadable: last set
+        set_wheel()
 
     def test_root_su_is_fine(self):
         """sudo su: root runs su (pam_rootok) -> ok, not the su-by-a-user alert."""
