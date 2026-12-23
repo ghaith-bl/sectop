@@ -26,6 +26,7 @@ MODULES: tuple[str, ...] = (
     "modules.security",
     "modules.posture",
     "modules.system",
+    "modules.ports",
 )
 
 IMPORT_RE = re.compile(r"modules\.([a-z0-9_]+)")

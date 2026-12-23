@@ -93,7 +93,7 @@ columns, the admin's login name.
 
 - core: config, module registry, safe subprocess runner, sanitizer, alert engine + noise list,
   collector (service), state file, screens, curses renderer (UI)
-- screens: 1 firewall, 2 security, 3 processes. Each uses the whole terminal
+- screens: 1 firewall, 2 security, 3 processes, 4 ports. Each uses the whole terminal
   (docs/architecture.md)
 - modules: collectors, return a JSON-serializable Snapshot
   (see docs/module-interface.md)
@@ -136,6 +136,9 @@ columns, the admin's login name.
 - system (screen 3): cpu, load, memory, swap, pressure, disk io, /var + /boot space,
   temperatures; programs box (one row per program: cpu, memory, peaks), zombies and
   processes stuck in D state (docs/architecture.md, Processes screen)
+- ports (screen 4): every open port, in (who listens, open to whom) and out (which program
+  uses which remote port), system or mine, expected or NEW against the list I accepted
+  (docs/modules/ports.md)
 
 ## Screen legend
 
@@ -215,6 +218,7 @@ signed, the release tags are. GitHub shows the tag as Verified. How the tags are
     sudo ./install.sh --home-accept     # start places in the desktop home as now: accepted
     sudo ./install.sh --lan-accept      # this network's router: trusted (lan box)
     sudo ./install.sh --lan-devices-accept   # the devices seen now on this network: mine
+    sudo ./install.sh --ports-accept    # ports seen in and out: the ones I name are expected
 
 First install: log out and in once (the sudo user joins group sectop).
 
@@ -226,7 +230,7 @@ See docs/install.md.
 
 ## Run
 
-    sectop [SCREEN]     # firewall | security | processes | 1-3
+    sectop [SCREEN]     # firewall | security | processes | ports | 1-4
 
 No sudo: collector, net unit and UI refuse to run as root.
 

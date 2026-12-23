@@ -427,12 +427,12 @@ class TestScreens(unittest.TestCase):
         self.assertEqual(find("firewall"), 0)
         self.assertEqual(find("3"), 2)
         self.assertEqual(find("processes"), 2)
-        for bad in ("0", "4", "", "Firewall", "\uff11", "-1", "1 "):
+        for bad in ("0", "5", "", "Firewall", "\uff11", "-1", "1 "):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 find(bad)
 
     def test_names(self):
-        self.assertEqual(names(), ("firewall", "security", "processes"))
+        self.assertEqual(names(), ("firewall", "security", "processes", "ports"))
         self.assertEqual(names((Screen("a"),)), ("a",))
 
     def test_every_module_on_one_screen(self):

@@ -22,7 +22,6 @@ See docs/modules/firewall.md.
 """
 
 import collections
-import dataclasses
 import ipaddress
 import os
 import pwd
@@ -38,6 +37,7 @@ from core import userd
 from core.module import MAX_PROGS as ROW_PROGS, PROG_RE, SEV_RANK, box_ref, worst
 from core.run import run as _run
 from modules.firewall import conns, journal, nft, track, vpn
+from modules.firewall.shared import name_shared as _name_shared
 
 NAME = "firewall"
 INTERVAL = netd.FW_INTERVAL
@@ -1379,39 +1379,6 @@ def _conns(st: State, checks: list) -> tuple:
         _chk(checks, "ss", "warn", "ss error", _fail(res))
         return [], _fail(res)
     return _name_shared(st, conns.parse(res.out)), ""
-
-
-def _helper(st: State) -> dict:
-    """User helpers (core/userd.py), once per tick: socket inode -> Owner."""
-    if st.helper is None:
-        try:
-            st.helper, st.helper_notes = st.users()
-        except (OSError, ValueError) as e:
-            st.helper, st.helper_notes = {}, [f"{type(e).__name__}: {e}"]
-    return st.helper
-
-
-def _name_shared(st: State, cs: list) -> list:
-    """Sockets from GNOME Shell's shared cgroup (core/proc.py shared()): the cgroup's
-    program is not theirs. Owner from the user helper (inode): GNOME's own process ->
-    org.gnome.Shell, another -> org.gnome.Shell/<comm>. No owner: org.gnome.Shell/?
-    while the cgroup holds other processes (strays), else org.gnome.Shell."""
-    out = []
-    for c in cs:
-        if c.procs and c.procs != (procmod.program(c.cgroup),) or not procmod.shared(c.cgroup):
-            out.append(c)                     # ss -p name, or not a shared cgroup
-            continue
-        base = procmod.program(c.cgroup) or "?"
-        o = _helper(st).get(c.ino) if c.ino else None
-        if o is not None and o.cgroup == c.cgroup:
-            name = base if procmod.own(o.comm) else f"{base}/{o.comm}"
-        else:
-            if c.cgroup not in st.shared:
-                st.shared[c.cgroup] = procmod.strays(c.cgroup, st.cgroup_root, st.proc_root)
-            strays = st.shared[c.cgroup]
-            name = base if strays is not None and not strays else f"{base}/?"
-        out.append(dataclasses.replace(c, procs=(name,)))
-    return out
 
 
 class Peer:

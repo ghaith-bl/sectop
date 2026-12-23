@@ -9,6 +9,7 @@
 #   sudo ./install.sh --home-accept         start places in the desktop home as now: accepted
 #   sudo ./install.sh --lan-accept          this network's router: trusted (lan box)
 #   sudo ./install.sh --lan-devices-accept  the devices seen now on this network: mine
+#   sudo ./install.sh --ports-accept        ports seen in and out: the ones I name are expected
 #   sudo ./install.sh --verify              installed = the commit it came from, nothing changed
 #   sudo ./install.sh --remove              stop + remove units, code, launcher, sysusers file
 #
@@ -635,6 +636,16 @@ kept_desktop() {  # $1 = sudo user -> the other desktop user with an enabled hel
   return 0
 }
 
+# --ports-accept: the ports the ports screen saw and the list does not have (core/ports.py
+# accept: numbered list, all / some / none). Root reads the collector's state file.
+ports_accept() {
+  [[ -d $CONF ]] || die "no $CONF: install first"
+  [[ -f $DEST/bin/sectop-ports ]] || die "no $DEST/bin/sectop-ports: install first"
+  /usr/bin/python3 -I -B "$DEST/bin/sectop-ports" --accept
+  [[ -f $CONF/ports-known.txt ]] && relabel "$CONF/ports-known.txt"
+  return 0
+}
+
 main() {
   [[ $EUID -eq 0 ]] || die "run with sudo"
   [[ ${1:-} == --remove ]] && { remove; return; }
@@ -644,12 +655,13 @@ main() {
   [[ ${1:-} == --home-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --home-accept"; home_accept; return; }
   [[ ${1:-} == --lan-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --lan-accept"; lan_accept; return; }
   [[ ${1:-} == --lan-devices-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --lan-devices-accept"; lan_devices_accept; return; }
+  [[ ${1:-} == --ports-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --ports-accept"; ports_accept; return; }
   local desktop=""
   if [[ ${1:-} == --desktop-user ]]; then
     [[ $# -eq 2 ]] || die "usage: sudo $0 --desktop-user NAME"
     desktop=$2; shift 2
   fi
-  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --lan-accept | --lan-devices-accept]"
+  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --lan-accept | --lan-devices-accept | --ports-accept]"
   local user=${SUDO_USER:-} repo
   [[ $user =~ $USER_RE && $user != root ]] \
     || die "run with sudo from your login (SUDO_USER missing or root)"
@@ -689,6 +701,9 @@ main() {
   fi
   if [[ ! -e $CONF/lan-devices.txt ]]; then
     log "devices box: my devices on this network, once they were seen: sudo ./install.sh --lan-devices-accept"
+  fi
+  if [[ ! -e $CONF/ports-known.txt ]]; then
+    log "ports screen: after a day of normal use, the expected ports: sudo ./install.sh --ports-accept"
   fi
   if [[ ! -e $CONF/home-known.txt ]]; then
     log "home watch: $desktop's account gives sectop-home read access (docs/install.md, Home"

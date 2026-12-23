@@ -262,7 +262,7 @@ class TestMain(unittest.TestCase):
             rc, wrapper, _, _ = self.run_main(argv)
             self.assertEqual(rc, 0)
             ui = wrapper.call_args.args[2]
-            self.assertEqual((ui.screen, ui.n_screens, ui.mask), (want, 3, True), argv)
+            self.assertEqual((ui.screen, ui.n_screens, ui.mask), (want, 4, True), argv)
 
     def test_mask_from_config(self):
         _, wrapper, _, _ = self.run_main([], types.SimpleNamespace(mask_public_ips=False,
@@ -282,7 +282,7 @@ class TestMain(unittest.TestCase):
         rc, wrapper, out, _ = self.run_main(["--help"])
         self.assertEqual(rc, 0)
         wrapper.assert_not_called()
-        self.assertIn("SCREEN: firewall | security | processes or 1-3", out)
+        self.assertIn("SCREEN: firewall | security | processes | ports or 1-4", out)
 
     def test_console_palette(self):
         """TERM=linux: soft palette before curses, reset after (2026-11-10)."""

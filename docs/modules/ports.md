@@ -1,0 +1,88 @@
+# ports module (screen 4)
+
+Every open port of this machine, in and out, by program. `modules/ports/`, accepted list
+`core/ports.py`. Like `ss -tnulp`, plus: whose it is, expected or NEW, and the outgoing
+side with the flows that closed before ss ran.
+
+## Sources
+
+- `ss -tunaeH --cgroup`, once every 2 s, as user sectop, no privilege. Program = the
+  systemd unit of the socket (docs/modules/firewall.md, Program name; GNOME Shell's shared
+  cgroup the same way). User = the socket's uid (ss leaves uid 0 out).
+- hostfw's log lines of allowed new flows (`HFW-OUT-NEW`, `HFW-OUT-ROUTER-ADMIN`,
+  `HFW-OUT-LAN-ALLOW`, `HFW-OUT-LAN-SCAN`, `HFW-FWD-VM-NEW`) from core's journal follower.
+  Blocked lines are not here (firewall screen).
+- `/proc/sys/net/ipv4/ip_local_port_range`: from which port the kernel picks by itself.
+
+## in box
+
+TCP listeners and unconnected UDP sockets. One row per protocol + port + open to + program
++ user.
+
+| column | value |
+|---|---|
+| open to | `ANY` every interface, `ANY on <iface>`, `addr` one address of this machine, `loopback` programs on this machine only. What the socket allows: hostfw and firewalld still decide |
+| owner | `system` a system account, `mine` a person's account (uid 1000-60513), `vm` a VM's process (machine.slice) |
+| state | `expected`, `NEW`, `NEW closed` (kept an hour), `not set` (no list yet) |
+| seen | since when sectop sees it (its start at most) |
+
+- A port the kernel picked (UDP; TCP only on loopback) is one line `random`: another number
+  at every start (VPN tunnel, dnsmasq queries). A UDP client waiting for one answer looks
+  the same as a server, so it shows after 10 s, and is never red. TCP open to the network
+  keeps its number: that is a server.
+- Detail: sockets, connections accepted now, unit, first / last seen, what to run.
+
+## out box
+
+One row per program + user + remote port. Remote UDP ports from 1024 up are one line
+(`udp/1024+`; the detail lists the last 10): calls and VPN relays use a new one each time.
+
+| column | value |
+|---|---|
+| via | interface, `tunnel` = the VPN; learned from log lines, `-` not known yet |
+| open | sockets now |
+| flows | allowed new flows logged since sectop started |
+
+- Left out: sockets to loopback, connections accepted by a listener (in box, `connected`),
+  packets with no socket owner (the kernel's own).
+- Name of a line without a socket: the socket up to 30 s before, else the only program
+  running as its uid (detail: guess), else `?`.
+
+## Colours, alerts
+
+| what | severity |
+|---|---|
+| NEW port open to the network (`ANY`, `addr`) | crit |
+| NEW port on loopback, NEW `random` | warn |
+| program on a NEW remote port | warn |
+| list not usable, ss failed | warn, nothing judged from it |
+
+Alerts are held 10 min. Basis: CIS Controls v8.1 4.8 (unneeded services) and 13.6
+(network flow collection), ATT&CK T1571 (non-standard port), T1205. The colours are my own
+choice, not from a standard.
+
+posture `listeners` (docs/modules/posture.md) stays: its own allow list in posture.toml, no
+loopback, every 5 min. A new port open to the network shows in both.
+
+## Accepted list
+
+`/etc/sectop/ports-known.txt`, root:sectop 0640, written by `sudo ./install.sh
+--ports-accept` only (docs/install.md, Ports). Never learned by itself: a program that is
+there on the first day would be expected for ever.
+
+    in tcp 53 loopback systemd-resolved systemd-resolve
+    out tcp 443 - brave-browser alice
+
+The user is part of a line: any user can name a unit of its own `systemd-resolved`.
+
+## Limits
+
+- The host's network namespace only. Sockets inside other ones (sandboxes, containers with
+  their own network, VMs) are not in ss; a VM's allowed flows show from the log.
+- tcp and udp only: no ICMP, no raw or packet sockets.
+- A command in a terminal shows as `vte-spawn`: ss -p would need CAP_SYS_PTRACE.
+- A listener that opened and closed between two reads (2 s) is not seen.
+- One program name covers everything in its unit: an accepted browser line is quiet for
+  whatever runs inside that unit.
+- Outgoing rows start empty at every start of sectop (max 400 lines, the expected idle
+  ones go first; rows on the screen 200, alerts 50, the title says how many more).

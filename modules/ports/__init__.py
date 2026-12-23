@@ -1,0 +1,552 @@
+"""ports: every open port, in and out, by program (screen 4). docs/modules/ports.md
+
+- in: TCP listeners and unconnected UDP sockets: port, open to (any address, one address,
+  loopback), program, user, system or mine.
+- out: programs and the remote ports they use: open sockets now + allowed new flows from
+  hostfw's log lines (HFW-OUT-NEW ...), so a flow that closed before ss ran shows too.
+
+expected / NEW: against the list the admin accepted (core/ports.py). NEW and open to the
+network = red; NEW on loopback, on a port the kernel picked, or a program on a new remote
+port = yellow. No list yet: nothing is judged ("not set").
+
+Sources: one `ss -tunaeH --cgroup` per collect, no privilege; the journal follower;
+/proc for user names and the uid guess. The host's network namespace only.
+"""
+
+import collections
+import ipaddress
+import pwd
+import re
+import time
+from dataclasses import dataclass, field
+
+from core import dynuser, netd, userd
+from core import ports as known
+from core import proc as procmod
+from core.config import ConfigError
+from core.module import MAX_ROWS, PICK_RE, PROG_RE, box_ref
+from core.run import run as _run
+from modules.firewall import conns, journal
+from modules.firewall.shared import name_shared
+
+NAME = "ports"
+INTERVAL = 2.0
+JOURNAL = {"groups": [["_TRANSPORT=kernel"]], "fields": ["MESSAGE"]}
+TIMEOUT = 1.0
+RANGE_FILE = "/proc/sys/net/ipv4/ip_local_port_range"
+RANGE_DEFAULT = 32768
+SETTLE = 10.0              # a socket on a port the kernel picked counts after this long: a
+                           # client that waits for one UDP answer looks the same
+GONE_KEEP = 3600.0         # a NEW listener that closed stays in the box this long
+HOLD = 600.0
+SOCK_KEEP = 30.0           # closed sockets remembered to name late log lines
+MAX_SOCK = 4096
+MAX_OUT = 400
+MAX_CHECKS = 50
+MAX_LIST = 10
+MAX_VIA = 200
+ACCEPT = "sudo ./install.sh --ports-accept (the admin's sectop clone)"
+ALLOWED = ("out_new", "out_router_admin", "out_lan_allow", "out_lan_scan", "fwd_vm_new")
+LOGIN_UIDS = range(1000, 60514)       # people: login.defs + systemd-homed (systemd UIDS-GIDS)
+OWN_DYNAMIC = {dynuser.hashed_uid(n): n for n in ("sectop-whois",)}
+IN_COLUMNS = ["proto", "port", "open to", "program", "user", "owner", "state", "seen"]
+IN_TYPES = ["text"] * 7 + ["age"]
+OUT_COLUMNS = ["program", "user", "owner", "to port", "via", "open", "flows", "state", "last"]
+OUT_TYPES = ["text"] * 5 + ["num", "num", "text", "age"]
+STATE_TEXT = {"expected": "expected", "new": "NEW", "unset": "not set"}
+
+
+@dataclass(frozen=True)
+class Sock:
+    proto: str
+    state: str
+    local: str
+    peer: str
+    uid: str
+    cgroup: str
+    ino: int
+    procs: tuple = ()
+
+
+@dataclass
+class Port:
+    """One line of a box: same direction, protocol, port, scope, program, user."""
+    key: str
+    first: float
+    last: float
+    uid: str
+    cgroup: str = ""
+    open: int = 0                       # sockets now
+    flows: int = 0                      # out: logged new flows since sectop started
+    new_flows: int = 0                  # of this collect
+    locals: list = field(default_factory=list)       # in: local addresses now
+    conns: int = 0                      # in: connections accepted, now
+    peers: collections.deque = field(default_factory=lambda: collections.deque(maxlen=MAX_LIST))
+    nums: collections.deque = field(default_factory=lambda: collections.deque(maxlen=MAX_LIST))
+    via: collections.deque = field(default_factory=lambda: collections.deque(maxlen=3))
+    guess: bool = False
+
+    @property
+    def words(self) -> list:
+        return self.key.split(" ")
+
+
+def parse(text: str) -> list:
+    """`ss -tunaeH --cgroup`: netid state recv-q send-q local peer [uid: ino: ... cgroup:].
+    No uid: root (ss leaves 0 out)."""
+    out = []
+    for line in text.splitlines():
+        f = line.split()
+        if len(f) < 6 or f[0] not in ("tcp", "udp") or not (f[2].isdigit() and f[3].isdigit()):
+            continue
+        extra = {}
+        for w in f[6:]:
+            k, sep, v = w.partition(":")
+            if sep:
+                extra.setdefault(k, v)
+        ino, uid, cg = extra.get("ino", ""), extra.get("uid", "0"), extra.get("cgroup", "")
+        name = procmod.program(cg) if cg else None
+        out.append(Sock(f[0], f[1], f[4], f[5], uid if uid.isdigit() else "0", cg,
+                        int(ino) if ino.isdigit() and len(ino) < 20 else 0,
+                        (name,) if name else ()))
+    return out
+
+
+def scope(local: str) -> str | None:
+    """Local address -> any, any%<interface>, addr, loopback. None: not an address."""
+    host, _ = conns.split(local)
+    dev = local.rpartition(":")[0].strip("[]").partition("%")[2]
+    if host == "*":
+        host = "::"
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    if ip.is_unspecified:
+        return f"any%{known.word(dev, 15)}" if dev else "any"
+    return "loopback" if ip.is_loopback else "addr"
+
+
+def _stamp(ts: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))
+
+
+class State:
+    def __init__(self, tunnel=netd.DEFAULT_TUNNEL, run=_run, wall=time.time, users=None,
+                 path=known.KNOWN, owner=0, range_file=RANGE_FILE,
+                 cgroup_root=procmod.CGROUP_ROOT, proc_root="/proc", getpw=pwd.getpwuid,
+                 stamp=_stamp):
+        self.tunnel, self.run, self.wall, self.stamp = tunnel, run, wall, stamp
+        self.path, self.owner = path, owner
+        self.range_file, self.getpw = range_file, getpw
+        self.ss = netd.bin_path("ss")
+        # modules/firewall/shared.py
+        self.users = users if users is not None else userd.Reader()
+        self.cgroup_root, self.proc_root = cgroup_root, proc_root
+        self.helper, self.helper_notes, self.shared = None, [], {}
+        self.uid_scan = None
+        self.names = {}                 # uid -> user name seen (dynamic users vanish)
+        self.ins, self.outs = {}, {}    # key -> Port
+        self.recent = {}                # (proto, local, peer) -> (program, time)
+        self.via = {}                   # local address -> interface (from log lines)
+        self.dropped = 0                # out lines pushed out (MAX_OUT)
+
+
+def init(cfg: dict) -> State:
+    cfg = dict(cfg)
+    tunnel = cfg.pop("tunnel", netd.DEFAULT_TUNNEL)
+    if cfg:
+        raise ValueError(f"unknown option(s): {', '.join(sorted(cfg))}")
+    if not isinstance(tunnel, str) or not netd.IFACE_RE.fullmatch(tunnel):
+        raise ValueError("tunnel: interface name required")
+    return State(tunnel=tunnel)
+
+
+# --- names ------------------------------------------------------------------------------
+
+def _user(st: State, uid: str) -> str:
+    n = int(uid)
+    try:
+        st.names[uid] = known.word(st.getpw(n).pw_name, 40)
+    except (KeyError, OverflowError):
+        if uid not in st.names:
+            if n in OWN_DYNAMIC:
+                return OWN_DYNAMIC[n]
+            return "dynamic" if dynuser.DYNAMIC_MIN <= n <= dynuser.DYNAMIC_MAX else f"uid:{n}"
+    return st.names[uid]
+
+
+def owner(uid: str, cgroup: str) -> str:
+    """system, mine (a person's account) or vm."""
+    if "/machine.slice/" in cgroup:
+        return "vm"
+    return "mine" if int(uid) in LOGIN_UIDS else "system"
+
+
+def _by_uid(st: State, uid: str) -> str | None:
+    """The one program all processes of this uid belong to, else None."""
+    if st.uid_scan is None:
+        st.uid_scan = procmod.by_uid(st.proc_root)
+    progs = st.uid_scan.get(uid) or {}
+    name = next(iter(progs)) if len(progs) == 1 else None
+    return name or None
+
+
+def _low(st: State) -> int:
+    """First port the kernel picks from by itself (read each time: a sysctl)."""
+    try:
+        with open(st.range_file, "rb") as f:
+            return int(f.read(64).split()[0])
+    except (OSError, ValueError, IndexError):
+        return RANGE_DEFAULT
+
+
+# --- collect ----------------------------------------------------------------------------
+
+def _touch(table: dict, key: str, now: float, uid: str, cgroup: str = "") -> Port:
+    p = table.get(key)
+    if p is None:
+        p = table[key] = Port(key, now, now, uid)
+    p.last, p.uid = max(p.last, now), uid
+    p.cgroup = cgroup or p.cgroup
+    return p
+
+
+def _push(seq, value) -> None:
+    """Newest last, once."""
+    if value in seq:
+        seq.remove(value)
+    seq.append(value)
+
+
+def _listeners(st: State, socks: list, now: float) -> set:
+    """Fill st.ins. -> (proto, port) of the listeners (their accepted connections are not
+    outgoing)."""
+    low, served = _low(st), set()
+    for p in st.ins.values():
+        p.open, p.conns, p.locals = 0, 0, []
+        p.peers.clear()
+        p.nums.clear()
+    for s in socks:
+        if not (s.proto == "tcp" and s.state == "LISTEN"
+                or s.proto == "udp" and s.state == "UNCONN"):
+            continue
+        sc, port = scope(s.local), conns.split(s.local)[1]
+        if sc is None or not port.isdigit():
+            continue
+        # a kernel-picked port changes at every start. TCP open to the network keeps its
+        # number: a listener there is never a client socket
+        rnd = int(port) >= low and (s.proto == "udp" or sc == "loopback")
+        if not rnd or s.proto == "tcp":
+            served.add((s.proto, port))
+        key = " ".join(("in", s.proto, known.RANDOM if rnd else port, sc,
+                        known.word(",".join(s.procs) or "?", 64), _user(st, s.uid)))
+        p = _touch(st.ins, key, now, s.uid, s.cgroup)
+        p.open += 1
+        _push(p.nums, port)
+        if s.local not in p.locals:
+            p.locals.append(s.local)
+    return served
+
+
+def _out_port(proto: str, port: str) -> str:
+    return known.HIGH if proto == "udp" and int(port) >= 1024 else port
+
+
+def _out(st: State, now: float, proto: str, port: str, prog: str, user: str, uid: str,
+         cgroup: str = "") -> Port:
+    key = " ".join(("out", proto, _out_port(proto, port), "-", known.word(prog, 64), user))
+    p = _touch(st.outs, key, now, uid, cgroup)
+    _push(p.nums, port)
+    return p
+
+
+def _connected(st: State, socks: list, served: set, now: float) -> None:
+    for s in socks:
+        if s.state != "ESTAB" and not (s.proto == "tcp" and s.state == "SYN-SENT"):
+            continue
+        (lh, lp), (ph, pp) = conns.split(s.local), conns.split(s.peer)
+        if not pp.isdigit():
+            continue
+        if (s.proto, lp) in served:
+            for p in st.ins.values():
+                if p.open and p.words[1] == s.proto and lp in p.nums:
+                    p.conns += 1
+                    _push(p.peers, ph)
+            continue
+        try:
+            ip = ipaddress.ip_address(ph)
+        except ValueError:
+            continue
+        ip = getattr(ip, "ipv4_mapped", None) or ip
+        if ip.is_loopback or ip.is_unspecified or ph == lh:
+            continue                      # stays on this host
+        p = _out(st, now, s.proto, pp, ",".join(s.procs) or "?", _user(st, s.uid), s.uid,
+                 s.cgroup)
+        p.open += 1
+        p.guess = False
+        _push(p.peers, ph)
+        dev = s.local.rpartition(":")[0].partition("%")[2].strip("]") or st.via.get(lh)
+        if dev:
+            _push(p.via, dev)
+
+
+def _line_prog(st: State, e, proto: str, socks: dict, ports: dict) -> tuple:
+    """-> (program, cgroup, guess) of an outgoing log line: its socket (now or up to
+    SOCK_KEEP ago), an unconnected UDP socket on its local port, else the only program
+    of its uid."""
+    src, dst = conns.split(journal.src(e)), conns.split(journal.dst(e))
+    hit = socks.get((proto, src, dst)) or st.recent.get((proto, src, dst))
+    if hit:
+        return hit[0], hit[1], False
+    if proto == "udp":
+        names = {(n, cg) for h, n, cg in ports.get(src[1], ()) if h == src[0]
+                 or h in conns.WILDCARD}
+        if len(names) == 1:
+            return (*next(iter(names)), False)
+    uid = e.fields["UID"]
+    if dynuser.DYNAMIC_MIN <= int(uid) <= dynuser.DYNAMIC_MAX:
+        user = _user(st, uid)
+        return ("?" if user == "dynamic" else user), "", False
+    name = _by_uid(st, uid)
+    return (name, "", True) if name else ("?", "", False)
+
+
+def _flows(st: State, entries: list, socks: list, now: float) -> None:
+    now_socks, udp = {}, collections.defaultdict(list)
+    for s in socks:
+        name = ",".join(s.procs)
+        if not name:
+            continue
+        if s.state == "UNCONN" and s.proto == "udp":
+            h, port = conns.split(s.local)
+            udp[port].append((h, name, s.cgroup))
+        elif s.state != "LISTEN":
+            now_socks[(s.proto, conns.split(s.local), conns.split(s.peer))] = (name, s.cgroup)
+    for e in entries:
+        f = e.fields
+        proto, port, uid = f.get("PROTO", "").lower(), f.get("DPT", ""), f.get("UID", "")
+        if e.kind not in ALLOWED or proto not in ("tcp", "udp") or not port.isdigit():
+            continue
+        if e.dir == "fwd":
+            p = _out(st, e.ts, proto, port, journal.vm_name(e), "-", "0", "/machine.slice/")
+        elif uid.isdigit():
+            prog, cg, guess = _line_prog(st, e, proto, now_socks, udp)
+            p = _out(st, e.ts, proto, port, prog, _user(st, uid), uid, cg)
+            p.guess = guess and not p.open
+            if f.get("SRC") and f.get("OUT"):
+                st.via.pop(f["SRC"], None)
+                st.via[f["SRC"]] = f["OUT"]
+                while len(st.via) > MAX_VIA:
+                    del st.via[next(iter(st.via))]
+        else:
+            continue                      # no socket owner: the kernel's own packet
+        p.flows += 1
+        p.new_flows += 1
+        if f.get("DST"):
+            _push(p.peers, conns.split(journal.dst(e))[0])
+        if f.get("OUT"):
+            _push(p.via, f["OUT"])
+    for k, v in now_socks.items():
+        st.recent.pop(k, None)
+        st.recent[k] = (*v, now)
+    for k in [k for k, v in st.recent.items() if now - v[2] > SOCK_KEEP]:
+        del st.recent[k]
+    while len(st.recent) > MAX_SOCK:
+        del st.recent[next(iter(st.recent))]
+
+
+def _prune(st: State, accepted, now: float) -> None:
+    for k, p in list(st.ins.items()):
+        if not p.open and (accepted is None or k in accepted or now - p.last > GONE_KEEP
+                           or p.last - p.first < SETTLE and p.words[2] == known.RANDOM):
+            del st.ins[k]
+    if len(st.outs) > MAX_OUT:              # expected and idle first, then the oldest
+        order = sorted(st.outs.values(), key=lambda p: (
+            bool(p.open), accepted is not None and p.key not in accepted, p.last))
+        for p in order[:len(st.outs) - MAX_OUT]:
+            del st.outs[p.key]
+            st.dropped += 1
+
+
+# --- rows, checks -----------------------------------------------------------------------
+
+def _state(key: str, accepted) -> str:
+    return "unset" if accepted is None else "expected" if key in accepted else "new"
+
+
+def _sev(p: Port, state: str) -> str:
+    if state != "new":
+        return "ok"
+    d, _proto, port, sc, _prog, _u = p.words
+    return "crit" if d == "in" and sc != "loopback" and port != known.RANDOM else "warn"
+
+
+def _open_to(sc: str) -> str:
+    return sc.replace("any", "ANY", 1).replace("%", " on ")
+
+
+def _detail(st: State, p: Port, state: str, sev: str) -> list:
+    d, proto, port, sc, prog, user = p.words
+    out = []
+
+    def add(k, v, s=""):
+        out.append({"k": k, "v": v, **({"sev": s} if s else {})})
+    if state == "new":
+        what = ("a port open to the network that is not on the accepted list" if sev == "crit"
+                else "not on the accepted list")
+        add("why", what, sev)
+        add("yours?", f"{ACCEPT}; not yours: c = program card, then stop the program")
+    elif state == "unset":
+        add("state", f"no accepted list yet: {ACCEPT}")
+    if d == "in":
+        add("open to", {"loopback": "programs on this machine only",
+                        "addr": "whoever reaches this address, as far as the firewall lets "
+                                "them (hostfw, firewalld)"}.get(
+            sc, "every interface, as far as the firewall lets them (hostfw, firewalld)"))
+        add("sockets", ", ".join(p.locals[:MAX_LIST]) if p.open else "closed now")
+        add("connected", f"{p.conns} now" + (f": {', '.join(p.peers)}" if p.peers else ""))
+        if port == known.RANDOM:
+            add("port", "picked by the kernel, another one at every start; a UDP client that "
+                        "waits for answers looks the same as a server")
+    else:
+        add("ports", ", ".join(f"{proto}/{n}" for n in reversed(p.nums)))
+        add("to", ", ".join(reversed(p.peers)) or "-")
+    add("owner", {"system": "a system account", "mine": "a person's account",
+                  "vm": "a virtual machine"}[owner(p.uid, p.cgroup)]
+        + ("" if user == "-" else f" ({user}, uid {p.uid})"))
+    if p.guess:
+        add("name", "guess: the flow closed before ss ran; the only program of this user")
+    if prog == "?":
+        add("name", "not known: the socket closed before ss ran, or it has no unit")
+    elif prog == "vte-spawn":
+        add("name", "a command in a terminal tab (its own name needs more rights)")
+    elif p.cgroup and p.cgroup != "/machine.slice/":
+        add("unit", p.cgroup.rsplit("/", 1)[-1] or "/")
+    add("first seen", st.stamp(p.first) + " (since sectop started)")
+    add("last seen", st.stamp(p.last))
+    return out
+
+
+def _row(st: State, p: Port, accepted) -> dict:
+    d, proto, port, sc, prog, user = p.words
+    state = _state(p.key, accepted)
+    sev, who = _sev(p, state), owner(p.uid, p.cgroup)
+    if d == "in":
+        if port == known.RANDOM:
+            port = ",".join(list(p.nums)[-2:]) + ("+" if len(p.nums) > 2 else "") or port
+        text = STATE_TEXT[state] + ("" if p.open else " closed")
+        cells = [proto, port, _open_to(sc), prog, user, who, text, f"{p.first:.3f}"]
+    else:
+        via = ",".join("tunnel" if v == st.tunnel else v for v in p.via) or "-"
+        cells = [prog, user, who, f"{proto}/{port}", via, str(p.open), str(p.flows),
+                 STATE_TEXT[state], f"{p.last:.3f}"]
+    row = {"cells": cells, "sev": sev, "id": p.key, "detail": _detail(st, p, state, sev)}
+    if prog != "?":
+        if PROG_RE.fullmatch(prog) and not p.guess and who != "vm":
+            row["progs"] = [prog]
+        if PICK_RE.fullmatch(prog):
+            row["filter"] = prog
+    return row
+
+
+def _check(p: Port, sev: str) -> dict:
+    d, proto, port, sc, prog, user = p.words
+    name = prog + ("" if user == "-" else f" ({user})")
+    base = {"key": re.sub(r"[^A-Za-z0-9_.:/@%+-]", "_", p.key)[:128], "sev": sev,
+            "hold": HOLD, **box_ref(d, p.key),
+            "check": f"the {d} box row: enter = sockets, owner. Yours: {ACCEPT}"}
+    if d == "in":
+        where = "on loopback" if sc == "loopback" else f"open to {_open_to(sc)}"
+        return {**base, "title": f"new port {proto}/{port} {where}: {name}"[:160],
+                "detail": ", ".join(p.locals[:5]) if p.open else "closed now",
+                "why": "red: a program opened a port to the network and it is not on the "
+                       "accepted list" if sev == "crit" else
+                       "yellow: not on the accepted list; loopback or a port the kernel "
+                       "picked, nothing to act on unless the program is unknown"}
+    return {**base, "title": f"{name} on a new outgoing port {proto}/{port}"[:160],
+            "detail": f"to {', '.join(list(p.peers)[-3:]) or '-'}"[:300],
+            "n": p.new_flows, "at": p.last,
+            "why": "yellow: this program was not seen on this remote port before (accepted "
+                   "list)"}
+
+
+def collect(st: State, ctx) -> dict:
+    now = st.wall()
+    st.helper, st.helper_notes, st.shared, st.uid_scan = None, [], {}, None
+    checks, notes = [], []
+
+    def problem(key, title, detail):
+        checks.append({"key": key, "sev": "warn", "title": title, "detail": detail[:300]})
+        notes.append(title)
+    try:
+        got = known.load(st.path, st.owner)
+        accepted, bad = got if got is not None else (None, 0)
+        if bad:
+            problem("list_lines", f"accepted ports list: {bad} bad line(s)",
+                    f"{st.path}: ignored; fix them or accept again")
+    except (ConfigError, OSError) as e:
+        accepted, bad = None, 0             # nothing judged, and it says so
+        problem("list", "accepted ports list not used", str(e))
+    for p in st.outs.values():
+        p.open = p.new_flows = 0
+    res = st.run([st.ss, "-tunaeH", "--cgroup"], timeout=TIMEOUT)
+    good = res.rc == 0 and not res.timed_out
+    if good:
+        socks = name_shared(st, parse(res.out))
+        _connected(st, socks, _listeners(st, socks, now), now)
+    else:
+        socks = []
+        problem("ss", "open ports not read", f"ss: {(res.err or f'rc {res.rc}').strip()}")
+    entries, _bad = journal.entries(ctx.journal)
+    _flows(st, entries, socks, now)
+    if not ctx.journal_up:
+        notes.append("log reader down: open sockets only")
+    if good:
+        _prune(st, accepted, now)
+
+    ins = [p for p in st.ins.values() if accepted is not None and p.key in accepted
+           or p.words[2] != known.RANDOM or p.last - p.first >= SETTLE]
+    outs = list(st.outs.values())
+    rank = {"crit": 0, "warn": 1, "ok": 2}
+    sev = {p.key: _sev(p, _state(p.key, accepted)) for p in ins + outs}
+    ins.sort(key=lambda p: (rank[sev[p.key]], p.words[3] == "loopback", p.words[1],
+                            int(p.words[2]) if p.words[2].isdigit() else 1 << 16, p.key))
+    outs.sort(key=lambda p: (rank[sev[p.key]], not p.open, -p.last, p.key))
+    checks += [_check(p, sev[p.key]) for p in sorted(ins + outs, key=lambda p: rank[sev[p.key]])
+               if sev[p.key] != "ok"]
+    unique = {c["key"]: c for c in reversed(checks)}
+    checks = [c for c in checks if unique[c["key"]] is c][:MAX_CHECKS]
+
+    live = [p for p in ins if p.open]
+    outside = sum(p.words[3] != "loopback" for p in live)
+    n_new = (sum(sev[p.key] != "ok" for p in ins), sum(sev[p.key] != "ok" for p in outs))
+    young = len(st.ins) - len(ins)
+    if accepted is None and not any(c["key"] == "list" for c in checks):
+        notes.append("no accepted list yet: install.sh --ports-accept")
+    tail = f"  ({'; '.join(notes)})" if notes else ""
+    more = max(0, len(outs) - MAX_ROWS) + st.dropped
+    panels = [
+        {"id": "in", "title": f"in  listening {len(live)}  outside {outside}, loopback "
+                              f"{len(live) - outside}, new {n_new[0]}"
+                              + (f", {young} just opened" if young else ""),
+         "type": "table", "width": "full", "columns": list(IN_COLUMNS), "types": list(IN_TYPES),
+         "rows": [_row(st, p, accepted) for p in ins[:MAX_ROWS]]},
+        {"id": "out", "title": f"out  programs {len({p.words[4] for p in outs})}  open "
+                               f"{sum(p.open for p in outs)}, new {n_new[1]}"
+                               + (f", {more} more lines not shown" if more else "")
+                               + "  (not here: other network namespaces, e.g. sandboxes)",
+         "type": "table", "width": "full", "columns": list(OUT_COLUMNS),
+         "types": list(OUT_TYPES),
+         "rows": [_row(st, p, accepted) for p in outs[:MAX_ROWS]]},
+    ]
+    sevs = {c["sev"] for c in checks}
+    status = "crit" if "crit" in sevs else "warn" if sevs else "info" if notes else "ok"
+    return {"v": 2, "status": status, "panels": panels, "events": [], "checks": checks,
+            "summary": f"in {len(live)} (outside {outside}) | out {len(outs)} | "
+                       f"new {sum(n_new)}{tail}"}
+
+
+def close(st: State) -> None:
+    pass

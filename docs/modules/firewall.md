@@ -296,7 +296,7 @@ answer per line and tick (every box shows the same):
    Left: short flows of uid 0 or my own uid (many programs). Not used for them: audit
    `connect` records (volume), socket destroy events (sock_diag, not tried).
 
-Shared cgroup (2026-11-03): an app GNOME starts can land in GNOME Shell's own unit
+Shared cgroup (2026-11-03, code `shared.py`, also used by the ports module): an app GNOME starts can land in GNOME Shell's own unit
 (`org.gnome.Shell@<x>.service`) when its launcher forks before GNOME moves it into its
 scope (host: Brave rpm, fixed by silverblue-privacy-hardening appunit). Its sockets' cgroup
 says `org.gnome.Shell`. Socket name then (`core/proc.py` shared / own / strays):

@@ -28,15 +28,16 @@ can decide from what is on screen. Read-only.
 | 1 | firewall | hostfw, vpn, counters (non-zero only), out_leak, alerts (open + held alerts of all screens, enter = what / why / check / source line), programs (one row per program), peers (remote IPs), audit (in + out, allowed + blocked, grouped); lan (router MAC per network, ARP, DHCP servers; docs/modules/lan.md); ids (Suricata alerts per rule + source, exact counts from sectop-ids, eve tail; its key in the help `?`; docs/modules/ids.md) |
 | 2 | security | commands, auth, kernel, posture, logs (grouped). See Security screen |
 | 3 | processes | system (cpu, memory, swap, load, pressure, disk, temperatures), services (system units), processes. See Processes screen |
+| 4 | ports | in (who listens), out (which program uses which remote port), expected or NEW. See docs/modules/ports.md |
 
 - Each screen uses the whole terminal. Static list in `core/screens.py`.
-- Start screen: `sectop [SCREEN]` (name or number). Switch: keys `1-3`.
+- Start screen: `sectop [SCREEN]` (name or number). Switch: keys `1-4`.
 - Alert bar on every screen: problems from all screens, worst first.
 - Events box per screen: raw events of that screen's modules. Firewall: the audit box
   replaces it. Security: none (2026-10-25: the module sends no events, an empty box took
   room; a logs box came later, 2026-10-26).
 
-Keys now: `1-3` screen, `tab` / arrows box, `j/k` / arrows select line, `PgDn/PgUp` page,
+Keys now: `1-4` screen, `tab` / arrows box, `j/k` / arrows select line, `PgDn/PgUp` page,
 `enter` detail, `/` filter (in a detail: search, `n` `N` next / previous match), `Esc` clear
 filter, `f` follow, `x` hide, `w` whois, `a` ack, `p` pause, `m` mask, `?` help, `q` quit,
 `g` `G` first / last line, `c` program card, `!` alerts view, `enter` on a hostfw counter:

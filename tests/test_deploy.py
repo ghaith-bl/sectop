@@ -335,7 +335,7 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn('/usr/bin/python3 -I -B "$DEST/bin/sectop-lan" --accept', body)
         self.assertIn('"$CONF/lan.key" "$CONF/lan-known.txt"', body)
         self.assertIn('[[ ${1:-} == --lan-accept ]] && { [[ $# -eq 1 ]]', text)
-        self.assertIn("| --lan-accept | --lan-devices-accept]", text)
+        self.assertIn("| --lan-accept | --lan-devices-accept | --ports-accept]", text)
 
     def test_lan_devices_accept(self):
         """--lan-devices-accept: root-owned code asks, the list relabeled."""
@@ -346,6 +346,16 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn('/usr/bin/python3 -I -B "$DEST/bin/sectop-lan" --devices-accept', body)
         self.assertIn('relabel "$CONF/lan-devices.txt"', body)
         self.assertIn('[[ ${1:-} == --lan-devices-accept ]] && { [[ $# -eq 1 ]]', text)
+
+    def test_ports_accept(self):
+        """--ports-accept: root-owned code asks, the list relabeled."""
+        with open(os.path.join(ROOT, "install.sh"), encoding="ascii") as f:
+            text = f.read()
+        start = text.index("ports_accept() {")
+        body = text[start:text.index("\n}\n", start)]
+        self.assertIn('/usr/bin/python3 -I -B "$DEST/bin/sectop-ports" --accept', body)
+        self.assertIn('relabel "$CONF/ports-known.txt"', body)
+        self.assertIn('[[ ${1:-} == --ports-accept ]] && { [[ $# -eq 1 ]]', text)
 
     def test_no_links_in_installed_tree(self):
         """Root installs HEAD's tree: a link in it (chmod / install follow links) stops the

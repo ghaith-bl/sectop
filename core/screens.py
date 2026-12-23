@@ -26,6 +26,8 @@ SCREENS = (
            note="modules security, posture not loaded"),
     Screen("processes", ("system",), focus="system/system",   # services: next
            note="module system not loaded"),
+    Screen("ports", ("ports",), focus="ports/in",      # who listens, who goes out where
+           note="module ports not loaded"),
 )
 
 

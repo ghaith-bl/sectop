@@ -164,6 +164,19 @@ root:sectop 0640, ids only (HMAC-SHA256, no MAC, no Wi-Fi name). A replaced rout
 accept again on that network. silverblue-privacy-hardening's AIDE watches `/etc/sectop`:
 both files show up once after the first accept.
 
+## Ports: expected ones
+
+The ports screen (4, docs/modules/ports.md) compares every port it sees with the list I
+accepted. Until there is a list nothing is judged. After a day of normal use (browser,
+updates, VMs started once):
+
+    sudo ./install.sh --ports-accept
+
+Shows the ports seen and not on the list, numbered; `a` = all, `1 3` = those, Enter = none.
+Read each line first: an accepted one is quiet from then on. `/etc/sectop/ports-known.txt`
+(root:sectop 0640), one line per port; not expected any more: delete its line. The outgoing
+side only knows what was used since sectop started.
+
 ## LAN: my devices
 
 The devices box (docs/modules/lan.md, My devices) lists what sectop-lanwatch.service
