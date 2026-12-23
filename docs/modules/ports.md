@@ -6,7 +6,8 @@ side with the flows that closed before ss ran.
 
 ## Sources
 
-- `ss -tunaeH --cgroup`, once every 2 s, as user sectop, no privilege. Program = the
+- `ss -tunaeH --cgroup`, every 2 s, as user sectop, no privilege. Also at once when a log
+  line comes whose socket is not known yet (`peek`, at most 4 a second). Program = the
   systemd unit of the socket (docs/modules/firewall.md, Program name; GNOME Shell's shared
   cgroup the same way). User = the socket's uid (ss leaves uid 0 out).
 - hostfw's log lines of allowed new flows (`HFW-OUT-NEW`, `HFW-OUT-ROUTER-ADMIN`,
@@ -47,6 +48,11 @@ One row per program + user + remote port. Remote UDP ports from 1024 up are one 
   packets with no socket owner (the kernel's own).
 - Name of a line without a socket: the socket up to 30 s before, else the only program
   running as its uid (detail: guess), else `?`.
+- `?` = the flow was over before ss could read its socket. Measured 2026-12-23 (real
+  sockets and ss, test machine, log line 30 ms after the connect), flows without a name:
+  open 150 ms or longer 1 of 40 (33 of 40 without `peek`), open 60 ms 17 of 20. The detail
+  lists the programs that run as that user now. No program is guessed from the address: a
+  wrong name would hide a new program behind an accepted line.
 
 ## Colours, alerts
 
@@ -85,6 +91,8 @@ The user is part of a line: any user can name a unit of its own `systemd-resolve
 
 ## Limits
 
+- Allowed by hostfw without a log line: DNS to the tunnel's resolver, the tunnel itself, the
+  VPN app's API. They show only while ss sees their socket.
 - The host's network namespace only. Sockets inside other ones (sandboxes, containers with
   their own network, VMs) are not in ss; a VM's allowed flows show from the log.
 - tcp and udp only: no ICMP, no raw or packet sockets.

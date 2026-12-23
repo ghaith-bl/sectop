@@ -263,6 +263,24 @@ class TestChild(unittest.TestCase):
         self.assertGreaterEqual(time.monotonic() - t, 0.6)
         self.assertEqual(len(r.take("fw")[0]), 1)
 
+    def test_wait_calls_wake_on_new_entries_and_when_it_asks(self):
+        r = self.reader(Spawner({"lines": jl(ent(1), ent(2), ent(3, "audit")), "delay": 0.2}))
+        seen, calls, t = [0], [], time.monotonic()
+
+        def wake():
+            new, seen[0] = r.news("fw", seen[0]), r.seq
+            calls.append((time.monotonic() - t, len(new)))
+            return 0.1 if len(new) else None
+        r.wait(0.6, wake)
+        self.assertGreaterEqual(time.monotonic() - t, 0.6)
+        self.assertEqual(sum(n for _, n in calls), 2)      # once each, the audit entry not
+        first = next(at for at, n in calls if n)
+        self.assertLess(first, 0.55)
+        self.assertTrue(any(first + 0.09 <= at < 0.6 for at, _ in calls))   # called again
+        self.assertLess(len(calls), 12)                    # no busy loop
+        self.assertEqual(len(r.take("fw")[0]), 2)          # collect still gets them
+        self.assertEqual(r.news("fw", 0), ())
+
     def test_restart_from_cursor_then_time(self):
         clock = Clock()
         sp = Spawner({"lines": jl(ent(1), ent(2)), "rc": 0},

@@ -268,6 +268,60 @@ class Outbound(unittest.TestCase):
         self.assertNotIn("progs", rows(s, "out")["out udp 123 - chronyd chrony"])
         self.assertEqual(len(s["checks"]), 3)
 
+    def test_peek_names_a_flow_that_is_over_at_the_collect(self):
+        r = Rig(self)
+        r.ss(sock("10.2.0.2:40000", "203.0.113.10:443", "ESTAB"),
+             sock("0.0.0.0:41000", state="UNCONN", proto="udp", cg=BRAVE))
+        tcp, udp = flow(), flow(proto="UDP", spt=41000, dpt=123)
+        self.assertTrue(ports.peek(r.st, (tcp,)))
+        r.ss()
+        r.st.run = mock.Mock(side_effect=AssertionError("ss not needed"))
+        self.assertFalse(ports.peek(r.st, (
+            tcp, udp, flow(uid=""), flow(kind="HFW-OUT-LEAK", spt=5), line("usb 1-1: new"),
+            flow(kind="HFW-FWD-VM-NEW", uid="", extra="IN=virbr-browse "))))
+        r.st.run = r.run
+        self.assertEqual({k: v["cells"][6] for k, v in rows(r.collect(tcp, udp), "out").items()},
+                         {"out tcp 443 - vte-spawn alice": "1",
+                          "out udp 123 - brave-browser alice": "1"})
+
+    def test_peek_ss_fails_and_old_sockets_are_forgotten(self):
+        r = Rig(self)
+        r.res = Result(1, "", "no")
+        self.assertTrue(ports.peek(r.st, (flow(),)))
+        r.ss(sock("10.2.0.2:40000", "203.0.113.10:443", "ESTAB"))
+        ports.peek(r.st, (flow(),))
+        r.ss()
+        r.now += ports.SOCK_KEEP
+        self.assertEqual(list(rows(r.collect(flow()), "out")), ["out tcp 443 - ? alice"])
+
+    def test_peek_keeps_the_name_of_a_dynamic_user(self):
+        r = Rig(self)
+        r.ss()
+        r.pw[61300] = "stest-dyn"
+        ports.peek(r.st, (flow(uid="61300"),))
+        del r.pw[61300]                                    # its unit ended before the collect
+        self.assertEqual(list(rows(r.collect(flow(uid="61300")), "out")),
+                         ["out tcp 443 - stest-dyn stest-dyn"])
+
+    def test_unknown_flow_lists_who_it_could_be(self):
+        r = Rig(self)
+        r.ss()
+        scan = {"1000": collections.Counter({"vte-spawn": 2, "brave-browser": 9, None: 1})}
+        with mock.patch.object(ports.procmod, "by_uid", return_value=scan):
+            row = rows(r.collect(flow()), "out")["out tcp 443 - ? alice"]
+        self.assertEqual({d["k"]: d["v"] for d in row["detail"]}["could be"],
+                         "runs as alice now: brave-browser x9, vte-spawn x2")
+
+    def test_guess_does_not_unname_a_known_row(self):
+        r = Rig(self)
+        r.ss(sock("10.2.0.2:40000", "203.0.113.10:443", "ESTAB", cg=BRAVE))
+        r.collect()
+        r.ss()
+        scan = {"1000": collections.Counter({"brave-browser": 9})}
+        with mock.patch.object(ports.procmod, "by_uid", return_value=scan):
+            row, = rows(r.collect(flow(spt=5)), "out").values()
+        self.assertEqual(row["progs"], ["brave-browser"])
+
     def test_udp_high_ports_one_line_and_unconnected_name(self):
         r = Rig(self)
         r.ss(sock("0.0.0.0:41000", state="UNCONN", proto="udp", cg=BRAVE))

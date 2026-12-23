@@ -4,12 +4,13 @@
   loopback), program, user, system or mine.
 - out: programs and the remote ports they use: open sockets now + allowed new flows from
   hostfw's log lines (HFW-OUT-NEW ...), so a flow that closed before ss ran shows too.
+  peek(): a line with an unknown socket is looked up at once, not at the next collect.
 
 expected / NEW: against the list the admin accepted (core/ports.py). NEW and open to the
 network = red; NEW on loopback, on a port the kernel picked, or a program on a new remote
 port = yellow. No list yet: nothing is judged ("not set").
 
-Sources: one `ss -tunaeH --cgroup` per collect, no privilege; the journal follower;
+Sources: `ss -tunaeH --cgroup` per collect and peek, no privilege; the journal follower;
 /proc for user names and the uid guess. The host's network namespace only.
 """
 
@@ -33,6 +34,7 @@ NAME = "ports"
 INTERVAL = 2.0
 JOURNAL = {"groups": [["_TRANSPORT=kernel"]], "fields": ["MESSAGE"]}
 TIMEOUT = 1.0
+PEEK_TIMEOUT = 0.5
 RANGE_FILE = "/proc/sys/net/ipv4/ip_local_port_range"
 RANGE_DEFAULT = 32768
 SETTLE = 10.0              # a socket on a port the kernel picked counts after this long: a
@@ -85,7 +87,7 @@ class Port:
     peers: collections.deque = field(default_factory=lambda: collections.deque(maxlen=MAX_LIST))
     nums: collections.deque = field(default_factory=lambda: collections.deque(maxlen=MAX_LIST))
     via: collections.deque = field(default_factory=lambda: collections.deque(maxlen=3))
-    guess: bool = False
+    guess: bool = False                 # out: no socket ever named it, only the uid did
 
     @property
     def words(self) -> list:
@@ -150,7 +152,8 @@ class State:
         self.vm_users = {}              # VM name -> user of its process
         self.names = {}                 # uid -> user name seen (dynamic users vanish)
         self.ins, self.outs = {}, {}    # key -> Port
-        self.recent = {}                # (proto, local, peer) -> (program, time)
+        self.recent = {}                # (proto, local, peer) -> (program, cgroup, time);
+                                        # peer None: an unconnected UDP socket
         self.via = {}                   # local address -> interface (from log lines)
         self.dropped = 0                # out lines pushed out (MAX_OUT)
 
@@ -301,8 +304,8 @@ def _connected(st: State, socks: list, served: set, now: float) -> None:
 
 def _line_prog(st: State, e, proto: str, socks: dict, ports: dict) -> tuple:
     """-> (program, cgroup, guess) of an outgoing log line: its socket (now or up to
-    SOCK_KEEP ago), an unconnected UDP socket on its local port, else the only program
-    of its uid."""
+    SOCK_KEEP ago: collect or peek()), an unconnected UDP socket on its local port, else
+    the only program of its uid."""
     src, dst = conns.split(journal.src(e)), conns.split(journal.dst(e))
     hit = socks.get((proto, src, dst)) or st.recent.get((proto, src, dst))
     if hit:
@@ -312,6 +315,9 @@ def _line_prog(st: State, e, proto: str, socks: dict, ports: dict) -> tuple:
                  or h in conns.WILDCARD}
         if len(names) == 1:
             return (*next(iter(names)), False)
+        hit = _recent_udp(st, src)
+        if hit:
+            return hit[0], hit[1], False
     uid = e.fields["UID"]
     if dynuser.DYNAMIC_MIN <= int(uid) <= dynuser.DYNAMIC_MAX:
         user = _user(st, uid)
@@ -320,7 +326,18 @@ def _line_prog(st: State, e, proto: str, socks: dict, ports: dict) -> tuple:
     return (name, "", True) if name else ("?", "", False)
 
 
-def _flows(st: State, entries: list, socks: list, now: float) -> None:
+def _recent_udp(st: State, src: tuple) -> tuple | None:
+    """Unconnected UDP socket on this local port up to SOCK_KEEP ago."""
+    for host in (src[0], *conns.WILDCARD):
+        hit = st.recent.get(("udp", (host, src[1]), None))
+        if hit:
+            return hit
+    return None
+
+
+def _remember(st: State, socks: list, now: float) -> tuple:
+    """Keep the sockets' names in st.recent. -> (connected: key -> (program, cgroup),
+    unconnected UDP: local port -> [(host, program, cgroup)])."""
     now_socks, udp = {}, collections.defaultdict(list)
     for s in socks:
         name = ",".join(s.procs)
@@ -329,8 +346,58 @@ def _flows(st: State, entries: list, socks: list, now: float) -> None:
         if s.state == "UNCONN" and s.proto == "udp":
             h, port = conns.split(s.local)
             udp[port].append((h, name, s.cgroup))
+            _keep(st, ("udp", (h, port), None), name, s.cgroup, now)
         elif s.state != "LISTEN":
-            now_socks[(s.proto, conns.split(s.local), conns.split(s.peer))] = (name, s.cgroup)
+            key = (s.proto, conns.split(s.local), conns.split(s.peer))
+            now_socks[key] = (name, s.cgroup)
+            _keep(st, key, name, s.cgroup, now)
+    for k in [k for k, v in st.recent.items() if now - v[2] > SOCK_KEEP]:
+        del st.recent[k]
+    while len(st.recent) > MAX_SOCK:
+        del st.recent[next(iter(st.recent))]
+    return now_socks, udp
+
+
+def _keep(st: State, key: tuple, name: str, cgroup: str, now: float) -> None:
+    st.recent.pop(key, None)
+    st.recent[key] = (name, cgroup, now)                  # newest at the end
+
+
+def _socks(st: State, timeout: float) -> tuple:
+    """-> (ss Result, its sockets, None if ss failed)."""
+    res = st.run([st.ss, "-tunaeH", "--cgroup"], timeout=timeout)
+    if res.rc != 0 or res.timed_out:
+        return res, None
+    return res, name_shared(st, parse(res.out))
+
+
+def peek(st: State, journal_entries: tuple) -> bool:
+    """Core calls this as soon as log lines arrive (docs/module-interface.md, peek). A flow
+    can be over before the next collect: read the sockets now, while its socket exists.
+    -> True if ss ran (only for a line whose socket is not known yet)."""
+    entries, _bad = journal.entries(journal_entries)
+    known_all = True
+    for e in entries:
+        f = e.fields
+        proto = f.get("PROTO", "").lower()
+        if e.kind not in ALLOWED or e.dir == "fwd" or proto not in ("tcp", "udp") \
+                or not f.get("UID", "").isdigit():
+            continue
+        _user(st, f["UID"])               # a dynamic user's name is gone with its unit
+        src, dst = conns.split(journal.src(e)), conns.split(journal.dst(e))
+        if not ((proto, src, dst) in st.recent or proto == "udp" and _recent_udp(st, src)):
+            known_all = False
+    if known_all:
+        return False
+    st.helper, st.helper_notes, st.shared = None, [], {}
+    socks = _socks(st, PEEK_TIMEOUT)[1]
+    if socks is not None:
+        _remember(st, socks, st.wall())
+    return True
+
+
+def _flows(st: State, entries: list, socks: list, now: float) -> None:
+    now_socks, udp = _remember(st, socks, now)
     for e in entries:
         f = e.fields
         proto, port, uid = f.get("PROTO", "").lower(), f.get("DPT", ""), f.get("UID", "")
@@ -340,8 +407,9 @@ def _flows(st: State, entries: list, socks: list, now: float) -> None:
             p = _out(st, e.ts, proto, port, journal.vm_name(e), "-", "0", GUEST)
         elif uid.isdigit():
             prog, cg, guess = _line_prog(st, e, proto, now_socks, udp)
+            rows = len(st.outs)
             p = _out(st, e.ts, proto, port, prog, _user(st, uid), uid, cg)
-            p.guess = guess and not p.open
+            p.guess = guess and (p.guess or len(st.outs) > rows)
             if f.get("SRC") and f.get("OUT"):
                 st.via.pop(f["SRC"], None)
                 st.via[f["SRC"]] = f["OUT"]
@@ -355,13 +423,6 @@ def _flows(st: State, entries: list, socks: list, now: float) -> None:
             _push(p.peers, conns.split(journal.dst(e))[0])
         if f.get("OUT"):
             _push(p.via, f["OUT"])
-    for k, v in now_socks.items():
-        st.recent.pop(k, None)
-        st.recent[k] = (*v, now)
-    for k in [k for k, v in st.recent.items() if now - v[2] > SOCK_KEEP]:
-        del st.recent[k]
-    while len(st.recent) > MAX_SOCK:
-        del st.recent[next(iter(st.recent))]
 
 
 def _prune(st: State, accepted, now: float) -> None:
@@ -451,7 +512,11 @@ def _detail(st: State, p: Port, state: str, sev: str) -> list:
     if p.guess:
         add("name", "guess: the flow closed before ss ran; the only program of this user")
     if prog == "?":
-        add("name", "not known: the socket closed before ss ran, or it has no unit")
+        add("name", "not known: the socket was gone before sectop could read it (a very short "
+                    "flow), or it has no unit")
+        progs = {k: n for k, n in (_scan(st).get(p.uid) or {}).items() if k}
+        if progs:
+            add("could be", f"runs as {user} now: {procmod.label(progs)}")
     elif prog == "vte-spawn":
         add("name", "a command in a terminal tab (its own name needs more rights)")
     elif p.cgroup and p.cgroup != GUEST:
@@ -530,10 +595,9 @@ def collect(st: State, ctx) -> dict:
         problem("list", "accepted ports list not used", str(e))
     for p in st.outs.values():
         p.open = p.new_flows = 0
-    res = st.run([st.ss, "-tunaeH", "--cgroup"], timeout=TIMEOUT)
-    good = res.rc == 0 and not res.timed_out
+    res, socks = _socks(st, TIMEOUT)
+    good = socks is not None
     if good:
-        socks = name_shared(st, parse(res.out))
         _connected(st, socks, _listeners(st, socks, now), now)
     else:
         socks = []

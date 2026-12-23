@@ -60,7 +60,7 @@ class FakeJournal:
     """core/journal.Reader as Core uses it."""
     def __init__(self, *names):
         self.specs = dict.fromkeys(names)
-        self.pumps, self.waits, self.taken = 0, [], []
+        self.pumps, self.waits, self.taken, self.seq, self.new = 0, [], [], 0, []
 
     def pump(self):
         self.pumps += 1
@@ -69,8 +69,16 @@ class FakeJournal:
         self.taken.append(name)
         return (("e1", "e2"), True, "3 bad line(s)")
 
-    def wait(self, seconds):
+    def wait(self, seconds, wake=None):
         self.waits.append(seconds)
+
+    def add(self, *entries):
+        for e in entries:
+            self.seq += 1
+            self.new.append((self.seq, e))
+
+    def news(self, name, after):
+        return tuple(e for n, e in self.new if n > after)
 
 
 class TestJournal(unittest.TestCase):
@@ -98,6 +106,38 @@ class TestJournal(unittest.TestCase):
         with mock.patch.object(collector.time, "sleep") as sleep:
             Core([]).nap(0.3)
         sleep.assert_called_once_with(0.3)
+
+    def test_peek_gets_new_entries_with_a_gap(self):
+        got, clock, j = [], Clock(), FakeJournal("a")
+        answers = iter([True, False, True])
+
+        def peek(state, entries):
+            got.append(entries)
+            return next(answers)
+        ld = loaded("a")
+        ld.mod.peek = peek
+        c = Core([ld, loaded("b")], clock=clock, journal=j)
+        self.assertIsNone(c.peek())                        # nothing arrived
+        j.add("e1", "e2")
+        self.assertIsNone(c.peek())
+        j.add("e3")
+        self.assertAlmostEqual(c.peek(), collector.PEEK_GAP)     # it worked: wait
+        j.add("e4")
+        clock.t += collector.PEEK_GAP
+        self.assertIsNone(c.peek())
+        j.add("e5")
+        self.assertIsNone(c.peek())                        # did nothing: no gap
+        self.assertEqual(got, [("e1", "e2"), ("e3", "e4"), ("e5",)])
+
+    def test_peek_error_is_ignored(self):
+        j, ld = FakeJournal("a"), loaded("a")
+        ld.mod.peek = mock.Mock(side_effect=ValueError("bad"))
+        c = Core([ld], clock=Clock(), journal=j)
+        j.add("e1")
+        self.assertIsNone(c.peek())
+        j.add("e2")
+        self.assertGreater(c.peek(), 0)                    # no loop on a broken module
+        self.assertIsNone(c.runs[0].error)
 
     def test_run_sleeps_with_nap(self):
         j = FakeJournal("a")

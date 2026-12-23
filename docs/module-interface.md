@@ -32,6 +32,7 @@ JOURNAL = {...}       # optional: journal entries the module reads (see Journal)
 def init(cfg: dict) -> object: ...
 def collect(state: object, ctx: Context) -> dict: ...   # returns Snapshot
 def close(state: object) -> None: ...     # optional
+def peek(state: object, entries: tuple) -> bool: ...    # optional, needs JOURNAL
 ```
 
 - `init`: once at start. `cfg` = `[modules.<name>]` table (may be empty).
@@ -43,6 +44,11 @@ def close(state: object) -> None: ...     # optional
   No `visible`: the collector cannot know which screen the UI shows
   (docs/architecture.md, Resources).
 - `close`: on exit, if defined.
+- `peek` (2026-12-23): between two collects, as soon as journal entries for the module
+  arrive: only the new ones; `collect` still gets them all. For what is gone by the next
+  collect (ports: the socket of a short flow). True = it did real work: the next call
+  comes 0.25 s later at the earliest (entries wait, none is skipped unless a collect took
+  it). Must be quick (well under 1 s). Raise -> ignored, `collect` reports the problem.
 - Single thread. No threads, no long-lived child processes in modules. The journal:
   declare JOURNAL, core runs one follower for all modules.
 - External commands only via `core.run.run()`.

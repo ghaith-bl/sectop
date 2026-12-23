@@ -40,6 +40,7 @@ BACKOFF_MAX = 60.0
 HEARTBEAT = 5.0          # state written at least this often
 SLEEP_MIN = 0.05
 SLEEP_MAX = 1.0
+PEEK_GAP = 0.25          # peek(): at least this long between two of one module
 
 
 class Quit(BaseException):
@@ -59,6 +60,8 @@ class Run:
     snap: dict | None = None    # last good (validated) Snapshot
     good_at: float | None = None
     slow: bool = False
+    peeked: int = 0             # journal arrival number peek() has seen
+    peek_at: float = 0.0        # monotonic time from which peek() may run again
 
 
 def _err(e: BaseException) -> str:
@@ -107,7 +110,31 @@ class Core:
         if self.journal is None:
             time.sleep(seconds)
         else:
-            self.journal.wait(seconds)
+            self.journal.wait(seconds, self.peek)
+
+    def peek(self) -> float | None:
+        """Give modules with peek() the journal entries that just arrived, before their
+        next collect. -> seconds until a module that must wait may run, else None."""
+        again = None
+        for r in self.runs:
+            fn = getattr(r.loaded.mod, "peek", None)
+            name = r.loaded.name
+            if fn is None or not r.loaded.active or name not in self.journal.specs:
+                continue
+            if self.journal.seq == r.peeked:
+                continue
+            left = r.peek_at - self.clock()
+            if left > 0:
+                again = left if again is None else min(again, left)
+                continue
+            new, r.peeked = self.journal.news(name, r.peeked), self.journal.seq
+            try:
+                worked = bool(new) and fn(r.loaded.state, new)
+            except Exception:           # a hint only: collect() reports the real problem
+                worked = True
+            if worked:
+                r.peek_at = self.clock() + PEEK_GAP
+        return again
 
     def _collect(self, r: Run) -> None:
         start = self.clock()

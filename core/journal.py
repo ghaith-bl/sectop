@@ -330,14 +330,19 @@ class Reader:
             self.feed(data)
         self._read_err(child)
 
-    def wait(self, seconds: float) -> None:
-        """Sleep up to `seconds`, reading entries as they come (the collector's sleep)."""
+    def wait(self, seconds: float, wake=None) -> None:
+        """Sleep up to `seconds`, reading entries as they come (the collector's sleep).
+        wake() is called after each read: seconds until it wants to run again, or None."""
         end = self.clock() + seconds
         while True:
             self.pump()
             left = end - self.clock()
             if left <= 0:
                 return
+            again = wake() if wake is not None else None
+            left = end - self.clock() if again is None else min(again, end - self.clock())
+            if left <= 0:
+                continue                       # wake() took the rest, or wants to run now
             if self.sel is None:
                 self._sleep(max(0.0, min(left, self.restart_at - self.clock())) or 0.01)
             else:
@@ -394,6 +399,16 @@ class Reader:
                 q.append((self.seq, e))
 
     # --- modules ----------------------------------------------------------
+
+    def news(self, name: str, after: int) -> tuple:
+        """Entries not taken yet that arrived after number `after` (self.seq), in order."""
+        got = []
+        for q in self.buf[name]:
+            for n, e in reversed(q):
+                if n <= after:
+                    break
+                got.append((n, e))
+        return tuple(e for _, e in sorted(got, key=lambda x: x[0]))
 
     def take(self, name: str) -> tuple:
         """-> (entries since the last take, up, note). note "" = nothing went wrong.
