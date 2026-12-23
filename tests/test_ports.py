@@ -107,7 +107,9 @@ class Inbound(unittest.TestCase):
         r = Rig(self)
         r.ss(RESOLVED, sock("0.0.0.0:8080"))
         s = r.collect()
-        self.assertEqual((s["status"], s["checks"]), ("info", []))
+        self.assertEqual((s["status"], [(c["key"], c["sev"]) for c in s["checks"]]),
+                         ("info", [("no_list", "info")]))
+        self.assertIn("new -", s["summary"])
         self.assertIn("no accepted list yet", s["summary"])
         self.assertEqual(cells(s, "in"), {
             "in udp 53 loopback systemd-resolved systemd-resolve":
@@ -287,6 +289,35 @@ class Outbound(unittest.TestCase):
         self.assertEqual(cells(s, "out"), {
             "out tcp 443 - browsevm -":
                 ["browsevm", "-", "vm", "tcp/443", "tunnel", "0", "1", "not set"]})
+
+    def test_vm_user_and_card(self):
+        """browsevm: the user its process runs as here, c = its card; a lab VM: neither."""
+        r = Rig(self)
+        r.pw[107] = "qemu"
+        r.ss()
+        scan = {"0": collections.Counter({"browsevm": 1}),
+                "107": collections.Counter({"browsevm": 1, "lab": 1})}
+        lines = (flow(kind="HFW-FWD-VM-NEW", uid="", extra="IN=virbr-browse "),
+                 flow(kind="HFW-FWD-VM-NEW", uid="", extra="IN=virbr0 "))
+        with mock.patch.object(ports.procmod, "by_uid", return_value=scan):
+            got = rows(r.collect(*lines), "out")
+        b, v = got["out tcp 443 - browsevm -"], got["out tcp 443 - vm -"]
+        self.assertEqual((b["cells"][1], b["progs"]), ("qemu", ["browsevm"]))
+        self.assertEqual((v["cells"][1], v.get("progs")), ("-", None))
+        self.assertIn("not visible", {d["k"]: d["v"] for d in b["detail"]}["inside"])
+
+    def test_colours_of_calm_rows(self):
+        r = Rig(self)
+        r.ss(RESOLVED, sock("0.0.0.0:8080"))
+        r.accept("in udp 53 loopback systemd-resolved systemd-resolve",
+                 "in tcp 8080 any vte-spawn alice")
+        s = r.collect(flow(dst="192.168.8.1", dpt=80, out="wlo1"))
+        got = {k: v["roles"] for k, v in rows(s, "in").items()}
+        self.assertEqual(got["in udp 53 loopback systemd-resolved systemd-resolve"][2:7],
+                         ["note", "name", "note", "note", "value"])
+        self.assertEqual(got["in tcp 8080 any vte-spawn alice"][2:7],
+                         ["peak", "name", "peak", "peak", "value"])
+        self.assertEqual([x["roles"][4] for x in rows(s, "out").values()], ["peak"])
 
     def test_alert_opens_counts_and_closes(self):
         r = Rig(self)

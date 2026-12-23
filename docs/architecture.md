@@ -793,7 +793,7 @@ land on what matters"). 256-color terminal (xterm numbers), else the 8 basic col
 | text | pale lavender 189 | other text columns, kv values, detail values, summaries |
 | value | cyan 117, bold | numbers of an ok row: safe; `severity ok` in a detail |
 | high | orange 215, bold | value at 75 %+ of its limit, before any warn (row `level`) |
-| peak | pink 212 | peak columns |
+| peak | pink 212 | peak columns; ports screen: mine, open to the network, not through the tunnel |
 | note | grey 246 | limits, ages, hints, inactive tabs, key help |
 | info | blue 111 | info (was cyan: cyan is safe now) |
 | warn | yellow 222 | warn only |

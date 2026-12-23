@@ -669,7 +669,8 @@ class _Box:
                 if style != "plain":
                     return [(row(cells), style)]
                 out, last = [], len(cells) - 1
-                for j, (c, cw, rt, role) in enumerate(zip(cells, widths, right, roles)):
+                for j, (c, cw, rt, role) in enumerate(zip(cells, widths, right,
+                                                           r.get("roles") or roles)):
                     c = cell(c, cw, rt)
                     if role == "value" and r.get("level") == "high":
                         role = "high"

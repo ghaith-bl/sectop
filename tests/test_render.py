@@ -1632,6 +1632,21 @@ class TestColors(unittest.TestCase):
         self.assertEqual(part(lines, "5%")[1], "value")
         self.assertEqual(part(lines, "good")[1], "text")
 
+    def test_row_roles_win_over_the_column(self):
+        rows = [{"cells": ["x", "y"], "sev": "ok"},      # the cursor's row
+                {"cells": ["a", "b"], "sev": "ok"},
+                {"cells": ["c", "d"], "sev": "ok", "roles": ["note", "peak"]},
+                {"cells": ["e", "f"], "sev": "crit", "roles": ["note", "peak"]}]
+        view = [mod(panels=[{"id": "t", "title": "t", "type": "table", "sev": "ok",
+                             "columns": ["one", "two"], "rows": rows}])]
+        style = {t.strip(): s for line in lay(view) for t, s in line}
+        self.assertEqual([style[k] for k in "bcd"], ["text", "note", "peak"])
+        panel = view[0]["panels"][0]
+        rows[2]["roles"] = ["note"]
+        with self.assertRaises(module.InvalidSnapshot):
+            module.validate({"v": 1, "status": "ok", "summary": "", "panels": [panel],
+                             "events": []})
+
     def test_roles_given_and_level(self):
         rows = [{"cells": ["x", "1", "-", "y"], "sev": "ok"},
                 {"cells": ["temp", "79 C", "-", "warn 75"], "sev": "ok", "level": "high"}]

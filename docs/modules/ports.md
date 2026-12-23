@@ -64,6 +64,14 @@ choice, not from a standard.
 posture `listeners` (docs/modules/posture.md) stays: its own allow list in posture.toml, no
 loopback, every 5 min. A new port open to the network shows in both.
 
+Colours of a calm row (`_roles`): cyan = numbers, `expected`, `tunnel`; pink = `mine`, `ANY` /
+`addr`, an interface that is not the tunnel; lavender = names, `vm`; grey = `system`,
+`loopback`, `not set`. No list yet: `new -` in the titles and an info check `no_list`.
+
+VM rows (`browsevm`): the user is the account the VM's process runs as on this host; the
+programs and users inside are not visible. `c` = the VM's card. `vm` (any lab VM): no user
+and no card, the log line does not say which VM.
+
 ## Accepted list
 
 `/etc/sectop/ports-known.txt`, root:sectop 0640, written by `sudo ./install.sh

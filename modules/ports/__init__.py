@@ -46,6 +46,7 @@ MAX_CHECKS = 50
 MAX_LIST = 10
 MAX_VIA = 200
 ACCEPT = "sudo ./install.sh --ports-accept (the admin's sectop clone)"
+GUEST = "/machine.slice/"             # cgroup of a VM's forwarded lines (no socket here)
 ALLOWED = ("out_new", "out_router_admin", "out_lan_allow", "out_lan_scan", "fwd_vm_new")
 LOGIN_UIDS = range(1000, 60514)       # people: login.defs + systemd-homed (systemd UIDS-GIDS)
 OWN_DYNAMIC = {dynuser.hashed_uid(n): n for n in ("sectop-whois",)}
@@ -146,6 +147,7 @@ class State:
         self.cgroup_root, self.proc_root = cgroup_root, proc_root
         self.helper, self.helper_notes, self.shared = None, [], {}
         self.uid_scan = None
+        self.vm_users = {}              # VM name -> user of its process
         self.names = {}                 # uid -> user name seen (dynamic users vanish)
         self.ins, self.outs = {}, {}    # key -> Port
         self.recent = {}                # (proto, local, peer) -> (program, time)
@@ -184,11 +186,16 @@ def owner(uid: str, cgroup: str) -> str:
     return "mine" if int(uid) in LOGIN_UIDS else "system"
 
 
-def _by_uid(st: State, uid: str) -> str | None:
-    """The one program all processes of this uid belong to, else None."""
+def _scan(st: State) -> dict:
+    """uid -> Counter program of its processes, /proc read once per collect, lazy."""
     if st.uid_scan is None:
         st.uid_scan = procmod.by_uid(st.proc_root)
-    progs = st.uid_scan.get(uid) or {}
+    return st.uid_scan
+
+
+def _by_uid(st: State, uid: str) -> str | None:
+    """The one program all processes of this uid belong to, else None."""
+    progs = _scan(st).get(uid) or {}
     name = next(iter(progs)) if len(progs) == 1 else None
     return name or None
 
@@ -330,7 +337,7 @@ def _flows(st: State, entries: list, socks: list, now: float) -> None:
         if e.kind not in ALLOWED or proto not in ("tcp", "udp") or not port.isdigit():
             continue
         if e.dir == "fwd":
-            p = _out(st, e.ts, proto, port, journal.vm_name(e), "-", "0", "/machine.slice/")
+            p = _out(st, e.ts, proto, port, journal.vm_name(e), "-", "0", GUEST)
         elif uid.isdigit():
             prog, cg, guess = _line_prog(st, e, proto, now_socks, udp)
             p = _out(st, e.ts, proto, port, prog, _user(st, uid), uid, cg)
@@ -383,6 +390,28 @@ def _sev(p: Port, state: str) -> str:
     return "crit" if d == "in" and sc != "loopback" and port != known.RANDOM else "warn"
 
 
+def _roles(d: str, sc: str, who: str, state: str, via: str) -> list:
+    """Colors of an ok row: cyan = a number or safe, pink = worth a look (a person's
+    program, open to the network, not through the tunnel), grey = routine."""
+    whose = {"mine": "peak", "vm": "name"}.get(who, "note")
+    good = "value" if state == "expected" else "note"
+    if d == "in":
+        return ["note", "value", "note" if sc == "loopback" else "peak", "name", whose, whose,
+                good, "note"]
+    way = {"tunnel": "value", "-": "note"}.get(via, "peak")
+    return ["name", whose, whose, "value", way, "value", "value", good, "note"]
+
+
+def _vm_user(st: State, vm: str) -> str:
+    """User of the VM's own process on this host (its scope: core/proc.py), - if not
+    seen or not known which VM (`vm`: any lab VM)."""
+    if vm not in st.vm_users:
+        for uid, progs in _scan(st).items():
+            if uid != "0" and vm in progs:         # root: the unit that started the VM
+                st.vm_users[vm] = _user(st, uid)
+    return st.vm_users.get(vm, "-")
+
+
 def _open_to(sc: str) -> str:
     return sc.replace("any", "ANY", 1).replace("%", " on ")
 
@@ -413,6 +442,9 @@ def _detail(st: State, p: Port, state: str, sev: str) -> list:
     else:
         add("ports", ", ".join(f"{proto}/{n}" for n in reversed(p.nums)))
         add("to", ", ".join(reversed(p.peers)) or "-")
+    if p.cgroup == GUEST:
+        add("inside", "a VM's own traffic: which program or user inside it is not visible "
+                      "from this host; user = the account its process runs as here")
     add("owner", {"system": "a system account", "mine": "a person's account",
                   "vm": "a virtual machine"}[owner(p.uid, p.cgroup)]
         + ("" if user == "-" else f" ({user}, uid {p.uid})"))
@@ -422,7 +454,7 @@ def _detail(st: State, p: Port, state: str, sev: str) -> list:
         add("name", "not known: the socket closed before ss ran, or it has no unit")
     elif prog == "vte-spawn":
         add("name", "a command in a terminal tab (its own name needs more rights)")
-    elif p.cgroup and p.cgroup != "/machine.slice/":
+    elif p.cgroup and p.cgroup != GUEST:
         add("unit", p.cgroup.rsplit("/", 1)[-1] or "/")
     add("first seen", st.stamp(p.first) + " (since sectop started)")
     add("last seen", st.stamp(p.last))
@@ -432,7 +464,10 @@ def _detail(st: State, p: Port, state: str, sev: str) -> list:
 def _row(st: State, p: Port, accepted) -> dict:
     d, proto, port, sc, prog, user = p.words
     state = _state(p.key, accepted)
-    sev, who = _sev(p, state), owner(p.uid, p.cgroup)
+    sev, who, via = _sev(p, state), owner(p.uid, p.cgroup), "-"
+    guest = p.cgroup == GUEST
+    if guest and prog in journal.VM_NAMES.values():
+        user = _vm_user(st, prog)
     if d == "in":
         if port == known.RANDOM:
             port = ",".join(list(p.nums)[-2:]) + ("+" if len(p.nums) > 2 else "") or port
@@ -442,10 +477,14 @@ def _row(st: State, p: Port, accepted) -> dict:
         via = ",".join("tunnel" if v == st.tunnel else v for v in p.via) or "-"
         cells = [prog, user, who, f"{proto}/{port}", via, str(p.open), str(p.flows),
                  STATE_TEXT[state], f"{p.last:.3f}"]
-    row = {"cells": cells, "sev": sev, "id": p.key, "detail": _detail(st, p, state, sev)}
+    row = {"cells": cells, "sev": sev, "id": p.key, "detail": _detail(st, p, state, sev),
+           "roles": _roles(d, sc, who, state, via)}
     if prog != "?":
-        if PROG_RE.fullmatch(prog) and not p.guess and who != "vm":
-            row["progs"] = [prog]
+        # c = card. A process in GNOME Shell's cgroup: the cgroup's program. A VM: its
+        # domain name; not for `vm` (which lab VM is not in the log line)
+        card = prog.partition("/")[0]
+        if PROG_RE.fullmatch(card) and not p.guess and not (guest and prog == "vm"):
+            row["progs"] = [card]
         if PICK_RE.fullmatch(prog):
             row["filter"] = prog
     return row
@@ -525,16 +564,20 @@ def collect(st: State, ctx) -> dict:
     young = len(st.ins) - len(ins)
     if accepted is None and not any(c["key"] == "list" for c in checks):
         notes.append("no accepted list yet: install.sh --ports-accept")
+        checks.append({"key": "no_list", "sev": "info", "title": "ports: nothing judged yet",
+                       "detail": "no accepted list: no red or yellow on the ports screen",
+                       "check": ACCEPT})
+    new = [str(sum(n_new)), *map(str, n_new)] if accepted is not None else ["-"] * 3
     tail = f"  ({'; '.join(notes)})" if notes else ""
     more = max(0, len(outs) - MAX_ROWS) + st.dropped
     panels = [
         {"id": "in", "title": f"in  listening {len(live)}  outside {outside}, loopback "
-                              f"{len(live) - outside}, new {n_new[0]}"
+                              f"{len(live) - outside}, new {new[1]}"
                               + (f", {young} just opened" if young else ""),
          "type": "table", "width": "full", "columns": list(IN_COLUMNS), "types": list(IN_TYPES),
          "rows": [_row(st, p, accepted) for p in ins[:MAX_ROWS]]},
         {"id": "out", "title": f"out  programs {len({p.words[4] for p in outs})}  open "
-                               f"{sum(p.open for p in outs)}, new {n_new[1]}"
+                               f"{sum(p.open for p in outs)}, new {new[2]}"
                                + (f", {more} more lines not shown" if more else "")
                                + "  (not here: other network namespaces, e.g. sandboxes)",
          "type": "table", "width": "full", "columns": list(OUT_COLUMNS),
@@ -542,10 +585,10 @@ def collect(st: State, ctx) -> dict:
          "rows": [_row(st, p, accepted) for p in outs[:MAX_ROWS]]},
     ]
     sevs = {c["sev"] for c in checks}
-    status = "crit" if "crit" in sevs else "warn" if sevs else "info" if notes else "ok"
+    status = "crit" if "crit" in sevs else "warn" if "warn" in sevs else "info" if notes else "ok"
     return {"v": 2, "status": status, "panels": panels, "events": [], "checks": checks,
             "summary": f"in {len(live)} (outside {outside}) | out {len(outs)} | "
-                       f"new {sum(n_new)}{tail}"}
+                       f"new {new[0]}{tail}"}
 
 
 def close(st: State) -> None:

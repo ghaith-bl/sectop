@@ -193,6 +193,11 @@ def _table(p: dict, w: str) -> dict:
         _ip(r, row, wr)
         if "level" in r:                 # value cells near their limit (orange)
             row["level"] = _choice(r, "level", LEVELS, wr)
+        if "roles" in r:                 # this row's own column colors
+            rr = _list(r, "roles", wr)
+            if len(rr) != len(cols) or not all(x in ROLES for x in rr):
+                raise InvalidSnapshot(f"{wr}.roles: {len(cols)} of {', '.join(ROLES)} required")
+            row["roles"] = list(rr)
         if "id" in r:                    # stable row key: the cursor follows it
             row["id"] = _str(r, "id", wr)
         if "ref" in r:                   # one flow / event across boxes: alerts view merges

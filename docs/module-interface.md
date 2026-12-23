@@ -120,6 +120,8 @@ age cell that is not epoch seconds or a spark cell that does not parse -> invali
 `name`, `text`, `value`, `peak`, `note` (docs/architecture.md, Look). Default: `name` for
 the first column, `value` for num / spark, `note` for age, `text` for the rest. A warn /
 crit / info row or a row with a tone: the whole row in that color.
+Row `roles` optional (one per column, 2026-12-23): the same for this row only, when a
+word in a column has a meaning (ports: system / mine, expected / not set).
 Row `level` optional: `high` = its value is near its limit (75 %+), value cells orange,
 before any warn (2026-10-27).
 
