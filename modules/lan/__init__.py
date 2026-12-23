@@ -89,6 +89,7 @@ PORTS_MAX = 4 << 20
 PORTS_DEVICES = 64
 PORTS_OPEN = 64
 SCAN_CMD = "sudo tools/lan-scan.py --ports"
+SCAN_DAYS = 30                 # accepted network: yellow this long after its last port scan
 PORT_COLUMNS = ["scanned", "address", "device", "open", "risky"]
 PORT_TYPES = ["age", "text", "text", "num", "text"]
 RISK_SEV = {"high": "warn", "medium": "info", "info": "ok"}
@@ -1073,6 +1074,18 @@ def collect(st: State, ctx) -> dict:
                                f"{sum(len(d['open']) for d in devs)} open, {nh} high / {nm} "
                                "medium risk (ports box)",
                           "sev": "warn" if nh else ("info" if nm else "ok")})
+            days = int(max(0.0, now - when) // 86400)
+            if accepted and days >= SCAN_DAYS:      # my network only; nothing scans by itself
+                items.append({"k": "scan due", "v": f"last one {days} days ago: {SCAN_CMD} "
+                                                    "(hardening repo, tty3)", "sev": "warn"})
+                checks.append({
+                    "key": "scan_due", "sev": "warn",
+                    "title": f"LAN port scan due (last one {days} days ago)",
+                    "detail": f"network {nid[:8]}, last scan {st.stamp(when)}",
+                    **box_ref("lan", "scan due"),
+                    "why": f"a reminder: more than {SCAN_DAYS} days since the last scan of "
+                           "this network (sectop never scans by itself)",
+                    "check": f"{SCAN_CMD} (hardening repo, tty3)"})
     if st.ports_note:
         notes.append(st.ports_note)
     rtr = None

@@ -128,7 +128,7 @@ accepted; the router's client list shows and blocks it.
 
 | box | rows |
 |---|---|
-| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), router list
+| lan | network (kind + id8), router (address, device, subnet), this laptop (its own address(es) in that subnet from fib_trie + the device; none found: info row), router MAC (accepted + date / not accepted yet / CHANGED), MACs seen this session (how many not trusted), same MAC (another address with the router's MAC), accept hint, port scan (last scan of this network: date, devices, open ports, high / medium risks; none: the command; yellow when a high risk is open), scan due (accepted network, last port scan 30 days ago or more: yellow row + alert `scan_due`, a reminder; nothing scans by itself, 2026-12-23), router list
 (only once lan-scan's router file exists: time, devices connected then, remembered but not
 connected (a number only); none for this network: the list is from another network,
 the command for home), devices (`N seen since`,

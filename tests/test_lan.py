@@ -510,6 +510,25 @@ class DhcpTest(unittest.TestCase):
         self.assertEqual(det2["change"], "first port scan of this device")
         self.assertEqual(snap["checks"], [])                  # a snapshot, no alert
 
+    def test_port_scan_reminder(self):
+        """30 days after the last scan: yellow, only on a network whose router I accepted."""
+        r = Rig(self)
+        key = r.write_key()
+
+        def scanned(days):
+            self.write_ports(r, {"x": {"router_tag": self.TAG_A, "gw": GW,
+                                       "subnet": "192.168.8.0/24", "when": T0 - days * 86400,
+                                       "devices": [scan_dev()]}})
+            r.st.ports_m = None         # same mtime within a test: read again
+            snap = r.collect()
+            return items(snap).get("scan due"), [c["key"] for c in snap["checks"]]
+        self.assertEqual(scanned(40), (None, []))               # not my network
+        r.accept(key)
+        self.assertEqual(scanned(29), (None, []))
+        due, keys = scanned(31)
+        self.assertEqual((due[1], keys), ("warn", ["scan_due"]))
+        self.assertIn("31 days ago", due[0])
+
     def test_port_scan_other_router_or_bad_file(self):
         r = Rig(self)
         self.write_ports(r, {"x": {"router_tag": self.TAG_A, "gw": "192.168.8.254",
