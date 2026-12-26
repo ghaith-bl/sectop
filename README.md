@@ -27,6 +27,9 @@ columns, the admin's login name.
 | 3 processes | ![processes screen](docs/img/screen-3-processes.svg) |
 | alerts (`!`) | ![alerts view](docs/img/screen-4-alerts.svg) |
 
+Screen 4, ports, is newer than these pictures (2026-12-23): no picture yet, see
+[docs/modules/ports.md](docs/modules/ports.md).
+
 ## Requirements
 
 - Linux with systemd + journald, `systemd-journald-audit.socket` enabled (audit records
