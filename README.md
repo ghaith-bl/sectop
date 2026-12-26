@@ -25,10 +25,12 @@ columns, the admin's login name.
 | 1 firewall | ![firewall screen](docs/img/screen-1-firewall.svg) |
 | 2 security | ![security screen](docs/img/screen-2-security.svg) |
 | 3 processes | ![processes screen](docs/img/screen-3-processes.svg) |
+| 4 ports | ![ports screen](docs/img/screen-4-ports.svg) |
 | alerts (`!`) | ![alerts view](docs/img/screen-4-alerts.svg) |
 
-Screen 4, ports, is newer than these pictures (2026-12-23): no picture yet, see
-[docs/modules/ports.md](docs/modules/ports.md).
+The ports picture is newer (2026-12-26) and not from my machine: the same program with
+made-up data (documentation addresses, user alice), one new port in and one out, the rest
+on the accepted list ([docs/modules/ports.md](docs/modules/ports.md)).
 
 ## Requirements
 
