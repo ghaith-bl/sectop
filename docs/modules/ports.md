@@ -48,10 +48,12 @@ One row per program + user + remote port. Remote UDP ports from 1024 up are one 
   packets with no socket owner (the kernel's own).
 - Name of a line without a socket: the socket up to 30 s before, else the only program
   running as its uid (detail: guess), else `?`.
-- `?` = the flow was over before ss could read its socket. Measured 2026-12-23 (real
-  sockets and ss, test machine, log line 30 ms after the connect), flows without a name:
-  open 150 ms or longer 1 of 40 (33 of 40 without `peek`), open 60 ms 17 of 20. The detail
-  lists the programs that run as that user now. No program is guessed from the address: a
+- `?` = the flow was over before ss could read its socket. journald tells its readers about
+  new lines at most every 250 ms (v259, journald-manager.c POST_CHANGE_TIMER_INTERVAL_USEC),
+  so `peek` comes up to about 0.3 s after the packet. Host 2026-12-23, flows named of 5: UDP
+  open 1 s 5, 0.3 s 1, 0.1 s 0; TCP open 0.1 s after the connect 5, closed at once 0. In
+  normal use before `peek`: 1 of 311 without a name. The detail lists the programs that run
+  as that user now. No program is guessed from the address: a
   wrong name would hide a new program behind an accepted line.
 
 ## Colours, alerts
