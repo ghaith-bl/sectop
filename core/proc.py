@@ -33,9 +33,11 @@ import re
 from core.module import MAX_PROGS
 
 _UNIT_SUFFIXES = (".service", ".scope")
-# random part of a transient unit: -<uuid>, -<hex id>, -<number>
+# random part of a transient unit: -<uuid>, -<hex id>, -<number>; -<8 hex> only after the two
+# names Podman makes that way (container-libs common/pkg/systemd): a word can look like hex
 _RANDOM_RE = re.compile(
-    r"-(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32,64}|[0-9]+)$")
+    r"-(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32,64}|[0-9]+)$"
+    r"|(?:(?<=^rootless-netns)|(?<=^podman-pause))-[0-9a-f]{8}$")
 _ESC_RE = re.compile(r"\\x([0-9a-fA-F]{2})")
 _MACHINE_RE = re.compile(r"machine-qemu-[0-9]+-(.+)")       # unescaped scope base
 NAME_RE = re.compile(r"[\x21-\x7e]{1,64}")        # row "progs" (core/module.py)

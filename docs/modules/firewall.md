@@ -321,7 +321,9 @@ unit of the socket's cgroup (`conns.program()`):
   `brave-browser` (rpm, `app-gnome-brave\x2dbrowser-<n>.scope`, host 2026-11-02) or
   `com.valvesoftware.Steam` (Flatpak). One word: `x` works for every program.
 - other units: name without `.service` / `.scope`, template instance and random part
-  (`NetworkManager`, `chronyd`, `getty`, `session`). `\xNN` escapes decoded.
+  (`NetworkManager`, `chronyd`, `getty`, `session`). `\xNN` escapes decoded. Rootless
+  Podman's network (`rootless-netns-<8 hex>.scope`, new digits at every start) is
+  `rootless-netns`: one line on the ports screen, and one to accept.
 - terminal commands: the tab's scope, `vte-spawn` (not `curl`): the price of no ptrace.
 - `cgroup:unreachable:<id>` or no unit -> no program (`?` row).
 - a line from a systemd dynamic user (uid 61184-65519, `DynamicUser=`): the user's name,

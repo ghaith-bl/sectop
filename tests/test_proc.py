@@ -82,6 +82,18 @@ class TestReader(unittest.TestCase):
         self.p.add(800, 52.0, "/system.slice/x.service", ppid=200)
         self.assertEqual(self.r.program("800", BTIME + 53.0), "x")   # no walk: a unit
 
+    def test_podman_random_part(self):
+        """Podman's own scopes end in 8 random hex digits: one name at every start."""
+        base = "/user.slice/user-1000.slice/user@1000.service/user.slice/"
+        for unit, want in (("rootless-netns-5d0eeec4.scope", "rootless-netns"),
+                           ("rootless-netns-12345678.scope", "rootless-netns"),
+                           ("podman-pause-00ab34ef.scope", "podman-pause"),
+                           ("rootless-netns-5d0eeec.scope", "rootless-netns-5d0eeec"),
+                           ("rootless-netns-5d0eeec4.service", "rootless-netns-5d0eeec4"),
+                           ("my-rootless-netns-5d0eeec4.scope", "my-rootless-netns-5d0eeec4"),
+                           ("tool-deadbeef.scope", "tool-deadbeef")):
+            self.assertEqual(proc.program(base + unit), want, unit)
+
     def test_this_process(self):
         """The real /proc: no exception, a name or None."""
         got = proc.Reader().program(str(os.getpid()), time.time())
