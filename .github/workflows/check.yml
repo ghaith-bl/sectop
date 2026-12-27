@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ghaith-bl/silverblue-privacy-hardening
-          ref: 149bbc1f57241a6033d12f098ca51a9e33f96bad
+          ref: 6bf6b589d85ac608c415fd4b1ce8bdf9f74a8b82
           path: hardening
           persist-credentials: false
 
