@@ -259,6 +259,7 @@ class State:
         self.net = net if net is not None else netd.Reader(tunnel, wall=wall)
         self.prev = None               # counters of last tick
         self.prev_tx = None
+        self.tx_ts, self.sending = None, False     # sample of prev_tx, tx grew with it
         self.held = {}                 # kind -> (mono time, sev): counter row color until then
         self.blocked = collections.deque()   # (mono, in, out, fwd) of ticks with new
                                              # not-allowed packets, last WINDOW s
@@ -1086,7 +1087,7 @@ def _vpn(st: State, checks: list, wall: float) -> tuple:
     res = st.cmd("wg", "show", t, "latest-handshakes")
     st.userspace = False
     if res.rc != 0:
-        st.prev_tx = None
+        st.prev_tx, st.tx_ts, st.sending = None, None, False
         if userspace(st.sysnet, t):
             st.userspace = True
             return ([_item("tunnel", f"{t} up (userspace)", tone="green"),
@@ -1099,8 +1100,11 @@ def _vpn(st: State, checks: list, wall: float) -> tuple:
 
     res = st.cmd("wg", "show", t, "transfer")
     rx, tx = vpn.transfer(res.out) if res.rc == 0 else (None, None)
-    sending = tx is not None and st.prev_tx is not None and tx > st.prev_tx
-    st.prev_tx = tx
+    ts = st.seen_ts.get(("wg", "show", t, "transfer"))
+    if ts is None or ts != st.tx_ts:           # read less often than collect: a new sample
+        st.sending = tx is not None and st.prev_tx is not None and tx > st.prev_tx
+        st.prev_tx, st.tx_ts = tx, ts
+    sending = st.sending
 
     if hs == 0:
         sev = "warn" if sending else "info"

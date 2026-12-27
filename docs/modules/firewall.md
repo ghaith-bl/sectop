@@ -48,9 +48,10 @@ Change between kernel and userspace = slow sources run again at once.
 - Why few: sectop v1 ran as root from my login, so every command was an audit record
   (rule `root_cmds`, ~7 journal entries each). Was 11 commands per tick. See
   docs/architecture.md, Privilege split.
-- Net unit timing: fast (table, handshakes, transfer) every half module interval, slow
-  (endpoints, fwmark, fwmark set, kill switch table, vpn_api4 set) every 15 s: each tick reads a fresh
-  sample. Counters are cumulative: a sample read twice gives delta 0 now and the full
+- Net unit timing: fast (table, handshakes) every 0.8 module intervals: each tick reads a
+  fresh sample. transfer every 2 intervals (5 to 15 s): "sending" is decided by two samples,
+  not two ticks. Slow (endpoints, fwmark, fwmark set, kill switch table, vpn_api4 set) every
+  30 s. Counters are cumulative: a sample read twice gives delta 0 now and the full
   delta next tick.
 - `-t` (nft(8): "Omit contents of sets"): counters and the enforce chain without the
   set elements. wg_fwmark elements come from the slow set call.

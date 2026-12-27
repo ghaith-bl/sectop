@@ -6,7 +6,7 @@ side with the flows that closed before ss ran.
 
 ## Sources
 
-- `ss -tunaeH --cgroup`, every 2 s, as user sectop, no privilege. Also at once when a log
+- `ss -tunaeH --cgroup`, every 5 s, as user sectop, no privilege. Also at once when a log
   line comes whose socket is not known yet (`peek`, at most 4 a second). Program = the
   systemd unit of the socket (docs/modules/firewall.md, Program name; GNOME Shell's shared
   cgroup the same way). User = the socket's uid (ss leaves uid 0 out).
@@ -99,7 +99,7 @@ The user is part of a line: any user can name a unit of its own `systemd-resolve
   their own network, VMs) are not in ss; a VM's allowed flows show from the log.
 - tcp and udp only: no ICMP, no raw or packet sockets.
 - A command in a terminal shows as `vte-spawn`: ss -p would need CAP_SYS_PTRACE.
-- A listener that opened and closed between two reads (2 s) is not seen.
+- A listener that opened and closed between two reads (5 s) is not seen.
 - One program name covers everything in its unit: an accepted browser line is quiet for
   whatever runs inside that unit.
 - Outgoing rows start empty at every start of sectop (max 400 lines, the expected idle

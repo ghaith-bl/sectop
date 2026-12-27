@@ -817,7 +817,7 @@ class TestKinds(unittest.TestCase):
         """Host.wg_listen_port asks core/netd.py Reader for the net unit's command."""
         from core import netd
         self.assertEqual(netd.commands("wg0-mullvad")["listen_port"],
-                         ((netd.bin_path("wg"), "show", "wg0-mullvad", "listen-port"), netd.FAST))
+                         ((netd.bin_path("wg"), "show", "wg0-mullvad", "listen-port"), netd.MID))
         self.assertEqual(kinds.Host().wg_listen_port("a b").rc, 1)      # bad name: no raise
 
     def test_audit(self):

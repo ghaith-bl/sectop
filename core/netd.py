@@ -9,8 +9,9 @@ no parsing of what the commands print. Each result goes as is to
 
 The collector side is Reader: the firewall module asks for an nft / wg
 command and gets the last result from its file, like core.run.run() would
-return it. Fast commands run every half firewall interval, slow ones every
-half SLOW, so every collector tick finds a fresh sample.
+return it. Fast commands run a little more often than the firewall collects, so
+every collect finds a fresh sample; the others less often (every start is in the audit
+log since 2026-12-27: no command runs more than its reader needs).
 
 systemd: /usr/bin/python3 -I -B /usr/local/lib/sectop/bin/sectop-net
 """
@@ -42,9 +43,11 @@ FW_INTERVAL = 2.0
 FW_SLOW = 30.0
 TIMEOUT = 1.0            # per command, like the module's own commands
 
-FAST, SLOW = "fast", "slow"
+FAST, MID, SLOW = "fast", "mid", "slow"
 FAST_MAX_AGE = 30.0      # older fast result -> error (net unit stuck or stopped)
+MID_MAX_AGE = 60.0
 SLOW_MAX_AGE = 3 * FW_SLOW
+MAX_AGE = {FAST: FAST_MAX_AGE, MID: MID_MAX_AGE, SLOW: SLOW_MAX_AGE}
 SLEEP_MIN, SLEEP_MAX = 0.05, 1.0
 
 
@@ -61,16 +64,16 @@ def bin_path(name: str) -> str:
 
 
 def commands(tunnel: str, binary=bin_path) -> dict:
-    """name -> (argv, FAST or SLOW). Exactly what modules/firewall asks for, plus
+    """name -> (argv, FAST, MID or SLOW). Exactly what modules/firewall asks for, plus
     listen_port for modules/posture (listeners: the tunnel's port changes on reconnect)."""
     if not isinstance(tunnel, str) or not IFACE_RE.fullmatch(tunnel):
         raise ValueError("tunnel: interface name required")
     nft, wg = binary("nft"), binary("wg")
     return {
         "table": ((nft, "-j", "-t", "list", "table", *TABLE), FAST),
-        "handshakes": ((wg, "show", tunnel, "latest-handshakes"), FAST),
-        "transfer": ((wg, "show", tunnel, "transfer"), FAST),
-        "listen_port": ((wg, "show", tunnel, "listen-port"), FAST),
+        "handshakes": ((wg, "show", tunnel, "latest-handshakes"), MID),
+        "transfer": ((wg, "show", tunnel, "transfer"), MID),
+        "listen_port": ((wg, "show", tunnel, "listen-port"), MID),
         "endpoints": ((wg, "show", tunnel, "endpoints"), SLOW),
         "fwmark": ((wg, "show", tunnel, "fwmark"), SLOW),
         "fwmark_set": ((nft, "-j", "list", "set", *TABLE, "wg_fwmark"), SLOW),
@@ -96,7 +99,8 @@ def plan(cfg) -> dict:
     if not fw.enabled:
         return {}
     interval = fw.interval if fw.interval is not None else FW_INTERVAL
-    every = {FAST: max(1.0, interval / 2), SLOW: FW_SLOW / 2}
+    every = {FAST: max(1.0, interval * 0.8), MID: min(MID_MAX_AGE / 4, max(5.0, 2 * interval)),
+             SLOW: FW_SLOW}
     cmds = commands(fw.options.get("tunnel", DEFAULT_TUNNEL))
     return {name: (argv, every[kind]) for name, (argv, kind) in cmds.items()}
 
@@ -210,7 +214,7 @@ class Reader:
         except ValueError as e:
             return _fail(f"{p}: {e}")
         age = self.wall() - ts
-        if age > (FAST_MAX_AGE if kind == FAST else SLOW_MAX_AGE):
+        if age > MAX_AGE[kind]:
             return _fail(f"{p}: {int(age)} s old: is sectop-net.service stuck?")
         self._ts[tuple(argv)] = ts
         return res

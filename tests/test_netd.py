@@ -27,7 +27,7 @@ class TestCommands(unittest.TestCase):
         self.assertEqual(c["killswitch"][0], ("/usr/bin/nft", "-j", "-t", "list", "table",
                                               "inet", "mullvad"))     # VPN kill switch
         self.assertEqual(c["listen_port"], (("/usr/bin/wg", "show", "wg0-mullvad", "listen-port"),
-                                            netd.FAST))           # posture: listeners
+                                            netd.MID))            # posture: listeners
         self.assertTrue(all(os.path.basename(a[0]) in netd.NET_BINS for a, _k in c.values()))
 
     def test_bad_tunnel(self):
@@ -37,12 +37,15 @@ class TestCommands(unittest.TestCase):
 
     def test_plan(self):
         p = netd.plan(Config())
-        self.assertEqual(p["table"][1], 1.0)                    # half of 2 s, min 1 s
-        self.assertEqual(p["endpoints"][1], netd.FW_SLOW / 2)
+        self.assertEqual(p["table"][1], 1.6)               # a fresh one at every collect (2 s)
+        self.assertEqual((p["transfer"][1], p["endpoints"][1]), (5.0, netd.FW_SLOW))
         cfg = Config(modules={"firewall": ModuleConfig(interval=6.0,
                                                        options={"tunnel": "wg9"})})
         p = netd.plan(cfg)
-        self.assertEqual((p["table"][1], p["handshakes"][0][2]), (3.0, "wg9"))
+        self.assertEqual((p["table"][1], p["handshakes"][0][2]), (6.0 * 0.8, "wg9"))
+        self.assertEqual(p["listen_port"][1], 12.0)
+        for name, (_argv, every) in p.items():           # never old before the next run
+            self.assertLess(every * 2, netd.MAX_AGE[netd.commands("wg9")[name][1]])
         self.assertEqual(netd.plan(Config(modules={"firewall": ModuleConfig(enabled=False)})),
                          {})
         with self.assertRaises(ValueError):

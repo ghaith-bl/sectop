@@ -31,7 +31,7 @@ from modules.firewall import conns, journal
 from modules.firewall.shared import name_shared
 
 NAME = "ports"
-INTERVAL = 2.0
+INTERVAL = 5.0             # peek() names a flow that is over before the next collect
 JOURNAL = {"groups": [["_TRANSPORT=kernel"]], "fields": ["MESSAGE"]}
 TIMEOUT = 1.0
 PEEK_TIMEOUT = 0.5
