@@ -45,30 +45,21 @@ jobs:
         with:
           path: sectop
           persist-credentials: false
+          fetch-depth: 0             # Gitleaks reads the whole history
 
-      # check-private-info.sh lives in the hardening repo (public), pinned to its release
-      # tag: a change on its main cannot turn this check red or change it unseen
+      # tools/lint.sh of the hardening repo (public), the same file as before a push on my
+      # machine, at one commit: a change on its main cannot turn this check red or change
+      # it unseen. It brings the checkers at their pinned versions and sha256
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ghaith-bl/silverblue-privacy-hardening
-          ref: v0.2.1
+          ref: 149bbc1f57241a6033d12f098ca51a9e33f96bad
           path: hardening
           persist-credentials: false
 
-      - name: ASCII only
-        working-directory: sectop
-        run: |
-          ! grep -rnIP '[^\x00-\x7F]' core tests docs modules README.md bin deploy install.sh \
-            LICENSE .github .private-info-allow
+      - name: checkers (tools/lint.sh --setup)
+        run: hardening/tools/lint.sh --setup
 
-      - name: install.sh (bash -n, shellcheck warnings)
-        working-directory: sectop
-        run: |
-          bash -n install.sh
-          shellcheck -S warning install.sh
-
-      - name: private info (working tree, generic patterns)
-        working-directory: sectop
-        env:
-          PRIVATE_INFO_GENERIC: "1"
-        run: ../hardening/tools/check-private-info.sh --tree
+      # ASCII only, bash -n, ShellCheck, Bandit, zizmor, Gitleaks, private info (generic)
+      - name: lint (tools/lint.sh)
+        run: hardening/tools/lint.sh sectop
