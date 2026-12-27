@@ -716,8 +716,8 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
   `open_by_handle_at` is blocked: with this capability it opens files past hidden paths.
 - System watch in Rust (2026-12-27, optional): the same report from one static program,
   `watch/`. Measured beside the Python one: 1.4 instead of 20 MB of memory, 11 instead of
-  94 ms of CPU for 32 s. The unit is tighter: no program can be started, 16 MB, one task,
-  a list of allowed system calls. core/sysd.py stays: the default, and the reference.
+  94 ms of CPU for 32 s. The unit is tighter: no program can be started, 16 MB,
+  no second task, a list of allowed system calls. core/sysd.py stays: the default, and the reference.
   - Static (`+crt-static`): no loader, so `/etc/ld.so.preload` and changed libraries do not
     get into the program that watches them.
   - Code: no `unsafe` in it (forbidden by the compiler), no panic by unwrap / index /

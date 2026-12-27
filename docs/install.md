@@ -194,6 +194,9 @@ sudo ./install.sh --system-accept      # new: the program, the drop-in and its f
 - Installed: `/usr/local/sbin/sectop-system` and the drop-in
   `/etc/systemd/system/sectop-system.service.d/rust.conf`. An update of sectop keeps both;
   `--verify` checks the drop-in and prints the program's sha256.
+- A home whose top is locked (`chattr +i`, the admin home of the hardening repo): write the
+  program to a folder that exists already, and podman needs its own `~/.local/share/containers`
+  made once (lock off, `mkdir`, lock on) before `--image`.
 - Same commit, same compiler image = same sha256: build a second time to compare.
 - New compiler: `watch/build.sh --image` again, then build and `--watch-rust` again.
 - Back to Python: `sudo ./install.sh --watch-python`.

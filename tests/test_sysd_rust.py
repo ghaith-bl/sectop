@@ -58,6 +58,9 @@ class TestSource(unittest.TestCase):
         self.assertIn("\nExecStart=\nExecStart=/usr/local/sbin/sectop-system\n", conf)
         self.assertNotIn("Capabilit", conf)              # the unit's own, not more
         self.assertNotIn("User=", conf)
+        # with 1, systemd 259 on Fedora 44 cannot set the sandbox up: the unit does not start
+        self.assertNotIn("\nTasksMax=", conf)
+        self.assertNotRegex(conf, r"(?m)^SystemCallFilter=.*\b(clone|clone3|fork|vfork)\b")
 
 
 @unittest.skipUnless(os.path.exists(os.path.join(EXAMPLES, "look")),

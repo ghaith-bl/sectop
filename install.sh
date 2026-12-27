@@ -517,7 +517,11 @@ watch_rust() {   # $1 = file
   } > "/run/systemd/system/$WATCH_TRY"
   relabel "/run/systemd/system/$WATCH_TRY"
   systemctl daemon-reload
-  systemctl start "$WATCH_TRY" || die "candidate does not start: journalctl -b -u $WATCH_TRY (nothing changed)"
+  if ! systemctl start "$WATCH_TRY"; then
+    journalctl --sync 2>/dev/null || true
+    journalctl -b -q -o cat -n 8 --no-pager -u "$WATCH_TRY" || true
+    die "candidate does not start (its last lines above), nothing changed"
+  fi
   while [[ ! -e /run/$try/report.json ]] && (( n++ < 20 )); do sleep 0.5; done
   log "both run: comparing (up to a minute)"
   if ! /usr/bin/python3 -I -B "$DEST/bin/sectop-system" --compare "/run/$try"; then
