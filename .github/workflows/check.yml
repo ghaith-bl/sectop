@@ -3,6 +3,9 @@ name: check
 on:
   push:
   pull_request:
+  # weekly: a new RustSec advisory for a crate shows without a push
+  schedule:
+    - cron: "17 5 * * 1"
 
 permissions:
   contents: read
@@ -63,3 +66,66 @@ jobs:
       # ASCII only, bash -n, ShellCheck, Bandit, zizmor, Gitleaks, private info (generic)
       - name: lint (tools/lint.sh)
         run: hardening/tools/lint.sh sectop
+
+  # the system watch in Rust (watch/), with Fedora's compiler as on my machine, the crates
+  # from watch/vendor: style, lints, tests, the same result as core/sysd.py
+  watch:
+    name: watch (Rust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: docker.io/library/fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+    env:
+      DENY_URL: https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+      DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+    defaults:
+      run:
+        shell: bash
+        working-directory: watch
+    steps:
+      - name: compiler (Fedora packages)
+        working-directory: /
+        run: >
+          dnf -y --setopt=install_weak_deps=False install
+          rust cargo clippy rustfmt gcc glibc-static tar gzip git python3
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: style and lints
+        run: |
+          rustc --version
+          cargo fmt --check
+          cargo clippy --locked --offline --all-targets -- -D warnings
+
+      - name: tests
+        run: |
+          cargo test --locked --offline
+          cargo build --release --locked --offline --examples
+
+      # same steps, same folder as watch/build.sh: with the same packages the same bytes
+      - name: program as watch/build.sh builds it (sha256)
+        env:
+          HOME: /tmp
+          CARGO_HOME: /tmp/cargo
+        run: |
+          rpm -q rust gcc glibc-static
+          mkdir /build
+          tar --exclude=./target -cf - . | tar -xf - -C /build
+          cd /build
+          cargo test --quiet --locked --offline
+          cargo build --quiet --release --locked --offline --bin sectop-system
+          sha256sum target/x86_64-unknown-linux-gnu/release/sectop-system
+
+      - name: the same result as core/sysd.py
+        working-directory: .
+        run: python3 -I -m unittest discover -s tests -t . -p 'test_sysd_rust.py' -v
+
+      - name: crates (RustSec advisories, licenses, sources)
+        run: |
+          curl -fsSL --proto '=https' -o /tmp/deny.tar.gz "$DENY_URL"
+          echo "$DENY_SHA256  /tmp/deny.tar.gz" | sha256sum -c -
+          mkdir /tmp/deny
+          tar -xf /tmp/deny.tar.gz -C /tmp/deny --strip-components=1
+          /tmp/deny/cargo-deny check
