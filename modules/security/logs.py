@@ -60,8 +60,12 @@ ALWAYS_WARN = {"scope": "sudoers changed", "MAC-policy": "SELinux policy files c
                "af-alg": "AF_ALG socket, kernel crypto API from user space"}
 # arch -> syscall number -> name, for rules without a file (x86_64, i386)
 CALLS = {"c000003e": {"41": "socket"}, "40000003": {"359": "socket"}}
-INFO_KEYS = {"perm_chng", "usermod", "privileged", "mounts", "delete", "perm_mod", "access"}
-HANDLED = {"root_cmds", "user_emulation", "kernel_modules"}     # other boxes
+# files that make a program run (hardening rules 65-persistence): the row says who wrote; the
+# red row is posture system-watch, it looks at the content
+INFO_KEYS = {"persistence", "execpriv", "perm_chng", "usermod", "privileged", "mounts", "delete",
+             "perm_mod", "access"}
+HANDLED = {"root_cmds", "user_emulation", "kernel_modules",      # other boxes
+           "all_exec"}           # every program start: the audit log keeps it, no rows
 MAX_ROWS = 200
 MAX_MSGS = 3
 MAX_CHECKS = 50

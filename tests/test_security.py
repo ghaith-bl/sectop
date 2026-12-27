@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 import modules.security as sec
 from core import alerts
@@ -603,7 +604,7 @@ class TestKernel(unittest.TestCase):
                          ("kernel", "kernel 0  (taint at start: O E)", "full", kernel.COLUMNS,
                           kernel.TYPES))
         self.assertEqual([q["id"] for q in snap["panels"]],
-                         ["commands", "auth", "kernel", "logs"])
+                         ["commands", "auth", "kernel", "logs", "own"])
         self.assertIn("| kernel 0 |", snap["summary"])
 
     def test_module_fixture(self):
@@ -691,6 +692,130 @@ class TestKernel(unittest.TestCase):
             ("chcon", "{ mac_admin } other_t -> other_t capability2"): ("info", "SELinux denial"),
             ("python3", "{ mac_admin } tuned_t -> tuned_t capability2"):
                 ("info", "SELinux denial")})
+
+    def start(self, n, exe, path=None, uid=1000, cwd="/home/null", key="all_exec", ok="yes",
+              argv="x"):
+        """An execve event as the kernel logs it (every program start, 2026-12-27)."""
+        base = {"__REALTIME_TIMESTAMP": str(700_000_000 + n), "_TRANSPORT": "audit",
+                "_AUDIT_ID": str(5000 + n)}
+        name = '"%s"' % path if path and " " not in path else (path or exe).encode().hex().upper()
+        out = []
+        for typ, tname, msg in (
+                ("1300", "SYSCALL", f'SYSCALL arch=c000003e syscall=59 success={ok} exit=0 ppid=1 '
+                                    f'pid={800 + n} auid=1000 uid={uid} gid=0 euid={uid} ses=3 '
+                                    f'tty=(none) comm="x" exe="{exe}" subj=x key="{key}"'),
+                ("1309", "EXECVE", f'EXECVE argc=1 a0="{argv}"'),
+                ("1307", "CWD", f'CWD cwd="{cwd}"'),
+                ("1302", "PATH", f"PATH item=0 name={name} inode=1 dev=00:1f mode=0100755 "
+                                 "ouid=0 ogid=0 nametype=NORMAL"),
+                ("1320", "EOE", "EOE ")):
+            out.append({**base, "_AUDIT_TYPE": typ, "_AUDIT_TYPE_NAME": tname, "MESSAGE": msg})
+        return out
+
+    def run_starts(self, *events, mounts=""):
+        with mock.patch.object(kernel.start_event, "__defaults__",
+                               (kernel._none, lambda pid: mounts)):
+            return Run().collect([e for ev in events for e in ev], 710.0)
+
+    def test_start_from_temp_or_memory(self):
+        """A program run from a temp folder or memory is red with an alert; ordinary starts,
+        systemd's own by number and failed ones are no row."""
+        snap = self.run_starts(
+            self.start(0, "/usr/bin/ls", "/usr/bin/ls"),
+            self.start(1, "/usr/lib/systemd/systemd-executor", "/proc/self/fd/16", uid=0),
+            self.start(2, "/tmp/x", "/tmp/x", ok="no"),
+            self.start(3, "/tmp/evil", "/tmp/evil"),
+            self.start(4, "/memfd:a (deleted)", "/dev/fd/3"),
+            self.start(5, "/usr/bin/bash", "./run me", cwd="/var/tmp/d"),     # a #! script
+            self.start(6, "/usr/bin/gone (deleted)", "/usr/bin/gone"))
+        got = {r["cells"][4]: (r["cells"][2], r["sev"]) for r in snap["panels"][2]["rows"]}
+        self.assertEqual(got, {p: ("run", "crit") for p in (
+            "/tmp/evil", "/memfd:a (deleted)", "/var/tmp/d/run me", "/usr/bin/gone (deleted)")})
+        self.assertEqual(len(snap["checks"]), 4)
+        self.assertEqual([p["rows"] for p in snap["panels"] if p["id"] in ("commands", "logs")],
+                         [[], []])
+
+    def test_appimage(self):
+        """An AppImage runs from its own FUSE mount: yellow, no alert; the same folder name
+        without the mount: red."""
+        line = "99 30 0:77 / /tmp/.mount_abCd12 ro,nosuid - fuse.x x ro\n"
+        ev = self.start(1, "/tmp/.mount_abCd12/app", "/tmp/.mount_abCd12/app")
+        snap = self.run_starts(ev, mounts=line)
+        row = snap["panels"][2]["rows"][0]
+        self.assertEqual((row["sev"], row["cells"][4], snap["checks"]),
+                         ("warn", "/tmp/.mount_*/app", []))
+        for mounts in ("", line.replace("fuse.x", "tmpfs"), line.replace("abCd12", "other")):
+            snap = self.run_starts(ev, mounts=mounts)
+            self.assertEqual((snap["panels"][2]["rows"][0]["sev"], len(snap["checks"])),
+                             ("crit", 1), mounts)
+
+    def test_own_starts(self):
+        """sectop's commands by account, never by name (2026-12-27)."""
+        users = {"970": "sectop-net", "971": "sectop"}
+        with mock.patch.dict(USERS, users):
+            snap = self.run_starts(self.start(1, "/usr/bin/wg", "/usr/bin/wg", uid=970),
+                                   self.start(2, "/usr/bin/wg", "/usr/bin/wg", uid=970),
+                                   self.start(3, "/usr/bin/wg", "/usr/bin/wg"),
+                                   self.start(4, "/usr/bin/curl", "/usr/bin/curl", uid=971))
+        p = snap["panels"][4]
+        self.assertEqual(p["title"], "sectop itself  (3 of 4 program starts, 75 %)")
+        self.assertEqual([(r["cells"][1:4], r["sev"]) for r in p["rows"]],
+                         [(["1", "sectop", "curl"], "warn"), (["2", "sectop-net", "wg"], "ok")])
+
+    def granted(self, n, exe, setting, ttype, tclass="file", perms="write", uid=0):
+        base = {"__REALTIME_TIMESTAMP": str(700_000_000 + n), "_TRANSPORT": "audit",
+                "_AUDIT_ID": str(6000 + n)}
+        comm = os.path.basename(exe)
+        recs = [("1400", "AVC", f'AVC avc:  granted  {{ {perms} }} for  pid={90 + n} comm="{comm}" '
+                                f'name="{setting.split("/")[-1]}" dev="proc" ino=5 '
+                                f"scontext=u:r:x_t:s0 tcontext=u:object_r:{ttype}:s0 tclass={tclass}"),
+                ("1300", "SYSCALL", f'SYSCALL arch=c000003e syscall=257 success=yes exit=3 ppid=1 '
+                                    f'pid={90 + n} auid=4294967295 uid={uid} comm="{comm}" exe="{exe}"'),
+                ("1307", "CWD", 'CWD cwd="/"')]
+        if tclass == "file":
+            recs.append(("1302", "PATH", f'PATH item=0 name="/proc/sys/{setting}" inode=5 '
+                                         "nametype=NORMAL"))
+        recs.append(("1320", "EOE", "EOE "))
+        return [{**base, "_AUDIT_TYPE": t, "_AUDIT_TYPE_NAME": tn, "MESSAGE": m}
+                for t, tn, m in recs]
+
+    def test_setting_written(self):
+        """SELinux auditallow: who writes which kernel setting; who makes a user namespace."""
+        snap = self.run_starts(
+            self.granted(1, "/usr/lib/systemd/systemd-sysctl", "kernel/core_pattern",
+                         "usermodehelper_t"),
+            self.granted(2, "/usr/bin/bash", "kernel/core_pattern", "usermodehelper_t"),
+            self.granted(3, "/usr/bin/tee", "kernel/yama/ptrace_scope", "sysctl_kernel_t"),
+            self.granted(4, "/usr/bin/NetworkManager", "net/ipv6/conf/wlan0/mtu", "sysctl_net_t"),
+            self.granted(5, "/usr/bin/x", "vm/swappiness", "sysctl_vm_t"),
+            self.granted(6, "/usr/bin/bwrap", "-", "x_t", "user_namespace", "create"),
+            self.granted(7, "/usr/bin/x", "a", "etc_t"),
+            # rootless container: its own network, and a program with systemd's path in it
+            self.granted(8, "/usr/local/bin/kube-proxy", "net/ipv4/vs/x", "sysctl_net_t", uid=1001),
+            self.granted(9, "/usr/lib/systemd/systemd-sysctl", "kernel/sysrq", "sysctl_kernel_t",
+                         uid=100000))
+        got = {(r["cells"][2], r["cells"][4]): r["sev"] for r in snap["panels"][2]["rows"]}
+        self.assertEqual(got, {
+            ("sysctl", "kernel.core_pattern written by /usr/lib/systemd/systemd-sysctl"): "info",
+            ("sysctl", "kernel.core_pattern written by /usr/bin/bash"): "crit",
+            ("sysctl", "kernel.yama.ptrace_scope written by /usr/bin/tee"): "crit",
+            ("sysctl", "net.ipv6.conf.wlan0.mtu written by /usr/bin/NetworkManager"): "info",
+            ("sysctl", "vm.swappiness written by /usr/bin/x"): "warn",
+            ("sysctl", "net.ipv4.vs.x written by /usr/local/bin/kube-proxy"): "info",
+            ("sysctl", "kernel.sysrq written by /usr/lib/systemd/systemd-sysctl"): "crit",
+            ("userns", "user namespace made by /usr/bin/bwrap"): "info"})
+        self.assertEqual(len(snap["checks"]), 3)
+
+    def test_audit_records_lost(self):
+        snap = Run().collect(_klog(
+            ("4", "audit: audit_lost=12 audit_rate_limit=0 audit_backlog_limit=8192"),
+            ("3", "audit: backlog limit exceeded"),
+            ("4", "audit: kauditd hold queue overflow"),
+            ("4", "audit: type=1400 audit(1.0:2): x"),
+            ("4", "x audit: audit_lost=1")), 410.0)
+        sevs = sorted(v[1] for v in kernel_rows(snap).values())
+        self.assertEqual(sevs, ["crit", "crit", "crit", "info", "info"])
+        self.assertEqual(len(snap["checks"]), 3)
 
     def test_user_avc(self):
         msg = ("USER_AVC pid=1 uid=0 auid=4294967295 ses=4294967295 subj=system_u:system_r:"

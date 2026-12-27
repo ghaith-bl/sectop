@@ -16,14 +16,23 @@ other boxes plus one file:
   Grouped by normalized message.
 - USB: "New USB device found, idVendor=.., idProduct=.." (PRIORITY 6), Product /
   Manufacturer from the next lines of the same port.
+- run: a program (or a script with #!) started from a folder for temporary files or from
+  memory (2026-12-27, needs the hardening audit rule all_exec: every program start). Nothing
+  installed runs from there; a dropped program often does (ATT&CK T1059, T1620). Limit: a
+  script given to an interpreter as an argument (bash /tmp/x) is not seen here.
+- sysctl: a kernel setting opened for writing, who and which one, also a direct write to
+  /proc/sys. SELinux auditallow (hardening module harden_watch): AVC "granted" records.
+- userns: a user namespace made, by which program (same module; measuring only, info).
 - known causes (found on a host, harmless): still a row, info, the cause as its why.
   KNOWN_AVC = blocked denials by (comm, scontext type, tclass, perms); a debugfs failure
   in the kernel log while the command line has debugfs=off (warn -> info, crit stays).
 
 Severity (table agreed 2026-10-25: red = dangerous or suspicious, worth following up):
 crit = new taint D L M B (oops, lockup, machine check, bad page) or O E P (a module out
-of tree / unsigned / proprietary loaded later), kernel log PRIORITY 0-2; warn = module
-loaded or removed from a login, new taint W, SELinux denial allowed (permissive=1),
+of tree / unsigned / proprietary loaded later), kernel log PRIORITY 0-2, audit
+records lost, a program run from a temporary folder or memory, a SENSITIVE setting written by anything but systemd;
+warn = an AppImage run from its own mount in /tmp, a setting written by a program that is
+not on the KNOWN lists, module loaded or removed from a login, new taint W, SELinux denial allowed (permissive=1),
 kernel log PRIORITY 3, any other new taint bit; info = module autoload, blocked load,
 SELinux denial blocked, kernel log PRIORITY 4, new USB device. A crit row is also a
 check (alert) while its last one is under the window (the same 1 h as watch / auth).
@@ -39,6 +48,7 @@ from core import audit
 from core import proc as procmod
 from core.journal import values
 from core.sanitize import _ADDR
+from core.sysctls import SENSITIVE
 
 TAINT_PATH = "/proc/sys/kernel/tainted"
 CMDLINE_PATH = "/proc/cmdline"
@@ -91,6 +101,28 @@ DEBUGFS_OFF_WHY = ("known, harmless: debugfs=off on the kernel command line (har
 DEBUGFS_RE = re.compile(r"\bdebugfs\b", re.I)
 FAIL_RE = re.compile(r"\b(fail|failed|failure|unable|cannot|error)\b", re.I)
 AVC_RE = re.compile(r"avc:\s{1,8}denied\s{1,8}\{\s{0,8}([^}]{0,400}?)\s{0,8}\}")
+GRANTED_RE = re.compile(r"avc:\s{1,8}granted\s{1,8}\{\s{0,8}([^}]{0,400}?)\s{0,8}\}")
+
+# the kernel says that audit records were lost (kernel/audit.c, failure mode 1 = printk)
+AUDIT_LOST_RE = re.compile(r"audit: (audit_lost=|audit_backlog=\d+ > |backlog limit exceeded|"
+                           r"rate limit exceeded|out of memory|kauditd \w+ queue overflow)")
+
+# program starts: folders where nothing installed runs from
+TEMP_DIRS = ("/tmp/", "/var/tmp/", "/dev/shm/", "/run/user/")
+MEMFD = "/memfd:"
+GONE = " (deleted)"              # the program's file is on no disk any more
+APPIMAGE_RE = re.compile(r"(/tmp/\.mount_[^/]{1,64})/")
+MAX_MOUNTINFO = 1024 * 1024
+
+# kernel settings: SELinux types where a write runs a program as root (core_pattern,
+# modprobe, ...) or changes a protection; the settings by name (a type holds many)
+SYSCTL_PREFIX = "sysctl_"
+HOT_TYPES = {"usermodehelper_t", "proc_security_t"}
+SYSTEMD_EXES = {"/usr/lib/systemd/systemd", "/usr/lib/systemd/systemd-sysctl",
+                "/usr/lib/systemd/systemd-executor"}
+FIRST_USER = 1000                # login accounts; a rootless container's are 100000 and more
+KNOWN_NET = {"NetworkManager", "libvirtd", "virtnetworkd", "mullvad-daemon", "systemd-udevd",
+             "systemd-networkd"}                 # they write net.* for their own interfaces
 USB_NEW_RE = re.compile(r"usb (\S+): New USB device found, idVendor=([0-9A-Fa-f]{4}), "
                         r"idProduct=([0-9A-Fa-f]{4})(?:, bcdDevice=\s*(\S+))?")
 USB_STR_RE = re.compile(r"usb (\S+): (Product|Manufacturer): (.*)")
@@ -257,10 +289,130 @@ def _ctx_type(ctx: str | None) -> str:
     return parts[2] if len(parts) >= 3 else (ctx or "?")
 
 
-def _avc(k: Kernel, rec, ts: float, prog=_none) -> None:
-    m = AVC_RE.search(rec.message)
+def _mounts(pid: str | None) -> str:
+    """Mount table of the process, else of PID 1 (the collector has its own /tmp)."""
+    for p in (pid, "1"):
+        if not p or not p.isdigit():
+            continue
+        try:
+            with open(f"/proc/{p}/mountinfo", "rb") as f:
+                return f.read(MAX_MOUNTINFO).decode("utf-8", "replace")
+        except OSError:
+            continue
+    return ""
+
+
+def _appimage(path: str, mounts: str) -> bool:
+    """path is below /tmp/.mount_<x> and that folder is a FUSE mount now."""
+    m = APPIMAGE_RE.match(path)
     if m is None:
-        return                                   # granted, policy load notice, ...
+        return False
+    for line in mounts.splitlines():
+        left, sep, right = line.partition(" - ")
+        f = left.split(" ")
+        if sep and len(f) > 4 and f[4] == m.group(1):
+            return right.startswith("fuse")
+    return False
+
+
+def _started(ev) -> str:
+    """What this start ran from: the program itself, or the #! script (first PATH record,
+    completed with the working folder). "" = an ordinary place."""
+    exe = ev.get("exe") or ""
+    rec = ev.first("PATH")
+    script = (audit.text(rec.raw, "name") if rec else None) or ""
+    if script and not script.startswith("/"):
+        script = os.path.normpath(os.path.join(ev.cwd or "/", script))
+    for p in (exe, script):
+        if p.startswith((MEMFD, *TEMP_DIRS)) or p.endswith(GONE):
+            return p
+    return ""
+
+
+def start_event(k: Kernel, ev, ts: float, name, prog=_none, mounts=_mounts) -> None:
+    """A program start (execve / execveat, any audit key)."""
+    if ev.get("success") != "yes":
+        return
+    path = _started(ev)
+    if not path:
+        return
+    who, comm = name(ev.get("uid")), ev.get("comm") or "?"
+    if path.startswith(MEMFD) or path.endswith(GONE):
+        sev, why = "crit", "program run from memory, or its file is deleted"
+    elif _appimage(path, mounts(ev.get("pid"))):
+        sev, why = "warn", "AppImage: runs from its own mount in /tmp"
+        path = APPIMAGE_RE.sub("/tmp/.mount_*/", path, count=1)
+    else:
+        sev, why = "crit", "program run from a folder for temporary files"
+    key = "\x1f".join(("run", who, normalize(path), sev))
+    r = _add(k, key, "run", who, path, sev, why, ts)
+    r.subject = f"{who} {normalize(path)}"
+    procmod.add(r.progs, prog(ev.get("pid"), ts) or prog(ev.get("ppid"), ts))
+    r.detail = {"exe": ev.get("exe") or "-", "comm": comm,
+                "cmdline": " ".join(ev.argv)[:1024] or ev.proctitle or "-",
+                "cwd": ev.cwd or "-", "login": _login(name, ev.get("auid")),
+                "pid / ppid": f"{ev.get('pid') or '-'} / {ev.get('ppid') or '-'}"}
+
+
+def _setting(ev, raw) -> str:
+    """The kernel setting of a granted write: kernel.core_pattern (from the PATH record),
+    else the file's own name."""
+    for rec in ev.all("PATH"):
+        p = audit.text(rec.raw, "name") or ""
+        if not p.startswith("/"):
+            p = os.path.normpath(os.path.join(ev.cwd or "/", p))
+        if p.startswith("/proc/sys/") and rec.raw.get("nametype") != "PARENT":
+            return p[len("/proc/sys/"):].replace("/", ".")
+    return audit.text(raw, "name") or "?"
+
+
+def _granted(k: Kernel, ev, rec, perms: str, ts: float, name, prog=_none) -> None:
+    """auditallow records (hardening SELinux module harden_watch): a kernel setting opened
+    for writing, a user namespace made. Any other granted record: not ours."""
+    raw = rec.raw
+    ttype, tclass = _ctx_type(raw.get("tcontext")), raw.get("tclass") or "?"
+    comm = audit.text(raw, "comm") or "?"
+    exe = ev.get("exe") or audit.text(raw, "exe") or "?"
+    base = os.path.basename(exe)
+    if tclass == "user_namespace":
+        key = "\x1f".join(("userns", exe, comm))
+        r = _add(k, key, "userns", comm, f"user namespace made by {exe}", "info",
+                 "measured before a block with a short list of allowed programs", ts)
+    elif tclass == "file" and (ttype in HOT_TYPES or ttype.startswith(SYSCTL_PREFIX)):
+        s = _setting(ev, raw)
+        hot = ttype in HOT_TYPES or SENSITIVE.fullmatch(s) is not None
+        user = ev.get("uid") or ""
+        own = user.isdigit() and int(user) >= FIRST_USER     # not a system account
+        if exe in SYSTEMD_EXES and not own:
+            sev, why = "info", "written by systemd (sysctl.d files, its units)"
+        elif hot:
+            sev, why = "crit", ("a setting that runs a program as root or a protection, "
+                                "written by a program other than systemd")
+        elif s.startswith("net.") and own:
+            sev, why = "info", ("a container's own network: only root could write the "
+                                "host's setting")
+        elif s.startswith("net.") and base in KNOWN_NET:
+            sev, why = "info", f"network setting written by {base}, for its interfaces"
+        else:
+            sev, why = "warn", "written by a program that is not on the known list"
+        key = "\x1f".join(("sysctl", exe, normalize(s) if sev == "info" else s, sev))
+        r = _add(k, key, "sysctl", comm, f"{s} written by {exe}", sev, why, ts)
+        r.subject = f"{s} {exe}"
+    else:
+        return
+    procmod.add(r.progs, prog(raw.get("pid"), ts))
+    r.detail = {"exe": exe, "cmdline": ev.proctitle or "-", "perms": perms,
+                "login": _login(name, ev.get("auid")), "scontext": raw.get("scontext") or "-",
+                "tcontext": raw.get("tcontext") or "-", "pid": raw.get("pid") or "-"}
+
+
+def _avc(k: Kernel, rec, ts: float, prog=_none, ev=None, name=None) -> None:
+    m = AVC_RE.search(rec.message)
+    if m is None:                                # granted, policy load notice, ...
+        g = GRANTED_RE.search(rec.message)
+        if g is not None and ev is not None and rec.type == AVC:
+            _granted(k, ev, rec, " ".join(g.group(1).split()) or "?", ts, name, prog)
+        return
     raw = rec.raw
     perms = " ".join(m.group(1).split()) or "?"
     exe = audit.text(raw, "exe") or ""
@@ -295,7 +447,7 @@ def audit_event(k: Kernel, ev, ts: float, name, prog=_none) -> None:
             _module(k, ev, call, ts, name, prog)
     for rec in ev.records:
         if rec.type in (AVC, USER_AVC):
-            _avc(k, rec, ts, prog)
+            _avc(k, rec, ts, prog, ev, name)
 
 
 def _modname(argv: list) -> str:
@@ -365,6 +517,8 @@ def _log(k: Kernel, e: dict, msg: str, prio: str, ts: float) -> None:
         return
     src = _first(e.get("_KERNEL_SUBSYSTEM")) or "kernel"
     sev, why = LOG_SEV[prio], f"kernel log {PRIORITIES[prio]} (PRIORITY {prio})"
+    if AUDIT_LOST_RE.match(msg):
+        sev, why = "crit", "audit records lost: events are missing in the audit log"
     if sev != "crit" and k.debugfs_off and DEBUGFS_RE.search(msg) and FAIL_RE.search(msg):
         sev, why = "info", f"{DEBUGFS_OFF_WHY}; {why}"
     key = "\x1f".join(("log", prio, norm))

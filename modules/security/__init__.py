@@ -1,7 +1,7 @@
 """security: screen 2 (docs/architecture.md, Security screen; docs/modules/security.md).
 
 Boxes: commands box, auth box (auth.py), kernel box (kernel.py), logs
-box (logs.py). Source: core's journal follower (JOURNAL: every audit record, sudo's
+box (logs.py), sectop's own program starts (starts.py). Source: core's journal follower (JOURNAL: every audit record, sudo's
 syslog alerts, every journal line PRIORITY 0..4, kernel USB lines), audit records
 assembled into events by core/audit.py, plus /proc/sys/kernel/tainted (kernel box).
 Commands rows: what ran as root after a login (rule key root_cmds: execve with euid 0
@@ -47,7 +47,7 @@ from core import audit
 from core.sanitize import _ADDR, mask_secrets
 from core import noise as noisemod
 from core import proc as procmod
-from modules.security import auth, kernel, logs, watch
+from modules.security import auth, kernel, logs, starts, watch
 
 NAME = "security"
 INTERVAL = 2.0
@@ -177,6 +177,7 @@ class State:
         self.auth = auth.Auth()                   # auth box
         self.kernel = kernel.Kernel()             # kernel box
         self.logs = logs.Logs(noise)              # logs box
+        self.starts = starts.Starts()             # sectop's own starts
 
     def name(self, uid: str | None) -> str:
         if not uid or uid == UNSET:
@@ -461,11 +462,13 @@ def _checks(st: State, now: float) -> list:
 
 def _lost_check(ctx, now: float) -> list:
     """Entries dropped since the last collect (buffer full): never silent (2026-12-05,
-    a burst of log lines could push audit records out unseen). warn, one event check."""
+    a burst of log lines could push audit records out unseen). warn, crit when kernel /
+    audit entries are among them (core/journal.py stops reading before that happens)."""
     n = getattr(ctx, "journal_dropped", 0)
     if not n:
         return []
-    return [{"key": "journal:dropped", "sev": "warn",
+    sev = "crit" if "kernel / audit" in ctx.journal_note else "warn"
+    return [{"key": "journal:dropped", "sev": sev,
              "title": f"journal: {n} entries dropped (buffer full)",
              "detail": f"{ctx.journal_note}; more lines between two collects than the "
                        "buffer holds (5000 kernel / audit + 5000 others): a burst of log "
@@ -491,6 +494,8 @@ def collect(st: State, ctx) -> dict:
             _usercmd(st, ev, ts)
         elif ev.kind == "SYSCALL" and ev.get("syscall") in EXECVE:
             exe = ev.get("exe") or ""
+            starts.event(st.starts, ev, ts, st.name)
+            kernel.start_event(st.kernel, ev, ts, st.name, st.prog)  # from temp dirs, memory
             if LAUNCH_KEY not in ev.keys and ROOT_KEY not in ev.keys:
                 continue
             kernel.exec_event(st.kernel, ev, ts, st.name, st.prog)  # blocked module loads
@@ -540,7 +545,7 @@ def collect(st: State, ctx) -> dict:
         f"kernel {len(krows)} | logs {len(lrows)} | " + \
         (f"watch {len(st.rules)} rules" if st.watch_file else "no watch list")
     return {"v": 2, "status": "ok", "summary": summary,
-            "panels": [panel, apanel, kpanel, lpanel], "events": [],
+            "panels": [panel, apanel, kpanel, lpanel, starts.panel(st.starts, st.stamp)], "events": [],
             "checks": lost + _checks(st, now) + auth.checks(st.auth, now, WINDOW, st.stamp)
             + kernel.checks(st.kernel, now, WINDOW, st.stamp)
             + logs.checks(st.logs, now, WINDOW, st.stamp)}

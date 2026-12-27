@@ -166,6 +166,9 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
 | taint | one bit set since the first read | kernel | `W  kernel warning` |
 | module | action, name, result, login, exe | login (auid), `-` autoload | `load tcp_bbr`, `remove x`, `load nvidia failed ENODEV`, `blocked sctp` |
 | avc | comm, scontext type, tcontext type, tclass, perms, permissive | comm (USER_AVC: exe name) | `{ mac_admin } tuned_t -> tuned_t capability2`, `(allowed)` when permissive=1 |
+| run | user, path, severity | user | the program or script |
+| sysctl | exe, setting, severity | comm | `<setting> written by <exe>` |
+| userns | exe, comm | comm | `user namespace made by <exe>` |
 | log | PRIORITY + normalized line (UUIDs, IPs, hex, `[..]`, numbers) | `_KERNEL_SUBSYSTEM`, else kernel | newest line |
 | usb | idVendor:idProduct | port (newest) | `045e:0745 <Product> (<Manufacturer>)` |
 
@@ -183,7 +186,17 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
   `sh -c -- /bin/false` (or `/bin/true`, or the program itself) -> `blocked <mod>`, one
   row per modprobe run. Module = first argument without `-`. Detail: cmdline, install,
   pid / ppid. Autoload of a blocked module (no login): not seen (no root_cmds record).
-- AVC: `avc: denied { .. }` only (granted, policy load notices: skipped). Detail:
+- Run (2026-12-27; needs the hardening audit rule `all_exec`): a start that worked, of a
+  program (exe) or `#!` script (first PATH record) below /tmp, /var/tmp, /dev/shm, /run/user,
+  from memory (`/memfd:`) or whose file is deleted. An AppImage runs from `/tmp/.mount_*`:
+  yellow without an alert only when that folder is a FUSE mount in /proc/<pid>/mountinfo.
+  systemd starts every service through systemd-executor by number (`/proc/self/fd/<n>`,
+  systemd src/core/execute.c): exe is the real file, no row. Limit: a script given to an
+  interpreter as an argument (`bash /tmp/x`) is no row; the log has it.
+- Sysctl, userns (2026-12-27; need the hardening SELinux module harden_watch): `avc: granted`
+  of a kernel setting opened for writing (which one: PATH record), and of a user namespace
+  made. Any other granted record: skipped.
+- AVC: `avc: denied { .. }` only (policy load notices: skipped). Detail:
   record, scontext, tcontext, pid, path / name / exe / capability when present.
 - Log: newest 3 distinct lines in the detail (`line`), priority, device. Empty lines
   and `HFW-*`: left out.
@@ -195,13 +208,19 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
       crit  new taint D L M B (oops, lockup, machine check, bad page)
             new taint O E P (out-of-tree / unsigned / proprietary module loaded later)
             kernel log emerg / alert / crit (PRIORITY 0-2)
+            the kernel says audit records were lost (backlog full, any PRIORITY)
+            program run from a temporary folder or memory
+            a setting that runs a program as root, or a protection, written by anything
+            but systemd (core/sysctls.py SENSITIVE, types usermodehelper_t, proc_security_t)
       warn  module loaded or removed from a login (auid set: modprobe, nvidia-modprobe)
             new taint W (kernel warning); any other new bit (F R S U A C I K X T N J:
             not in the table, decided 2026-10-26)
             SELinux denial allowed (permissive=1: permissive domain or mode)
             kernel log error (PRIORITY 3: NVRM, ACPI BIOS errors)
+            AppImage run; a setting written by a program not on the known list
       info  module autoload (auid unset: udev, kernel request), blocked load, SELinux
-            denial blocked (enforcing), kernel log warning (PRIORITY 4), new USB device
+            denial blocked (enforcing), kernel log warning (PRIORITY 4), new USB device,
+            setting written by systemd or a network service, user namespace made
 
 - Known causes (found on a host, harmless): the row stays, `info`, its why names the cause.
   Only a cause understood on the host gets a line here, never a whole kind of event.
@@ -221,7 +240,7 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
   auth) -> event check (`at` = newest line, a new taint bit: when read)
   `kernel:taint:<letter>` (title `kernel tainted: <letter>  <meaning>`) or
   `kernel:log:<12 hex>` (sha256 of the normalized line; title `kernel <priority>:
-  <line>`), n = new. A taint row stays red, its alert ends after the hold.
+  <line>`), `kernel:run:` and `kernel:sysctl:` the same way, n = new. A taint row stays red, its alert ends after the hold.
 - Host fixtures 2026-10-20 (module, avc, kernel-warn, usb): `modprobe tcp_bbr` / `-r`
   warn, `modprobe sctp` blocked (info), Microsoft receiver USB (info); AVC 156 chcon
   tuned_t mac_admin (info), 44 lsblk bootupd_t connectto (allowed, warn); boot kernel
@@ -291,6 +310,14 @@ from, what. Full width, below the kernel box. Newest first. Title:
   (systemd-tmpfiles `/home` `/root` `/srv` already exist: Silverblue symlinks, noise
   candidate), no crit. Noise candidates: pam_systemd `/run/user/0/bus` (every sudo),
   gsd-smartcard, appstreamcli icons.
+
+## sectop itself
+
+`modules/security/starts.py` (2026-12-27). sectop's own program starts, apart from the rest:
+rows by account + program, title `sectop itself  (<own> of <all> program starts, <n> %)`.
+Told apart by the uid the kernel wrote in the audit record, never by the program's name: only
+root can start something as `sectop-net`. A program that is not one of sectop's commands:
+yellow. All other starts are counted only; the audit log has every one with its arguments.
 
 ## Program card
 
