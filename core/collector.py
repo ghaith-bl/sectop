@@ -90,13 +90,21 @@ class Core:
     def tick(self) -> bool:
         """Collect modules that are due. True if any was collected."""
         if self.journal is not None:
+            self.journal.failing = frozenset(r.loaded.name for r in self.runs if r.errors)
             self.journal.pump()
         done = False
         for r in self.runs:
-            if r.loaded.active and self.clock() >= r.due:
+            if r.loaded.active and (self.clock() >= r.due or self._full(r)):
                 self._collect(r)
                 done = True
         return done
+
+    def _full(self, r: Run) -> bool:
+        """Its journal buffer is nearly full (reading has stopped): collect now, not at
+        the interval. A module that fails keeps its backoff."""
+        holding = getattr(self.journal, "holding", None)
+        return (holding is not None and r.errors == 0
+                and r.loaded.name in self.journal.specs and holding(r.loaded.name))
 
     def context(self, name: str) -> Context:
         """collect()'s ctx. Journal entries are handed over once (also if collect fails)."""

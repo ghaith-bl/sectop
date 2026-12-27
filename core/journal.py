@@ -13,6 +13,11 @@ buffer they pushed audit records out (a failed su password, a root command). Eac
 drops its own oldest when full; take() gives both back in arrival order and the module
 gets the count of dropped entries (Context.journal_dropped), so a drop is never silent.
 
+Kernel / audit entries are not dropped (2026-12-27, every program start is an audit event):
+with a buffer of them nearly full, pump() stops reading (holding()), the collector runs that
+module at once and reading goes on. journalctl waits on its pipe meanwhile, the journal
+keeps the lines. A burst makes the screen late (note "reading ... s behind"), not blind.
+
 Start: --since=@<collector start>, so lines written while the modules ran init()
 are not lost (a module skips what its own start scan already saw). Restart after
 an exit: --after-cursor=<last entry>, never together with -n (journalctl 255
@@ -46,6 +51,10 @@ MAX_TERMS = 8            # FIELD=VALUE per group
 MAX_FIELDS = 32
 MAX_ENTRIES = 5000       # per buffer per module between two collects (oldest dropped)
 TRUSTED = frozenset({"kernel", "audit"})   # _TRANSPORT values only journald sets
+HOLD_AT = MAX_ENTRIES - 500   # kernel / audit entries waiting: stop reading (one read of 64 KiB
+                         # holds fewer than 500 lines)
+LATE = 10.0              # seconds behind: said in the note
+HOLD_NAP = 0.05          # wait() while a full buffer is not taken yet
 MAX_LINE = 64 * 1024     # longer JSON line: dropped, counted as bad
 MAX_PUMP = 4 * 1024 * 1024    # bytes read per pump() call
 PIPE_SIZE = 1024 * 1024  # fcntl F_SETPIPE_SZ (pipe-max-size default), fewer wakeups
@@ -156,7 +165,7 @@ class Reader:
     module its entries. Single thread."""
 
     def __init__(self, specs: dict, since: float, binary: str = BIN, spawn=_spawn,
-                 clock=time.monotonic, sleep=time.sleep):
+                 clock=time.monotonic, sleep=time.sleep, wall=time.time):
         self.specs = dict(specs)
         groups, fields = [], set()
         for sp in self.specs.values():
@@ -168,6 +177,9 @@ class Reader:
         self.groups, self.fields = tuple(groups), tuple(sorted(fields))
         self.want = {n: wants(sp.groups) for n, sp in self.specs.items()}
         self.binary, self._spawn, self.clock, self._sleep = binary, spawn, clock, sleep
+        self.wall = wall
+        self.failing = frozenset()     # modules that fail now: reading does not wait for them
+        self.held = False              # reading stopped at least once since the last take()
         self.since = int(since)
         self.cursor = None
         self.use_cursor = True
@@ -319,6 +331,9 @@ class Reader:
             return
         child, got = self.child, 0
         while got < MAX_PUMP:
+            if self.holding():
+                self.held = True
+                return
             try:
                 data = os.read(child.stdout.fileno(), 65536)
             except BlockingIOError:
@@ -338,6 +353,9 @@ class Reader:
             self.pump()
             left = end - self.clock()
             if left <= 0:
+                return
+            if self.holding():
+                self._sleep(min(left, HOLD_NAP))   # the collector takes it now
                 return
             again = wake() if wake is not None else None
             left = end - self.clock() if again is None else min(again, end - self.clock())
@@ -400,6 +418,18 @@ class Reader:
 
     # --- modules ----------------------------------------------------------
 
+    def holding(self, name: str | None = None) -> bool:
+        """A buffer of kernel / audit entries (of one module, or any) is nearly full. Not of
+        a module that fails (long backoff): it would stop the journal of the others."""
+        names = self.buf if name is None else (name,)
+        return any(len(self.buf[n][0]) >= HOLD_AT for n in names if n not in self.failing)
+
+    def behind(self) -> float:
+        """Seconds between now and the last entry read, 0 when reading never stopped."""
+        if not self.held or self.last_us is None:
+            return 0.0
+        return max(0.0, self.wall() - self.last_us / 1e6)
+
     def news(self, name: str, after: int) -> tuple:
         """Entries not taken yet that arrived after number `after` (self.seq), in order."""
         got = []
@@ -423,6 +453,11 @@ class Reader:
             kept = (f", {self.dropped_trusted[name]} of them kernel / audit"
                     if self.dropped_trusted[name] else "")
             notes.append(f"{self.dropped[name]} entries dropped (buffer full{kept})")
+        late = self.behind()
+        if late > LATE:
+            notes.append(f"reading {late:.0f} s behind (burst)")
+        if not self.holding():
+            self.held = False
         if self.bad[name]:
             notes.append(f"{self.bad[name]} bad line(s)")
         if not self.up:

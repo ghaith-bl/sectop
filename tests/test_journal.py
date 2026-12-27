@@ -203,6 +203,22 @@ class TestFeed(unittest.TestCase):
         self.r.take("fw")
         self.assertEqual(self.r.lost["fw"], 0)                      # per take
 
+    def test_holding(self):
+        """Nearly full of audit entries: said so, until the module took them (2026-12-27)."""
+        self.r.feed(b"".join(lines(ent(i)) for i in range(journal.HOLD_AT - 1)))
+        self.assertFalse(self.r.holding())
+        self.r.feed(lines(ent(9000)))
+        self.assertTrue(self.r.holding() and self.r.holding("fw"))
+        self.r.held = True
+        self.r.wall = lambda: self.r.last_us / 1e6 + 42
+        self.assertIn("reading 42 s behind (burst)", self.r.take("fw")[2])
+        self.r.take("sec")
+        self.assertFalse(self.r.holding())
+        self.assertNotIn("behind", self.r.take("fw")[2])
+        self.r.feed(b"".join(lines(ent(i)) for i in range(journal.HOLD_AT)))
+        self.r.failing = {"fw", "sec"}                  # a failing module holds nobody up
+        self.assertFalse(self.r.holding())
+
     def test_flood_keeps_audit(self):
         """Any user can write many log lines; they must not push audit records out
         (2026-12-05: one failed su + 5001 lines lost the su record)."""
@@ -228,6 +244,26 @@ class TestFeed(unittest.TestCase):
 
 
 class TestChild(unittest.TestCase):
+    def test_burst_loses_nothing(self):
+        """More audit entries at once than a buffer holds: all of them arrive, in order."""
+        n = 3 * journal.MAX_ENTRIES + 17
+        with tempfile.NamedTemporaryFile() as f:
+            f.write(b"".join(lines(ent(i)) for i in range(n)))
+            f.flush()
+
+            def spawner(argv):
+                return subprocess.Popen(["/bin/cat", f.name], stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            r = self.reader(spawner)
+            got, end = [], time.monotonic() + 20
+            while len(got) < n and time.monotonic() < end:
+                r.wait(0.05)
+                r.pump()
+                if r.holding("fw") or not r.holding():
+                    got += r.take("fw")[0]
+                    self.assertEqual(r.lost["fw"], 0)
+        self.assertEqual([e["__CURSOR"] for e in got], [ent(i)["__CURSOR"] for i in range(n)])
+
     def reader(self, spawner, clock=None, **kw):
         r = Reader({"fw": spec(KERNEL)}, since=1792410000, spawn=spawner,
                    clock=clock or time.monotonic, **kw)
