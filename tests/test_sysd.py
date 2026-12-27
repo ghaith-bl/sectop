@@ -171,6 +171,7 @@ class TestSysctls(unittest.TestCase):
         put(self.r, "/kernel/core_pattern", "|/bin/false\n")
         put(self.r, "/kernel/secret", "x", 0o600)                # root only: not read
         put(self.r, "/kernel/random/uuid", "changes")
+        put(self.r, "/net/core/netdev_rss_key", "new at every boot")
         put(self.r, "/net/ipv4/conf/wlan0/rp_filter", "1")
         put(self.r, "/net/ipv4/conf/all/rp_filter", "1\t2 3\n")
         put(self.r, "/kernel/long", "a" * 500)

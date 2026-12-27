@@ -51,6 +51,7 @@ SKIP = re.compile(
     r"|kernel\.(ns_last_pid|random\.(uuid|boot_id|entropy_avail)|osrelease|version|tainted"
     r"|hostname|domainname|pty\.nr|perf_event_max_sample_rate|sched_domain\..+)"
     r"|net\.netfilter\.nf_conntrack_count"
+    r"|net\.core\.netdev_rss_key"                    # random, new at every boot
     r"|net\.ipv[46]\.(conf|neigh)\.(?!(all|default)\.).+"
     r"|net\.mpls\.conf\..+")
 NEAR = re.compile(
