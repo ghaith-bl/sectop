@@ -1,0 +1,22 @@
+# Findings of Bandit someone looked at and found fine. Bandit is run by tools/lint.sh of
+# silverblue-privacy-hardening, tools/lint-bandit.py there says how a line is matched.
+# The reason stands above the rule.
+
+# /run folder of a service: 0750 = root (or its own user) writes, the group sectop reads,
+# others nothing; group and type are checked just before, links are not followed
+B103 core/*.py os\.chmod\(path, 0o750, follow_symlinks=False\)
+
+# "0.0.0.0" is compared with an address seen on the network, no socket is opened
+B104 core/lanrules.py if addr == up\.gw or here\(addr\) or addr in \("", "0\.0\.0\.0"\):
+B104 core/lanwatch.py if sha != s\.mac and spa != "0\.0\.0\.0":
+B104 modules/firewall/conns.py WILDCARD = \("0\.0\.0\.0", "::", "\*"\)
+
+# no password: what is shown in place of one, and words for "pass" of a firewall rule
+B105 core/sanitize.py SECRET = "\*\*\*"
+B105 modules/firewall/__init__.py "pass": ".*
+
+# folders for temporary files: names to look for in the log, nothing is written there
+B108 modules/security/kernel.py TEMP_DIRS = .*
+B108 modules/security/kernel.py path = "/tmp/\.tmp\* \(bootc\)"
+B108 modules/security/kernel.py BOOTC_COPY = re\.compile\(r"/tmp/.*
+B108 modules/security/kernel.py path = APPIMAGE_RE\.sub\("/tmp/\.mount_\*/", path, count=1\)

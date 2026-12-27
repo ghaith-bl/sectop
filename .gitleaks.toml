@@ -1,0 +1,11 @@
+# Gitleaks (tools/lint.sh of silverblue-privacy-hardening): its own rules, minus what someone
+# looked at and found fine.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "key of a box on the screen in the tests"
+condition = "AND"
+paths = ['''^tests/test_render\.py$''']
+regexes = ['''key ?==? ?"firewall/conns"''']
+regexTarget = "match"
