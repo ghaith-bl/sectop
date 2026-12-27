@@ -45,6 +45,8 @@ Security posture.
 
 Cols: check, result, have, want. Full width. Title:
 `posture <rows>  (<n> fail, <n> unknown, <n> accepted; every 5 min, last <time>)`.
+home-watch, system-watch and sysctl-watch (files and memory only, no command) are looked at
+every 15 seconds, the rest every 5 minutes.
 Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 
 - result: `pass`, `fail`, `accepted` (fail with a ref), `unknown` (could not read: the
@@ -108,6 +110,8 @@ Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 | logseal-due | path, max_days | the weekly drive check of silverblue-privacy-hardening's log seals (`sudo logseal-check`: `logseal verify` + a checkpoint with the offline drive) writes one line `<date -Iseconds> ok|problem` to a root-owned file (read like harden-check). Pass while the last check is younger than max_days (1..7, CIS Controls v8.1 8.11: weekly or more often), detail `next by`; older: fail `<day>, <n> days ago: due` with the fix line. No record: fail `no drive check yet`. Not readable, or dated more than 5 min after now: unknown |
 | logseal-result | path | the same record: `ok` pass, `problem` fail (a sealed log part or a seal changed, seals removed up to a checkpoint: evidence of tampering, so crit in the defaults). No record: unknown |
 | home-watch | path | the home watch's report (sectop-home@<user>.service, `/run/sectop-home/<user>/report.json`, owner sectop-home, max 180 s old) against the accepted list in path (root-owned, like setuid-known; lines `user<TAB>name`, `entry<TAB>path<TAB>sig`). New / changed / gone / unreadable entries: fail, have = count + the first, detail = each (`changed` names the fields: mode, size, ctime, link target, ...), `more` when cut, fix hint `--home-accept`. No list or no fresh report: fail. Unsafe list: unknown |
+| system-watch | path, only (optional) | the system watch's report (sectop-system.service, `/run/sectop-system/report.json`, owner sectop-system, max 120 s old) against the accepted list in path (root-owned; lines `entry<TAB>group:path<TAB>sig`, sig = type mode uid:gid sha256, or link target). Only what differs from the OS image's /usr/etc is in the report. Under /run no folders, no scopes, no units dbus-broker makes. New / changed / gone: fail, fix hint `--system-accept`. `only`: `root` or `other` (core/sysd.py). No list: unknown. No fresh report: fail |
+| sysctl-watch | path, only (optional) | every readable /proc/sys setting against its accepted values in path (core/sysctls.py). Left out: counters, settings of one interface; values the kernel derives from memory size may move 10 %. Another value: fail, fix hint `--sysctl-accept`; a setting not on the list (module loaded later): counted, no fail. `only`: `protect` (starts a program as root, or a protection) or `other`. No list: unknown |
 | iommu-vendor | - | the IOMMU arg of the CPU (`vendor_id` in `/proc/cpuinfo`) is in `/proc/cmdline`: GenuineIntel `intel_iommu=on`, AuthenticAMD `amd_iommu=force_isolation`. Another vendor: unknown |
 | iommu-groups | want | every `/sys/kernel/iommu_groups/<n>/type` = want (`DMA`: translated, strict flush; not `identity`, not `DMA-FQ`). No group: fail (IOMMU off). have = counts per type, detail = the groups that differ |
 | irq-remap | - | `/proc/interrupts` names `IR-` chips (IR-PCI-MSI*, IR-IO-APIC): interrupt remapping on |
@@ -131,13 +135,16 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
           Secure Boot on; no hardware MAC on a link that is up; hostname localhost; fwupd
           sends no reports; every IOMMU group type DMA; the last drive check of the log
           seals found no problem (logseal-result); polkit rules files and action
-          defaults as accepted (polkit-files)
-    warn  SELinux config enforcing + targeted; audit rules >= 53 + 2 per setuid file; audit locked
-          (-e 2); audit rules loaded without an error; >= 2 GiB free on /var; no setuid
+          defaults as accepted (polkit-files); files that make a program run as root
+          (system-watch) and settings that start a program or protect (sysctl-protect) as
+          accepted
+    warn  SELinux config enforcing + targeted; audit rules >= 177 + 2 per setuid file; audit locked
+          (-e 2); audit rules loaded without an error; >= 10 GiB free on /var; no setuid
           / setgid program I have not seen; no file changed since I accepted it and
           the root checks pass (harden-check, daily); the log seals checked with the
           offline drive in the last 6 days (logseal-due); start places in the desktop home
-          as accepted (home-watch); firmware metadata every second day; journald audit
+          as accepted (home-watch); start places of the session and /run (system-watch-other)
+          and every other kernel setting (sysctl-other) as accepted; firmware metadata every second day; journald audit
           socket; su closed (sugroup empty, pam_wheel requisite); faillock 3 / 900 s; pwquality 15
           / 4 classes; login.defs min age >= 1 (new accounts: existing ones are in
           /etc/shadow, root only); shadow, gshadow, passwd, group perms; sysctls of
@@ -231,7 +238,7 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
   are missed (the detail counts such directories).
 - Two rules per setuid program (2026-11-21): silverblue-privacy-hardening writes its audit
   rules in the text scap-security-guide matches, path rules once per arch (b32 + b64;
-  one rule without arch covered both, the events stay the same). Now `want = 53` and
+  one rule without arch covered both, the events stay the same). Now `want = 177` (53 before 2026-12-27) and
   `setuid_rules = 2`. Between the new rules files and the next reboot the old rules stay
   loaded (`-e 2`): the check fails with the reboot hint until then.
 - fwupd (2026-11-16, silverblue-privacy-hardening `autoupdate` `FIRMWARE_REPORTS=no`):

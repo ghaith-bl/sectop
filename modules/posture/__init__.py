@@ -4,7 +4,8 @@ Security posture). Screen 2, below the security boxes.
 Baseline = silverblue-privacy-hardening. Policy /etc/sectop/posture.toml (policy.py): which
 check, the value my baseline wants, the severity when it fails, an optional ref
 (accepted deviation: dim, no alert). Kinds are fixed code (checks.py): files first,
-commands only where there is no file. Every INTERVAL (5 min); rpm-ostree once a day.
+commands only where there is no file. Every FULL (5 min), rpm-ostree once a day; the
+WATCH kinds (file and memory reads only) every INTERVAL (15 s).
 
 Audit counts (rules loaded, audit_enabled) come from the journal: CONFIG_CHANGE (1305)
 of this boot, one scan in init (journalctl -b), then core's follower (JOURNAL). The
@@ -26,7 +27,10 @@ from modules.posture import checks as kinds
 from modules.posture import policy
 
 NAME = "posture"
-INTERVAL = 300.0
+INTERVAL = 15.0
+FULL = 300.0                         # every check; between two of these: the WATCH kinds
+WATCH = ("system-watch", "sysctl-watch", "home-watch")
+SLACK = 5.0                          # a collect that comes a little early still counts
 JOURNAL = {"groups": [["_TRANSPORT=audit", "_AUDIT_TYPE=1305"]],
            "fields": ["MESSAGE", "_AUDIT_TYPE"]}
 POLICY_PATH = policy.DEFAULT_PATH
@@ -61,6 +65,8 @@ class State:
         self.stamp = stamp or (lambda ts: time.strftime("%H:%M:%S", time.localtime(ts)))
         self.audit = Audit()
         self.ostree = {}               # rpm-ostree status cache (checks.py)
+        self.last = {}                 # check id -> (Res, checked): between full rounds
+        self.full_at = None            # wall time of the last full round
         self.setuid = {}               # setuid / setgid files under /usr, once (checks.py)
         self.units = sorted({u for c in self.checks if c.kind == "units" for u, _ in c.units})
 
@@ -156,12 +162,17 @@ def collect(st: State, ctx) -> dict:
     cx = kinds.Cx(st.host, now, audit=st.audit, ostree=st.ostree, setuid=st.setuid)
     out, alerts = [], []
     counts = dict.fromkeys(("pass", "fail", "unknown", "accepted"), 0)
-    checked = st.stamp(now)
+    if st.full_at is None or not 0 <= now - st.full_at < FULL - SLACK:
+        st.full_at, st.last = now, {}
+    full = st.stamp(st.full_at)
     for i, c in enumerate(st.checks):
-        try:
-            res = kinds.check(c, cx, st.units)
-        except (OSError, ValueError) as e:              # a bug in one kind: that row only
-            res = kinds.Res("unknown", f"{type(e).__name__}: {e}"[:80])
+        if c.kind in WATCH or c.id not in st.last:
+            try:
+                res = kinds.check(c, cx, st.units)
+            except (OSError, ValueError) as e:          # a bug in one kind: that row only
+                res = kinds.Res("unknown", f"{type(e).__name__}: {e}"[:80])
+            st.last[c.id] = res, st.stamp(now)
+        res, checked = st.last[c.id]
         rank, row, result = _row(c, res, checked)
         counts[result] += 1
         out.append((rank, i, row))
@@ -174,7 +185,7 @@ def collect(st: State, ctx) -> dict:
     else:
         summary = "no posture.toml"
     title = (f"posture {len(rows)}  ({counts['fail']} fail, {counts['unknown']} unknown, "
-             f"{counts['accepted']} accepted; every {INTERVAL / 60:g} min, last {checked})")
+             f"{counts['accepted']} accepted; every {FULL / 60:g} min, last {full})")
     panel = {"id": "posture", "title": title, "type": "table", "columns": list(COLUMNS),
              "types": list(TYPES), "rows": rows, "width": "full"}
     return {"v": 2, "status": "ok", "summary": summary, "panels": [panel], "events": [],

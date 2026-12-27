@@ -7,6 +7,8 @@
 #   sudo ./install.sh --check               requirements only, changes nothing
 #   sudo ./install.sh --setuid-accept       new setuid / setgid programs seen: on my list
 #   sudo ./install.sh --home-accept         start places in the desktop home as now: accepted
+#   sudo ./install.sh --system-accept       start places outside the homes as now: accepted
+#   sudo ./install.sh --sysctl-accept       kernel settings as now: accepted
 #   sudo ./install.sh --lan-accept          this network's router: trusted (lan box)
 #   sudo ./install.sh --lan-devices-accept  the devices seen now on this network: mine
 #   sudo ./install.sh --ports-accept        ports seen in and out: the ones I name are expected
@@ -29,7 +31,7 @@ set -euo pipefail
 DEST=/usr/local/lib/sectop
 BIN=/usr/local/bin/sectop
 UNIT_DIR=/etc/systemd/system
-UNITS=(sectop-net.service sectop.service sectop-whois.socket sectop-whois@.service sectop-user@.service sectop-home@.service sectop-ids.service sectop-lanwatch.service)
+UNITS=(sectop-net.service sectop.service sectop-whois.socket sectop-whois@.service sectop-user@.service sectop-home@.service sectop-system.service sectop-ids.service sectop-lanwatch.service)
 SYSUSERS=/etc/sysusers.d/sectop.conf
 CONF=/etc/sectop
 SETUID_LIST=$CONF/setuid-known.txt
@@ -56,7 +58,7 @@ trap on_exit EXIT
 
 remove() {
   systemctl disable --now sectop.service sectop-net.service sectop-whois.socket \
-    sectop-ids.service sectop-lanwatch.service >/dev/null 2>&1 || true
+    sectop-ids.service sectop-lanwatch.service sectop-system.service >/dev/null 2>&1 || true
   local inst
   for inst in $(systemctl list-units --all --plain --no-legend 'sectop-user@*.service' \
                   'sectop-home@*.service' | awk '{print $1}'); do
@@ -74,9 +76,9 @@ remove() {
   rm -f "$SYSUSERS"
   log "removed: units, $DEST, $BIN, $SYSUSERS"
   log "kept: $CONF (config, lists, lan.key); users sectop, sectop-net, sectop-home, sectop-ids,"
-  log "  sectop-lanwatch and groups sectop, sectop-feed"
+  log "  sectop-lanwatch, sectop-system and groups sectop, sectop-feed"
   log "  (by hand: userdel sectop; userdel sectop-net; userdel sectop-home; userdel sectop-ids;"
-  log "  userdel sectop-lanwatch;"
+  log "  userdel sectop-lanwatch; userdel sectop-system;"
   log "  groupdel sectop; groupdel sectop-feed; the desktop user: setfacl -R -x u:sectop-home"
   log "  on its home)"
 }
@@ -188,7 +190,7 @@ install_users() {  # $1 = admin (only member of group sectop added here)
   mv "$SYSUSERS.tmp" "$SYSUSERS"
   relabel "$SYSUSERS"
   systemd-sysusers "$SYSUSERS"
-  log "users: $(id sectop), $(id sectop-net), $(id sectop-home), $(id sectop-lanwatch)"
+  log "users: $(id sectop), $(id sectop-net), $(id sectop-home), $(id sectop-lanwatch), $(id sectop-system)"
 }
 
 put_default() {    # $1 = watch | posture: deploy/$1.toml -> $CONF/$1.toml when missing
@@ -291,6 +293,16 @@ home_accept() {
   return 0
 }
 
+# --system-accept, --sysctl-accept: what differs from the accepted list, y = the list is what
+# is there now (core/sysd.py, core/sysctls.py accept). $1 = system | sysctl
+list_accept() {
+  [[ -d $CONF ]] || die "no $CONF: install first"
+  [[ -f $DEST/bin/sectop-$1 ]] || die "no $DEST/bin/sectop-$1: install first"
+  /usr/bin/python3 -I -B "$DEST/bin/sectop-$1" --accept
+  [[ -f $CONF/$1-known.txt ]] && relabel "$CONF/$1-known.txt"
+  return 0
+}
+
 # --lan-accept: the router of the network this laptop is on now as trusted for that network
 # (core/lan.py accept: numbered question; ids only, no MAC / Wi-Fi name in the files).
 # The first one makes the key. Both files root:sectop 0640 (the collector reads them).
@@ -337,13 +349,13 @@ install_units() {  # $1 = desktop user: its user helper + home watch
     log "$inst stopped + disabled (desktop user is now $1)"
   done
   ids_helper
-  # sectop-lanwatch before the collector restarts: its first file is there sooner
-  systemctl enable sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket \
-    "$helper" "$watch" >/dev/null
-  STARTED+=(sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket
-            "$helper" "$watch")
-  systemctl restart sectop-lanwatch.service sectop-net.service sectop.service sectop-whois.socket \
-    "$helper" "$watch"
+  # sectop-lanwatch and sectop-system before the collector: their first file is there sooner
+  systemctl enable sectop-lanwatch.service sectop-system.service sectop-net.service \
+    sectop.service sectop-whois.socket "$helper" "$watch" >/dev/null
+  STARTED+=(sectop-lanwatch.service sectop-system.service sectop-net.service sectop.service
+            sectop-whois.socket "$helper" "$watch")
+  systemctl restart sectop-lanwatch.service sectop-system.service sectop-net.service \
+    sectop.service sectop-whois.socket "$helper" "$watch"
 }
 
 # every unit this run started: active SETTLE s later and not restarted by systemd meanwhile
@@ -653,6 +665,8 @@ main() {
   [[ ${1:-} == --verify ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --verify"; verify; return; }
   [[ ${1:-} == --setuid-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --setuid-accept"; setuid_accept; return; }
   [[ ${1:-} == --home-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --home-accept"; home_accept; return; }
+  [[ ${1:-} == --system-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --system-accept"; list_accept system; return; }
+  [[ ${1:-} == --sysctl-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --sysctl-accept"; list_accept sysctl; return; }
   [[ ${1:-} == --lan-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --lan-accept"; lan_accept; return; }
   [[ ${1:-} == --lan-devices-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --lan-devices-accept"; lan_devices_accept; return; }
   [[ ${1:-} == --ports-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --ports-accept"; ports_accept; return; }
@@ -661,7 +675,7 @@ main() {
     [[ $# -eq 2 ]] || die "usage: sudo $0 --desktop-user NAME"
     desktop=$2; shift 2
   fi
-  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --lan-accept | --lan-devices-accept | --ports-accept]"
+  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --system-accept | --sysctl-accept | --lan-accept | --lan-devices-accept | --ports-accept]"
   local user=${SUDO_USER:-} repo
   [[ $user =~ $USER_RE && $user != root ]] \
     || die "run with sudo from your login (SUDO_USER missing or root)"
@@ -694,7 +708,7 @@ main() {
     log "UI: $user is new in group sectop: log out and in once, then: sectop"
   fi
   log "check: systemd-analyze security sectop.service sectop-net.service sectop-whois@x.service"
-  log "       systemd-analyze security sectop-ids.service sectop-lanwatch.service"
+  log "       systemd-analyze security sectop-ids.service sectop-lanwatch.service sectop-system.service"
   log "       systemd-analyze security sectop-user@$desktop.service sectop-home@$desktop.service"
   if [[ ! -e $CONF/lan-known.txt ]]; then
     log "lan box: on your own network, its router as trusted once: sudo ./install.sh --lan-accept"
@@ -704,6 +718,9 @@ main() {
   fi
   if [[ ! -e $CONF/ports-known.txt ]]; then
     log "ports screen: after a day of normal use, the expected ports: sudo ./install.sh --ports-accept"
+  fi
+  if [[ ! -e $CONF/system-known.txt || ! -e $CONF/sysctl-known.txt ]]; then
+    log "system watch: the first lists: sudo ./install.sh --system-accept, then --sysctl-accept"
   fi
   if [[ ! -e $CONF/home-known.txt ]]; then
     log "home watch: $desktop's account gives sectop-home read access (docs/install.md, Home"

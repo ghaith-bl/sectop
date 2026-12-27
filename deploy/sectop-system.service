@@ -1,0 +1,67 @@
+# sectop system watch: the places outside the homes where a file makes a program run by
+# itself (core/sysd.py ROOT, OTHER): type, mode, owner, sha256, never content. System user
+# sectop-system with one capability: read any file (cron, audit, sudoers are root-only).
+# It cannot write anything but its own report, has no network and runs no command.
+# docs/architecture.md (Privilege split), docs/modules/posture.md (system-watch)
+[Unit]
+Description=sectop system watch (start places outside the homes, names + hashes)
+Documentation=file:/usr/local/lib/sectop/docs/install.md
+# its first report is there when the collector starts
+Before=sectop.service
+
+[Service]
+Type=exec
+User=sectop-system
+# primary group sectop-feed: the runtime dir and the report get it, the collector reads
+# them (SupplementaryGroups=). No member has it.
+Group=sectop-feed
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/sectop/bin/sectop-system
+Restart=on-failure
+RestartSec=5s
+RestartSteps=5
+RestartMaxDelaySec=5min
+# /run/sectop-system: sectop-system:sectop-feed 0750, made by systemd
+RuntimeDirectory=sectop-system
+RuntimeDirectoryMode=0750
+UMask=0027
+# never needed here ('-': fine when missing). No ProtectHome=yes: it would hide root's own
+# home (/var/roothome on Silverblue), which is watched
+InaccessiblePaths=-/run/sectop -/home -/var/home -/run/user
+
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# with this capability it opens any inode of a file system by its number, past the paths
+# hidden above
+SystemCallFilter=~open_by_handle_at
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+MemoryMax=96M
+TasksMax=4
+
+[Install]
+WantedBy=multi-user.target

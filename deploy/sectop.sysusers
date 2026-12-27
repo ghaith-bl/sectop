@@ -10,10 +10,13 @@
 # /run/sectop-ids/ for the collector.
 # sectop-lanwatch: the lan listener (sectop-lanwatch.service), CAP_NET_RAW only, writes
 # /run/sectop-lanwatch/ for the collector.
+# sectop-system: the system watch (sectop-system.service), CAP_DAC_READ_SEARCH only, writes
+# /run/sectop-system/ for the collector.
 g sectop      -
 g sectop-feed -
 u sectop      -:sectop  "sectop collector"  -  -
 u sectop-net  -:sectop  "sectop net unit"   -  -
 u sectop-home -:sectop-feed "sectop home watch" - -
 u sectop-ids  -:sectop-feed "sectop ids summary" - -
+u sectop-system -:sectop-feed "sectop system watch" - -
 u sectop-lanwatch -:sectop-feed "sectop lan listener" - -

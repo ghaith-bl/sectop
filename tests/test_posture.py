@@ -110,6 +110,19 @@ MOUNTINFO = ("1 0 0:30 / / ro,relatime shared:1 - overlay composefs ro,lowerdir=
 class FakeHost(kinds.Host):
     """Files, stats and command answers of a host like mine (2026-10-26 checks)."""
 
+    lists, system, settings = {}, None, {}
+
+    def accepted(self, path):
+        return self.lists.get(path)
+
+    def system_report(self):
+        if self.system is None:
+            raise ValueError("no report (sectop-system.service running?)")
+        return self.system
+
+    def sysctls(self):
+        return self.settings
+
     def __init__(self):
         self.files = {
             "/sys/fs/selinux/enforce": "1",
@@ -1288,7 +1301,7 @@ class TestAuditJournal(unittest.TestCase):
 class TestModule(unittest.TestCase):
     def test_api(self):
         check_module(pos)
-        self.assertEqual(pos.INTERVAL, 300.0)
+        self.assertEqual((pos.INTERVAL, pos.FULL), (15.0, 300.0))
         s = SCREENS[find("security")]
         self.assertEqual(s.modules, ("security", "posture"))
 
@@ -1304,7 +1317,8 @@ class TestModule(unittest.TestCase):
                                 "secure-boot", "mac-random", "hostname", "fwupd-no-reports",
                                 "auditd-logging", "iommu-groups", "suricata-running",
                             "usbguard-active", "logseal-result", "ld-so-preload",
-                                "module-sig-enforce", "polkit-files"})
+                                "module-sig-enforce", "polkit-files", "system-watch",
+                                "sysctl-protect"})
         refs = {c.id for c in checks if c.ref}
         self.assertEqual(refs, set())                                    # Secure Boot on
         self.assertEqual(set(policy.KINDS) - {c.kind for c in checks}, set())   # all used
@@ -1345,8 +1359,12 @@ class TestModule(unittest.TestCase):
 })
         self.assertTrue(allow)
         st = pos.State(checks=checks, host=h, wall=lambda: NOW, stamp=lambda ts: "12:00:00")
-        st.audit.added = 107  # 2026-11-21: 53 + two per setuid program (27, one per arch)
+        st.audit.added = 231  # 2026-12-27: 177 + two per setuid program (27, one per arch)
         st.audit.keys["privileged"] = 54
+        h.system = {"root": {"/etc/crontab": "f 600 0:0 aa"}, "other": {}}
+        h.settings = {"kernel.core_pattern": "|/bin/false", "vm.swappiness": "60"}
+        h.lists = {"/etc/sectop/system-known.txt": {"root:/etc/crontab": ("f 600 0:0 aa",)},
+                   "/etc/sectop/sysctl-known.txt": {k: (v,) for k, v in h.settings.items()}}
         h.dirs["/etc/fwupd/remotes.d"] = ["lvfs.conf", "lvfs-testing.conf"]
         for n in h.dirs["/etc/fwupd/remotes.d"]:
             h.files[f"/etc/fwupd/remotes.d/{n}"] = (
@@ -1377,6 +1395,64 @@ class TestModule(unittest.TestCase):
         rows = {r["cells"][0]: (r["cells"][1], r["sev"]) for r in snap["panels"][0]["rows"]}
         self.assertEqual(rows, {"secure-boot": ("fail", "crit"), "lockdown": ("fail", "warn")})
         self.assertEqual([c["key"] for c in snap["checks"]], ["secure-boot"])
+
+    def test_watch_kinds_between_full_rounds(self):
+        """The lists are looked at every minute, everything else every 5 (2026-12-27)."""
+        now = [NOW]
+        h = FakeHost()
+        h.system = {"root": {}, "other": {}}
+        h.lists = {"/k": {}}
+        checks = (chk(id="a", path="/sys/fs/selinux/enforce", want="1", sev="crit"),
+                  chk(id="w", kind="system-watch", path="/k", only="root", sev="crit"))
+        st = pos.State(checks=checks, host=h, wall=lambda: now[0], stamp=lambda ts: str(ts - NOW))
+
+        def got():
+            snap = validate(pos.collect(st, Context((), True, "")))
+            return {r["cells"][0]: r["cells"][1] for r in snap["panels"][0]["rows"]}, snap
+        self.assertEqual(got()[0], {"a": "pass", "w": "pass"})
+        h.files["/sys/fs/selinux/enforce"] = "0"
+        h.system = {"root": {"/etc/cron.d/x": "f 644 0:0 bb"}, "other": {}}
+        now[0] += 60
+        rows, snap = got()
+        self.assertEqual(rows, {"a": "pass", "w": "fail"})
+        self.assertEqual([c["key"] for c in snap["checks"]], ["w"])
+        self.assertIn("/etc/cron.d/x (new)", snap["checks"][0]["title"])
+        self.assertIn("every 5 min, last 0.0", snap["panels"][0]["title"])
+        now[0] = NOW + 299                                   # a little early still counts
+        self.assertEqual(got()[0], {"a": "fail", "w": "fail"})
+        now[0] = NOW - 1000                                  # clock set back: a new round
+        h.files["/sys/fs/selinux/enforce"] = "1"
+        self.assertEqual(got()[0]["a"], "pass")
+
+    def test_system_watch(self):
+        h = FakeHost()
+        c = chk(kind="system-watch", path="/k", only="other")
+        self.assertEqual(res(c, h), ("unknown", "no accepted list"))
+        h.lists = {"/k": {"root:/etc/a": ("d 755 0:0",), "other:/run/b": ("f 644 0:0 aa",)}}
+        self.assertEqual(res(c, h)[0], "fail")                      # no report
+        h.system = {"root": {}, "other": {"/run/b": "f 755 0:0 aa"}}
+        self.assertEqual(res(c, h), ("fail", "1 changed: /run/b (changed)"))
+        self.assertEqual(res(chk(kind="system-watch", path="/k"), h)[1][:9], "2 changed")
+        h.system["other"]["/run/b"] = "f 644 0:0 aa"
+        self.assertEqual(res(c, h), ("pass", "1 entries as accepted"))
+
+    def test_sysctl_watch(self):
+        h = FakeHost()
+        prot = chk(kind="sysctl-watch", path="/k", only="protect")
+        rest = chk(kind="sysctl-watch", path="/k", only="other")
+        self.assertEqual(res(prot, h), ("unknown", "no accepted list"))
+        h.lists = {"/k": {"kernel.core_pattern": ("|/bin/false",), "vm.swappiness": ("60", "10")}}
+        self.assertEqual(res(prot, h)[0], "unknown")                # nothing readable
+        h.settings = {"kernel.core_pattern": "|/tmp/x", "vm.swappiness": "10", "net.new": "1"}
+        self.assertEqual(res(prot, h), ("fail", "1 changed: kernel.core_pattern = |/tmp/x"))
+        self.assertEqual(res(rest, h), ("pass", "1 as accepted, 1 not on the list"))
+        h.settings["vm.swappiness"] = "0"
+        self.assertEqual(res(rest, h)[0], "fail")
+
+    def test_only_part(self):
+        bad = b'[[check]]\nid="a"\nkind="sysctl-watch"\nsev="warn"\nwhy="x"\npath="/k"\nonly="root"\n'
+        with self.assertRaisesRegex(policy.ConfigError, "protect, other"):
+            policy.parse(bad)
 
     def test_rows_order_and_alerts(self):
         h = FakeHost()

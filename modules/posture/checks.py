@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from core import homed, netd
+from core import accepted, homed, netd, sysctls, sysd
 from core.config import ConfigError, read_file
 from core.proc import program
 from core.run import Result
@@ -135,6 +135,18 @@ class Host:
     def home_report(self, user: str) -> tuple:
         """The home watch's last report (core/homed.py): ({path: sig}, home). ValueError."""
         return homed.load_report(user, wall=time.time)
+
+    def accepted(self, path: str) -> dict | None:
+        """An accepted list (core/accepted.py). ConfigError, ValueError, OSError."""
+        return accepted.load(path)
+
+    def system_report(self) -> dict:
+        """The system watch's last report (core/sysd.py): {group: {path: sig}}. ValueError."""
+        return sysd.load_report(wall=time.time)
+
+    def sysctls(self) -> dict:
+        """Every readable kernel setting now (core/sysctls.py)."""
+        return sysctls.read()
 
     def wg_listen_port(self, tunnel: str):
         """The net unit's last `wg show <tunnel> listen-port` (core/netd.py Reader)."""
@@ -1377,6 +1389,86 @@ def k_home_watch(c, cx: Cx) -> Res:
     return res
 
 
+# --- system-watch (sectop-system.service, core/sysd.py), sysctl-watch (core/sysctls.py) --
+
+SYSTEM_ACCEPT = "sudo ./install.sh --system-accept (the admin's sectop clone)"
+SYSCTL_ACCEPT = "sudo ./install.sh --sysctl-accept (the admin's sectop clone)"
+
+
+def _accepted(c, cx: Cx, src: str, fix: str) -> tuple:
+    """-> (accepted list, None) or (None, the row that says why there is none)."""
+    try:
+        known = cx.host.accepted(c.path)
+    except (ConfigError, ValueError) as e:
+        return None, Res("unknown", str(e)[:120], source=src)
+    except OSError as e:
+        return None, Res("unknown", _err(e), source=src)
+    if known is None:
+        res = Res("unknown", "no accepted list", source=src)     # not set up yet: yellow
+        res.lines = [("fix", fix)]
+        return None, res
+    return known, None
+
+
+def _changes(lines: list, fix: str, first: str, src: str) -> Res:
+    res = Res("fail", f"{len(lines)} changed: {first}"[:120], source=src)
+    tail = [("fix", f"seen and wanted: {fix}")]
+    shown = lines[:MAX_LINES - len(tail)]
+    if len(lines) > len(shown) and shown:
+        shown[-1] = ("more", f"{len(lines) - len(shown) + 1} more: {fix} shows all")
+    res.lines = shown + tail
+    return res
+
+
+def k_system_watch(c, cx: Cx) -> Res:
+    """The places outside the homes where a file makes a program run, as accepted
+    (2026-12-27). No fresh report: fail, like a change (someone may have stopped it)."""
+    src = f"{c.path} + {sysd.RUN_DIR}/{sysd.FILE}"
+    known, bad = _accepted(c, cx, src, SYSTEM_ACCEPT)
+    if bad is not None:
+        return bad
+    try:
+        report = cx.host.system_report()
+    except ValueError as e:
+        res = Res("fail", str(e)[:120], source=src)
+        res.lines = [("fix", "systemctl status sectop-system.service")]
+        return res
+    groups = [g for g in sysd.GROUPS if c.only in ("", g)]
+    changes = [x for g in groups for x in sysd.diff(sysd.in_group(known, g), report[g])]
+    if not changes:
+        return Res("pass", f"{sum(len(report[g]) for g in groups)} entries as accepted",
+                   source=src)
+    kind, path, _ = changes[0]
+    return _changes([(k, p + (f" ({d})" if d else "")) for k, p, d in changes],
+                    SYSTEM_ACCEPT, f"{path} ({kind})", src)
+
+
+def k_sysctl_watch(c, cx: Cx) -> Res:
+    """Every readable kernel setting as accepted (2026-12-27). only: protect = the ones
+    that start a program as root or are a protection, other = the rest."""
+    src = f"{c.path} + {sysctls.ROOT}"
+    known, bad = _accepted(c, cx, src, SYSCTL_ACCEPT)
+    if bad is not None:
+        return bad
+    now = cx.host.sysctls()
+    if not now:
+        return Res("unknown", f"nothing readable in {sysctls.ROOT}", source=src)
+
+    def mine(key: str) -> bool:
+        return not c.only or (c.only == "protect") == bool(sysctls.SENSITIVE.fullmatch(key))
+    changes = [x for x in sysctls.diff(known, now) if mine(x[0])]
+    if changes:
+        key, old, new = changes[0]
+        return _changes([(k, f"{a} -> {b}") for k, a, b in changes], SYSCTL_ACCEPT,
+                        f"{key} = {new}", src)
+    fresh = sorted(k for k in set(now) - set(known) if mine(k))
+    n = sum(1 for k in now if k in known and mine(k))
+    res = Res("pass", f"{n} as accepted" + (f", {len(fresh)} not on the list" if fresh else ""),
+              source=src)
+    res.lines = [("not on the list", k) for k in fresh[:MAX_LINES]]
+    return res
+
+
 # --- fwupd (silverblue-privacy-hardening FIRMWARE_REPORTS=no) ------------------------
 
 REPORT_KEYS = ("ReportURI", "SecurityReportURI")
@@ -1445,7 +1537,8 @@ KINDS = {
     "auditd-logging": k_auditd_logging, "free-space": k_free_space,
     "setuid-known": k_setuid_known, "harden-check": k_harden_check,
     "logseal-due": k_logseal_due, "logseal-result": k_logseal_result,
-    "home-watch": k_home_watch, "iommu-vendor": k_iommu_vendor,
+    "home-watch": k_home_watch, "system-watch": k_system_watch,
+    "sysctl-watch": k_sysctl_watch, "iommu-vendor": k_iommu_vendor,
     "iommu-groups": k_iommu_groups, "irq-remap": k_irq_remap,
 }
 
@@ -1500,7 +1593,8 @@ def want_text(c) -> str:
             "auditd-logging": "not suspended",
             "setuid-known": "none new", "harden-check": "no change, all pass",
             "logseal-result": "all seals check out",
-            "home-watch": "as accepted", "iommu-vendor": "arg of the CPU vendor",
+            "home-watch": "as accepted", "system-watch": "as accepted",
+            "sysctl-watch": "as accepted", "iommu-vendor": "arg of the CPU vendor",
             "irq-remap": "on"}.get(k, "-")
 
 

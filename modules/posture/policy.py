@@ -73,10 +73,14 @@ KINDS = {
     "logseal-due": ({"path", "max_days"}, set()),
     "logseal-result": ({"path"}, set()),
     "home-watch": ({"path"}, set()),
+    "system-watch": ({"path"}, {"only"}),
+    "sysctl-watch": ({"path"}, {"only"}),
     "iommu-vendor": (set(), set()),
     "iommu-groups": ({"want"}, set()),
     "irq-remap": (set(), set()),
 }
+# the part of a list one check judges (each part its own severity); none = all of it
+ONLY = {"system-watch": ("root", "other"), "sysctl-watch": ("protect", "other")}
 MAX_CHECKS = 150
 MAX_ITEMS = 64                      # values / units / lines / allow / want lists
 ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
@@ -117,7 +121,7 @@ class Check:
     setuid_key: str = ""            # audit-rules: key of the rules for setuid programs
     setuid_rules: int = 1           # audit-rules: rules per setuid program (2: one per arch)
     min_mb: int = 0                 # free-space: MiB free at least
-    only: str = ""                  # harden-check: one check of the result
+    only: str = ""                  # harden-check: one check of the result; ONLY: a part
 
 
 def _text(v, w: str, most: int = MAX_TEXT, empty: bool = False) -> str:
@@ -176,6 +180,8 @@ def _check(t, i: int, path: str, seen: set) -> Check:
         if not isinstance(t["only"], str) or not ID_RE.fullmatch(t["only"]):
             raise ConfigError(f"{w}.only: a check id of the result required")
         args["only"] = t["only"]
+        if kind in ONLY and args["only"] not in ONLY[kind]:
+            raise ConfigError(f"{w}.only: one of {', '.join(ONLY[kind])} required")
     if "op" in t:
         if t["op"] not in OPS:
             raise ConfigError(f"{w}.op: one of {' '.join(OPS)} required")

@@ -65,14 +65,14 @@ units = { "auditd.service" = "active" }
 
 # silverblue-privacy-hardening audit-rules: one "privileged" rule per setuid / setgid program
 # and arch (b32 + b64 since 2026-11-21, the scanner's text), so the total follows the
-# image (53 + 2 x 26). sectop counts the programs under /usr once per start and wants
+# image (177 + 2 x 26). sectop counts the programs under /usr once per start and wants
 # exactly two rules each, plus >= want rules of other keys.
 [[check]]
 id = "audit-rules"
 kind = "audit-rules"
 sev = "warn"
 why = "audit rules loaded, two per setuid program (verification.md)"
-want = 53
+want = 177
 setuid_key = "privileged"
 setuid_rules = 2
 
@@ -157,14 +157,53 @@ sev = "warn"
 why = "start places in the desktop home as accepted (autostart, units, shell files)"
 path = "/etc/sectop/home-known.txt"
 
-# warn long before auditd's own limits: the log ring can still grow to 40 x 32 MiB
+# start places outside the homes (sectop-system.service, core/sysd.py): units, cron, PAM,
+# udev, the linker, root's shell files, ... New / changed / gone against what the admin
+# accepted (install.sh --system-accept); a file as the OS image ships it needs no accept.
+# root = runs as root or decides about it; other = the session, /run. 2026-12-27.
+[[check]]
+id = "system-watch"
+kind = "system-watch"
+sev = "crit"
+why = "files that make a program run as root, as accepted"
+path = "/etc/sectop/system-known.txt"
+only = "root"
+
+[[check]]
+id = "system-watch-other"
+kind = "system-watch"
+sev = "warn"
+why = "start places of the session and under /run, as accepted"
+path = "/etc/sectop/system-known.txt"
+only = "other"
+
+# every kernel setting any user may read, against the accepted values (core/sysctls.py;
+# install.sh --sysctl-accept). protect = starts a program as root, or is a protection.
+[[check]]
+id = "sysctl-protect"
+kind = "sysctl-watch"
+sev = "crit"
+why = "kernel settings that run a program or protect, as accepted"
+path = "/etc/sectop/sysctl-known.txt"
+only = "protect"
+
+[[check]]
+id = "sysctl-other"
+kind = "sysctl-watch"
+sev = "warn"
+why = "every other readable kernel setting, as accepted"
+path = "/etc/sectop/sysctl-known.txt"
+only = "other"
+
+# warn long before auditd's own limits: the log ring can grow to 256 x 32 MiB (every program
+# start is logged since 2026-12-27: two weeks and more)
 [[check]]
 id = "audit-space"
 kind = "free-space"
 sev = "warn"
-why = "room on /var for the audit log ring (1280 MiB) and more"
+why = "room on /var for the audit log ring (8 GiB) and more"
 path = "/var/log/audit"
-min_mb = 2048
+min_mb = 10240
 
 [[check]]
 id = "journald-audit"

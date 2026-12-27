@@ -11,6 +11,7 @@ sectop runs as separate parts (docs/architecture.md, Privilege split):
 | sectop-home@<desktop user>.service | sectop-home, group sectop-feed | no capabilities, no network; lstat + list of the desktop home's start places (ACL entries the desktop user sets), never file content | /run/sectop-home/<desktop user>/report.json |
 | sectop-ids.service (only when Suricata's group suricata exists) | sectop-ids, group sectop-feed + suricata | no capabilities, no network; reads Suricata's eve.json, read only, counts alerts per rule + source | /run/sectop-ids/summary.json |
 | sectop-lanwatch.service | sectop-lanwatch, group sectop-feed | CAP_NET_RAW only; one receive-only packet socket on the uplink with a kernel filter (ARP, DHCP, mDNS, SSDP, NetBIOS-NS, LLMNR, WS-Discovery, ICMPv6 RA / NS / NA); no IP socket (`IPAddressDeny=any`, `RestrictAddressFamilies=AF_PACKET AF_NETLINK`), nothing written to disk | /run/sectop-lanwatch/devices.json |
+| sectop-system.service | sectop-system, group sectop-feed | CAP_DAC_READ_SEARCH only, no network; reads the start places outside the homes (core/sysd.py), reports type, mode, owner and sha256, never content; homes, /run/user and /run/sectop are hidden from it | /run/sectop-system/report.json |
 | sectop (UI) | admin (the sudo user), no sudo | group sectop: reads /run/sectop, connects to the whois socket | nothing |
 
 Two accounts (admin on the text console, daily user in GNOME, no sudo):
@@ -58,7 +59,7 @@ socket, auditd + rule key root_cmds, nft / ss / ip, table inet hostfw, wg, resto
   sectop-net.service, sectop.service, sectop-whois.socket, sectop-user@<desktop>.service
   (user helper; optional: without it sockets from GNOME Shell's shared cgroup stay
   `org.gnome.Shell/?`), sectop-home@<desktop>.service (home watch),
-  sectop-lanwatch.service (LAN listener), sectop-ids.service (only when group suricata
+  sectop-lanwatch.service (LAN listener), sectop-system.service (system watch), sectop-ids.service (only when group suricata
   exists). A helper instance of another user is stopped and disabled.
 - `INSTALLED-COMMIT` in /usr/local/lib/sectop: the commit the tree came from.
 - Check, 8 s after the restart (longer than RestartSec=5s): every unit it started must be
@@ -150,6 +151,28 @@ Limit: a program running as the desktop user can change a place (shown) or take 
 access away (shown), not the report; one running as root can do anything (silverblue-
 privacy-hardening AIDE watches `/etc/sectop`).
 
+## System watch and kernel settings
+
+Posture `system-watch` (red) and `system-watch-other` (yellow): the places outside the homes
+where a file makes a program run, or decides who may (core/sysd.py `ROOT`, `OTHER`: units,
+cron, PAM, polkit, sudoers, udev, modprobe, the dynamic linker, profile files, /usr/local,
+root's shell files; the session's autostart and the runtime units under /run). A file in
+/etc that is the same as in the booted OS image (/usr/etc) needs no accept, so an update
+changes nothing here; everything else is on the list once.
+
+Posture `sysctl-protect` (red) and `sysctl-other` (yellow): every kernel setting any user
+may read, against its accepted values (core/sysctls.py). A setting may have several.
+
+First lists, and every change seen and wanted (each shows what differs, then asks):
+
+    sudo ./install.sh --system-accept
+    sudo ./install.sh --sysctl-accept
+
+Files: `/etc/sectop/system-known.txt`, `/etc/sectop/sysctl-known.txt` (root:sectop 0640).
+Looked at every 10 and 15 seconds. Limits: a file or value that is back before that is
+not seen here (the audit rules and SELinux records of silverblue-privacy-hardening say who
+wrote it); a program that already is root can change the lists.
+
 ## LAN: trusted routers
 
 The lan box (screen 1, docs/modules/lan.md) compares the router's MAC with the routers
@@ -199,6 +222,6 @@ A DHCP server that is fine besides the router (a Pi-hole):
 Stops and removes the units (every sectop-user@ / sectop-home@ instance too), `/usr/local/lib/sectop`,
 the launcher and the sysusers file.
 Kept: `/etc/sectop` (config, lists, lan.key), users sectop / sectop-net / sectop-home /
-sectop-ids / sectop-lanwatch and groups sectop / sectop-feed (`userdel sectop; userdel
-sectop-net; userdel sectop-home; userdel sectop-ids; userdel sectop-lanwatch; groupdel
-sectop; groupdel sectop-feed` by hand; the desktop user: `setfacl -R -x u:sectop-home ~`).
+sectop-ids / sectop-lanwatch / sectop-system and groups sectop / sectop-feed (`userdel sectop; userdel
+sectop-net; userdel sectop-home; userdel sectop-ids; userdel sectop-lanwatch; userdel
+sectop-system; groupdel sectop; groupdel sectop-feed` by hand; the desktop user: `setfacl -R -x u:sectop-home ~`).

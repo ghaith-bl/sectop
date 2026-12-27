@@ -51,13 +51,16 @@ on the accepted list ([docs/modules/ports.md](docs/modules/ports.md)).
 
 ## Security model
 
-- Seven services (six without Suricata), none as root: `sectop-net` (CAP_NET_ADMIN only, no network: `nft`,
+- Eight services (seven without Suricata), none as root: `sectop-net` (CAP_NET_ADMIN only, no network: `nft`,
   `wg`), `sectop` collector (group systemd-journal; no capabilities, no network),
   `sectop-ids` (only with Suricata: user sectop-ids, group suricata, reads eve.json read
   only, counts the alerts and DHCP answers for the collector; no capabilities, no network),
   `sectop-lanwatch` (user sectop-lanwatch, CAP_NET_RAW only: listens on the uplink for what
   LAN devices broadcast, through a kernel filter; receive only, no IP socket, writes to
   /run only),
+  `sectop-system` (user sectop-system, CAP_DAC_READ_SEARCH only, no network: type, mode,
+  owner and sha256 of the files outside the homes that make a program run by itself,
+  never content; writes to /run only),
   `sectop-whois@` (dynamic user, network only, one RDAP lookup per connection),
   `sectop-user@<desktop user>` (no capabilities, no network, group sectop-feed only:
   names the processes in GNOME Shell's shared cgroup, display only),
@@ -223,6 +226,8 @@ signed, the release tags are. GitHub shows the tag as Verified. How the tags are
     sudo ./install.sh --home-accept     # start places in the desktop home as now: accepted
     sudo ./install.sh --lan-accept      # this network's router: trusted (lan box)
     sudo ./install.sh --lan-devices-accept   # the devices seen now on this network: mine
+    sudo ./install.sh --system-accept   # units, cron, PAM, ... as they are now: accepted
+    sudo ./install.sh --sysctl-accept   # kernel settings as they are now: accepted
     sudo ./install.sh --ports-accept    # ports seen in and out: the ones I name are expected
 
 First install: log out and in once (the sudo user joins group sectop).
@@ -230,7 +235,8 @@ First install: log out and in once (the sudo user joins group sectop).
 Parts: sectop-net.service (nft / wg, CAP_NET_ADMIN only), sectop.service (collector),
 sectop-whois.socket (RDAP), sectop-user@ (desktop user helper), sectop-home@ (home
 watch), sectop-ids.service (Suricata's alerts, only with Suricata), sectop-lanwatch.service
-(LAN broadcasts, CAP_NET_RAW only), UI as the sudo user.
+(LAN broadcasts, CAP_NET_RAW only), sectop-system.service (start places outside the homes,
+CAP_DAC_READ_SEARCH only), UI as the sudo user.
 See docs/install.md.
 
 ## Run
