@@ -113,6 +113,15 @@ MEMFD = "/memfd:"
 GONE = " (deleted)"              # the program's file is on no disk any more
 APPIMAGE_RE = re.compile(r"(/tmp/\.mount_[^/]{1,64})/")
 MAX_MOUNTINFO = 1024 * 1024
+# bootc copies itself to a temporary file and runs the copy in the same process, to get another
+# SELinux domain (bootc, lsm.rs). tuned.service starts it at every boot. Expected only in
+# exactly this order: root without a login, tuned's domain, the same process ran /usr/bin/bootc
+# just before with the same arguments. Anything else from /tmp stays red.
+BOOTC = "/usr/bin/bootc"
+BOOTC_COPY = re.compile(r"/tmp/\.tmp[A-Za-z0-9]{6}")
+BOOTC_DOMAIN = "tuned_t"
+BOOTC_KEEP = 10.0
+MAX_BOOTC = 64
 
 # kernel settings: SELinux types where a write runs a program as root (core_pattern,
 # modprobe, ...) or changes a protection; the settings by name (a type holds many)
@@ -183,6 +192,7 @@ class Kernel:
         self.taint_start = self.taint_now = None     # int once read
         self.taint_err = ""
         self.modprobes = collections.OrderedDict()   # pid -> (module, auid, ts, argv)
+        self.bootc = collections.OrderedDict()       # pid -> (ts, arguments)
         self.usb_ports = {}                          # port -> row key (Product lines)
         self.loads = 0                               # module loads + removals since start
 
@@ -329,16 +339,39 @@ def _started(ev) -> str:
     return ""
 
 
+def _bootc(k: Kernel, ev, path: str, ts: float) -> bool:
+    """bootc's own copy (see BOOTC). Remembers the start of the real one."""
+    if (ev.get("uid") != "0" or ev.get("auid") != UNSET
+            or _ctx_type(ev.get("subj")) != BOOTC_DOMAIN):
+        return False
+    pid, args = ev.get("pid") or "", ev.argv[1:]
+    if ev.get("exe") == BOOTC and not path:
+        k.bootc.pop(pid, None)
+        k.bootc[pid] = (ts, args)
+        while len(k.bootc) > MAX_BOOTC:
+            k.bootc.popitem(last=False)
+        return False
+    before = k.bootc.pop(pid, None)
+    return (before is not None and BOOTC_COPY.fullmatch(path) is not None
+            and path == ev.get("exe") and before[1] == args
+            and 0 <= ts - before[0] <= BOOTC_KEEP)
+
+
 def start_event(k: Kernel, ev, ts: float, name, prog=_none, mounts=_mounts) -> None:
     """A program start (execve / execveat, any audit key)."""
     if ev.get("success") != "yes":
         return
     path = _started(ev)
+    own_copy = _bootc(k, ev, path, ts)
     if not path:
         return
     who, comm = name(ev.get("uid")), ev.get("comm") or "?"
     if path.startswith(MEMFD) or path.endswith(GONE):
         sev, why = "crit", "program run from memory, or its file is deleted"
+    elif own_copy:
+        sev, why = "info", ("known, harmless: bootc runs a copy of itself to change its SELinux "
+                            "domain; tuned.service starts it at every boot")
+        path = "/tmp/.tmp* (bootc)"
     elif _appimage(path, mounts(ev.get("pid"))):
         sev, why = "warn", "AppImage: runs from its own mount in /tmp"
         path = APPIMAGE_RE.sub("/tmp/.mount_*/", path, count=1)

@@ -749,6 +749,35 @@ class TestKernel(unittest.TestCase):
             self.assertEqual((snap["panels"][2]["rows"][0]["sev"], len(snap["checks"])),
                              ("crit", 1), mounts)
 
+    def bootc(self, copy="/tmp/.tmpAbCd12", dom="tuned_t", auid="4294967295", uid=0, pid="900",
+              args="status", first="/usr/bin/bootc", late=0):
+        """bootc, then its copy in the same process: two starts as the audit log has them."""
+        out = []
+        for n, exe, p, a in ((1, first, "900", "status"), (2, copy, pid, args)):
+            ev = self.start(n, exe, exe, uid=uid, argv="bootc")
+            for e in ev:
+                m = e["MESSAGE"].replace(f"pid={800 + n} ", f"pid={p} ")
+                m = m.replace("auid=1000", "auid=" + auid)
+                m = m.replace("subj=x", f"subj=system_u:system_r:{dom}:s0")
+                e["__REALTIME_TIMESTAMP"] = str(700_000_000 + n + late * 1_000_000 * (n - 1))
+                e["MESSAGE"] = m.replace('argc=1 a0="bootc"', f'argc=2 a0="bootc" a1="{a}"')
+            out.append(ev)
+        return self.run_starts(*out)
+
+    def test_bootc_copy(self):
+        """bootc's own temporary copy at boot is no alert; the same file in any other order,
+        account, domain or process is."""
+        snap = self.bootc()
+        row = snap["panels"][2]["rows"][0]
+        self.assertEqual((row["sev"], row["cells"][4], snap["checks"]),
+                         ("info", "/tmp/.tmp* (bootc)", []))
+        for other in ({"copy": "/tmp/.tmpAbCd12x"}, {"copy": "/var/tmp/.tmpAbCd12"},
+                      {"dom": "unconfined_t"}, {"auid": "1000"}, {"uid": 1000}, {"pid": "901"},
+                      {"args": "install"}, {"first": "/usr/bin/true"}, {"late": 11}):
+            snap = self.bootc(**other)
+            self.assertEqual([r["sev"] for r in snap["panels"][2]["rows"]], ["crit"], other)
+            self.assertEqual(len(snap["checks"]), 1, other)
+
     def test_own_starts(self):
         """sectop's commands by account, never by name (2026-12-27)."""
         users = {"970": "sectop-net", "971": "sectop"}

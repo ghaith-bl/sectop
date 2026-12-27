@@ -193,6 +193,8 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
   systemd starts every service through systemd-executor by number (`/proc/self/fd/<n>`,
   systemd src/core/execute.c): exe is the real file, no row. Limit: a script given to an
   interpreter as an argument (`bash /tmp/x`) is no row; the log has it.
+  Audit records from before the collector's start are read too (since the boot, 30 minutes
+  at most), for this and every other row made of audit records.
 - Sysctl, userns (2026-12-27; need the hardening SELinux module harden_watch): `avc: granted`
   of a kernel setting opened for writing (which one: PATH record), and of a user namespace
   made. Any other granted record: skipped.
@@ -224,6 +226,10 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
 
 - Known causes (found on a host, harmless): the row stays, `info`, its why names the cause.
   Only a cause understood on the host gets a line here, never a whole kind of event.
+  - Run `/tmp/.tmp* (bootc)`: the same `bootc` start copies itself to a temporary file and
+    runs the copy, to get another SELinux domain (bootc, lsm.rs). Known only as: root without
+    a login, domain tuned_t, `/tmp/.tmp` + 6 letters or digits, the same process ran
+    /usr/bin/bootc with the same arguments in the 10 s before. Anything else there: red.
   - AVC `{ mac_admin } tuned_t -> tuned_t capability2`, comm `chcon`, blocked: tuned 2.28
     runs `bootc` at each start (tuned/daemon/daemon.py `_ensure_bootloader_unit`, the
     bootloader plugin); bootc tests SELinux with `chcon` to a type the policy does not
