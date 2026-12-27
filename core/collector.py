@@ -275,7 +275,7 @@ def main(argv: list | None = None) -> int:
     if os.geteuid() == 0:
         _log("refusing to run as root: runs as user sectop (sectop.service, docs/install.md)")
         return 2
-    start = time.time()                    # the follower reads from here (--since)
+    start = time.time()                    # the follower reads from here, audit from the boot
     try:
         cfg = configmod.load()
         noise = noisemod.load()            # before modules load: nothing to close on error
@@ -286,7 +286,7 @@ def main(argv: list | None = None) -> int:
     signal.signal(signal.SIGTERM, _term)
     reader = None
     try:
-        reader = journalmod.for_modules(loaded, since=start)
+        reader = journalmod.for_modules(loaded, start, journalmod.boot_time())
         if reader is not None:
             reader.pump()                  # starts journalctl
         run(Core(loaded, noise=noise, journal=reader))

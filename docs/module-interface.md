@@ -449,6 +449,10 @@ JOURNAL = {"groups": [["_TRANSPORT=kernel"]], "fields": ["MESSAGE"]}
   writable), same env, cwd `/`, own session.
 - Start: `--since=@<collector start>`: lines written while the modules run `init()` are
   kept (a module's own start scan may see some of them again: it skips them).
+  `BACKLOG = True` in a module that reads audit entries: it also gets the ones from before,
+  since the boot, 30 minutes at most (2026-12-27: programs start before the collector does;
+  after a restart the last half hour is there again). Other entries, and modules without
+  it: from the start on.
 - Restart after an exit: `--after-cursor=<last entry>`, never with `-n`. Backoff 1 s,
   doubling, max 60 s; 1 s again after 60 s up. A start from a cursor that exits without
   an entry (cursor refused) -> next start from the second of the last entry

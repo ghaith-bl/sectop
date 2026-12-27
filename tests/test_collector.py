@@ -497,10 +497,11 @@ class TestMain(unittest.TestCase):
         reader = mock.Mock()
         with mock.patch.object(collector.journalmod, "for_modules",
                                return_value=reader) as fm, \
+             mock.patch.object(collector.journalmod, "boot_time", return_value=1792409000.0), \
              mock.patch.object(collector.time, "time", return_value=1792410000.5):
             rc, run, reg, logs = self.main()
         self.assertEqual(rc, 0)
-        self.assertEqual(fm.call_args.kwargs, {"since": 1792410000.5})
+        self.assertEqual(fm.call_args.args[1:], (1792410000.5, 1792409000.0))
         reader.pump.assert_called_once_with()              # journalctl starts before run
         self.assertIs(run.call_args.args[0].journal, reader)
         reader.close.assert_called_once_with()

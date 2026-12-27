@@ -19,7 +19,10 @@ module at once and reading goes on. journalctl waits on its pipe meanwhile, the 
 keeps the lines. A burst makes the screen late (note "reading ... s behind"), not blind.
 
 Start: --since=@<collector start>, so lines written while the modules ran init()
-are not lost (a module skips what its own start scan already saw). Restart after
+are not lost (a module skips what its own start scan already saw). A module with
+BACKLOG = True also gets the audit entries from before: since the boot, BACK seconds at
+most (2026-12-27: programs start before sectop does, and a stopped or restarted collector
+must not leave a hole); the other modules and the other entries begin at the start. Restart after
 an exit: --after-cursor=<last entry>, never together with -n (journalctl 255
 replays nothing with -n 0, 259 replays: tested 2026-10-25). Cursor refused (exit
 without an entry): from the second of the last entry (--since), entries already
@@ -53,6 +56,7 @@ MAX_ENTRIES = 5000       # per buffer per module between two collects (oldest dr
 TRUSTED = frozenset({"kernel", "audit"})   # _TRANSPORT values only journald sets
 HOLD_AT = MAX_ENTRIES - 500   # kernel / audit entries waiting: stop reading (one read of 64 KiB
                          # holds fewer than 500 lines)
+BACK = 1800.0            # audit entries from before the start: this far back at most
 LATE = 10.0              # seconds behind: said in the note
 HOLD_NAP = 0.05          # wait() while a full buffer is not taken yet
 MAX_LINE = 64 * 1024     # longer JSON line: dropped, counted as bad
@@ -165,8 +169,11 @@ class Reader:
     module its entries. Single thread."""
 
     def __init__(self, specs: dict, since: float, binary: str = BIN, spawn=_spawn,
-                 clock=time.monotonic, sleep=time.sleep, wall=time.time):
+                 clock=time.monotonic, sleep=time.sleep, wall=time.time,
+                 back: float | None = None, backlog=()):
         self.specs = dict(specs)
+        self.first_us = int(since) * 1_000_000   # older: audit entries, for these modules only
+        self.backlog = frozenset(backlog)
         groups, fields = [], set()
         for sp in self.specs.values():
             for g in sp.groups:
@@ -180,7 +187,7 @@ class Reader:
         self.wall = wall
         self.failing = frozenset()     # modules that fail now: reading does not wait for them
         self.held = False              # reading stopped at least once since the last take()
-        self.since = int(since)
+        self.since = int(since) if back is None or not self.backlog else int(min(back, since))
         self.cursor = None
         self.use_cursor = True
         self.recent = collections.deque(maxlen=RECENT)
@@ -407,7 +414,11 @@ class Reader:
             self.last_us = int(ts)
         trusted = bool(TRUSTED.intersection(values(e.get("_TRANSPORT"))))
         self.seq += 1
+        old = self.last_us is not None and self.last_us < self.first_us
+        audit = "audit" in values(e.get("_TRANSPORT"))
         for name, want in self.want.items():
+            if old and not (audit and name in self.backlog):
+                continue
             if matches(e, want):
                 q = self.buf[name][0 if trusted else 1]
                 if len(q) == q.maxlen:
@@ -470,8 +481,17 @@ class Reader:
         return entries, self.up, note
 
 
-def for_modules(loaded, since: float, **kw):
-    """Reader for the active modules with JOURNAL, None if none wants the journal."""
+def boot_time(wall=time.time, clock=time.clock_gettime) -> float:
+    return wall() - clock(time.CLOCK_BOOTTIME)
+
+
+def for_modules(loaded, since: float, boot: float | None = None, **kw):
+    """Reader for the active modules with JOURNAL, None if none wants the journal. boot: when
+    the system started (None: nothing from before `since`)."""
     specs = {ld.name: spec(ld.mod.JOURNAL) for ld in loaded
              if ld.active and getattr(ld.mod, "JOURNAL", None) is not None}
+    if boot is not None:
+        kw["back"] = max(boot, since - BACK)
+        kw["backlog"] = [ld.name for ld in loaded
+                         if ld.name in specs and getattr(ld.mod, "BACKLOG", False)]
     return Reader(specs, since, **kw) if specs else None

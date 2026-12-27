@@ -59,6 +59,8 @@ JOURNAL = {"groups": [["_TRANSPORT=audit"], ["SYSLOG_IDENTIFIER=sudo", "PRIORITY
                       "_KERNEL_DEVICE", "SYSLOG_IDENTIFIER", "_COMM", "_SYSTEMD_UNIT",
                       "_SYSTEMD_USER_UNIT", "_SYSTEMD_CGROUP", "_EXE"]}
 
+BACKLOG = True                  # audit entries from before the collector too (core/journal.py)
+
 ROOT_KEY = "root_cmds"          # hardening audit rules: execve as root after a login
 LAUNCH_KEY = "user_emulation"   # setuid exec: uid != euid (sudo, pkexec, nvidia-modprobe)
 LAUNCHERS = ("sudo", "pkexec", "su")   # setuid programs that run another command as root

@@ -437,6 +437,26 @@ class TestForModules(unittest.TestCase):
         self.assertEqual(list(r.specs), ["fw"])
         self.assertIsNone(journal.for_modules([self.ld("x")], since=5))
 
+    def test_audit_from_before_the_start(self):
+        """Programs start before the collector does: a module with BACKLOG gets the audit
+        entries since the boot, BACK seconds at most; all else begins at the start."""
+        sec = self.ld("sec", AUDIT)
+        sec.mod.BACKLOG = True
+        both = [self.ld("fw", KERNEL), sec, self.ld("two", AUDIT)]
+        r = journal.for_modules(both, 1792410000.5, boot=1792409980.0)
+        self.assertIn("--since=@1792409980", r.argv())
+        at = lambda e, s: {**e, "__REALTIME_TIMESTAMP": str(s * 1_000_000)}
+        r.feed(lines(at(ent(1), 1792409981), at(ent(2, "audit", _AUDIT_TYPE="1123"), 1792409982),
+                     at(ent(3, "syslog", SYSLOG_IDENTIFIER="sudo"), 1792409983),
+                     at(ent(4), 1792410000), at(ent(5, "audit", _AUDIT_TYPE="1123"), 1792410001)))
+        got = {n: [e["__CURSOR"][6] for e in r.take(n)[0]] for n in ("fw", "sec", "two")}
+        self.assertEqual(got, {"fw": ["4"], "sec": ["2", "5"], "two": ["5"]})
+        r = journal.for_modules(both, 1792410000.5, boot=1792000000.0)      # up for days
+        self.assertIn(f"--since=@{1792410000 - int(journal.BACK)}", r.argv())
+        r = journal.for_modules([self.ld("fw", KERNEL)], 1792410000.5, boot=1792409980.0)
+        self.assertIn("--since=@1792410000", r.argv())                      # nobody wants it
+        self.assertEqual(journal.boot_time(lambda: 100.0, lambda c: 40.0), 60.0)
+
 
 if __name__ == "__main__":
     unittest.main()
