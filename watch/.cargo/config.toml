@@ -1,0 +1,17 @@
+# the crates' sources are in vendor/ (Cargo.lock has their sha256): nothing is downloaded
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+
+[net]
+offline = true
+
+[build]
+target = "x86_64-unknown-linux-gnu"
+
+# static: no dynamic linker, so /etc/ld.so.preload (one of the watched files) and a changed
+# library do not reach the watch itself. Still position independent, full RELRO
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-Ctarget-feature=+crt-static", "-Crelocation-model=pie"]

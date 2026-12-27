@@ -1,0 +1,6 @@
+[package]
+name = "libc"
+version = "0.2.192"
+edition = "2021"
+description = "Empty: cpufeatures needs libc on ARM only, this program is for x86_64. 6 MB less to trust."
+publish = false

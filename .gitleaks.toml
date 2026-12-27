@@ -9,3 +9,9 @@ condition = "AND"
 paths = ['''^tests/test_render\.py$''']
 regexes = ['''key ?==? ?"firewall/conns"''']
 regexTarget = "match"
+
+[[allowlists]]
+description = "sha256 of a crate's files, next to a name with 'api' in it"
+condition = "AND"
+paths = ['''^watch/vendor/[^/]+/\.cargo-checksum\.json$''']
+regexes = ['''^[0-9a-f]{64}$''']

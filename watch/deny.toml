@@ -1,0 +1,31 @@
+# cargo-deny (CI): known holes in the crates (RustSec), their licenses, where they come from.
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+allow = ["MIT", "Apache-2.0", "GPL-3.0-or-later"]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+# a new crate is a decision, not something an update brings along
+allow = [
+    { crate = "sectop-system" },
+    { crate = "sha2" },
+    { crate = "digest" },
+    { crate = "block-buffer" },
+    { crate = "crypto-common" },
+    { crate = "hybrid-array" },
+    { crate = "typenum" },
+    { crate = "cpufeatures" },
+    { crate = "cfg-if" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
