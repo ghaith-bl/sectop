@@ -19,7 +19,9 @@ Limits: a file that is there for less than INTERVAL can be missed (the audit rul
 "persistence" of silverblue-privacy-hardening log who wrote it). root can change everything
 here, the list too: AIDE, the audit log and its seals are the other layers.
 
-systemd: /usr/bin/python3 -I -B /usr/local/lib/sectop/bin/sectop-system
+systemd: /usr/bin/python3 -I -B /usr/local/lib/sectop/bin/sectop-system, or the same look
+written in Rust (watch/, install.sh --watch-rust): ROOT, OTHER, SKIP and the report must stay
+the same in both (tests/test_sysd_rust.py). Reader and accept are here for both.
 """
 
 import grp
@@ -227,9 +229,12 @@ def main(argv: list | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv == ["--accept"]:
         return accept()
+    if len(argv) == 2 and argv[0] == "--compare":
+        return compare(argv[1])
     if argv:
         print("usage: sectop-system   (run by sectop-system.service)\n"
-              "       sectop-system --accept  (root: install.sh --system-accept)",
+              "       sectop-system --accept  (root: install.sh --system-accept)\n"
+              "       sectop-system --compare DIR  (root: install.sh --watch-rust)",
               file=sys.stderr)
         return 2
     if os.geteuid() == 0:
@@ -304,6 +309,33 @@ def load_report(base: str = RUN_DIR, wall=time.time, getpw=pwd.getpwnam,
     if ts < newer:
         raise accepted.Old(path)
     return groups
+
+
+def compare(other: str, base: str = RUN_DIR, wall=time.time, getpw=pwd.getpwnam,
+            sleep=time.sleep) -> int:
+    """The running service's report and the one of another program in `other`: the same
+    entries, letter for letter? Looks that began after this command. What changes between
+    the two looks may differ once: three tries, one equal pair is enough."""
+    if os.geteuid() != 0:
+        print("sectop-system --compare: run as root", file=sys.stderr)
+        return 2
+    out = []
+    for _ in range(3):
+        try:
+            a, b = (accepted.fresh(lambda t, d=d: load_report(d, wall, getpw, t), INTERVAL,
+                                   wall, sleep) for d in (base, other))
+        except ValueError as e:
+            print(f"system watch: not compared: {display(str(e))}")
+            return 1
+        out = [(g, p) for g in GROUPS for p in sorted(set(a[g]) | set(b[g]))
+               if a[g].get(p) != b[g].get(p)]
+        if not out:
+            print(f"system watch: both programs report the same {sum(map(len, a.values()))} "
+                  "entries")
+            return 0
+    print(f"system watch: {len(out)} entries differ")
+    accepted.show([f"{g} {p}: {a[g].get(p, '-')} | {b[g].get(p, '-')}" for g, p in out])
+    return 1
 
 
 def _word(s: str) -> str:

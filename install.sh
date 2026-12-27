@@ -12,6 +12,9 @@
 #   sudo ./install.sh --lan-accept          this network's router: trusted (lan box)
 #   sudo ./install.sh --lan-devices-accept  the devices seen now on this network: mine
 #   sudo ./install.sh --ports-accept        ports seen in and out: the ones I name are expected
+#   sudo ./install.sh --watch-rust FILE     system watch: the Rust program watch/build.sh made,
+#                                           once both reported the same on this machine
+#   sudo ./install.sh --watch-python        system watch: back to the Python one
 #   sudo ./install.sh --verify              installed = the commit it came from, nothing changed
 #   sudo ./install.sh --remove              stop + remove units, code, launcher, sysusers file
 #
@@ -35,6 +38,12 @@ UNITS=(sectop-net.service sectop.service sectop-whois.socket sectop-whois@.servi
 SYSUSERS=/etc/sysusers.d/sectop.conf
 CONF=/etc/sectop
 SETUID_LIST=$CONF/setuid-known.txt
+WATCH=sectop-system.service                      # --watch-rust: one program + one drop-in
+WATCH_BIN=/usr/local/sbin/sectop-system
+WATCH_DROP=$UNIT_DIR/$WATCH.d/rust.conf
+WATCH_CONF=deploy/sectop-system-rust.conf
+WATCH_NEW=/usr/local/sbin/.sectop-system.new     # the candidate, while it is tried
+WATCH_TRY=sectop-system-try.service
 COMMIT_FILE=INSTALLED-COMMIT   # in $DEST: the commit install took the tree from
 SETTLE=8            # s after the restart: a unit that dies at start has restarted once (RestartSec=5s)
 TMP=""
@@ -47,11 +56,20 @@ die()  { printf '\e[31m[x]\e[0m %s\n' "$*" >&2; exit 1; }
 
 relabel() { if command -v restorecon >/dev/null; then restorecon -R "$@"; fi; }
 
+# the tried program and its unit are gone, however --watch-rust ends
+watch_try_end() {
+  systemctl stop "$WATCH_TRY" >/dev/null 2>&1 || true
+  rm -f "/run/systemd/system/$WATCH_TRY" "$WATCH_NEW"
+  systemctl daemon-reload
+  systemctl reset-failed "$WATCH_TRY" >/dev/null 2>&1 || true
+}
+
 # An exit with an error once the new code is in (a die, Ctrl-C, a failed command): the
 # version before comes back (rollback below).
 on_exit() {
   local rc=$?
   if [[ -n $TMP ]]; then rm -rf "$TMP"; fi
+  if [[ ${TRYING:-0} == 1 ]]; then watch_try_end; fi
   if (( SWAPPED )) && (( rc != 0 )); then rollback || true; fi
 }
 trap on_exit EXIT
@@ -70,6 +88,8 @@ remove() {
   for u in "${UNITS[@]}"; do rm -f "$UNIT_DIR/$u"; done
   rm -f "$UNIT_DIR/sectop.service.d/ids.conf"
   rmdir "$UNIT_DIR/sectop.service.d" 2>/dev/null || true
+  rm -f "$WATCH_DROP" "$WATCH_BIN" "$WATCH_BIN.old"
+  rmdir "$UNIT_DIR/$WATCH.d" 2>/dev/null || true
   systemctl daemon-reload
   rm -f "$BIN"
   rm -rf "$DEST" "$DEST.old"
@@ -138,7 +158,7 @@ commit_tree() {   # $1 = repo, $2 = user, $3 = commit, $4 = dir
     || die "git archive $rev failed"
   tar -x -C "$out" -f "$out.tar"
   rm -f "$out.tar"
-  rm -rf "$out/tests"                           # not needed to run; fixtures stay in the repo
+  rm -rf "$out/tests" "$out/watch"              # not needed to run (watch/: built apart)
   no_links "$out"                               # (the test fixtures hold links: gone above)
   render_defaults "$out" "$user"
 }
@@ -336,6 +356,9 @@ install_units() {  # $1 = desktop user: its user helper + home watch
     install -m 0644 -o root -g root "$DEST/deploy/$u" "$UNIT_DIR/$u"
   done
   ids_old_dropin
+  if [[ -e $WATCH_DROP ]]; then                 # the Rust system watch stays, this version's drop-in
+    install -m 0644 -o root -g root "$DEST/$WATCH_CONF" "$WATCH_DROP"
+  fi
   relabel "$UNIT_DIR"/sectop*
   systemctl daemon-reload
   # one helper: another desktop user's instance (older install) goes
@@ -468,6 +491,72 @@ ids_helper() {       # after daemon-reload
   fi
 }
 
+# --watch-rust FILE: the system watch as the Rust program watch/build.sh wrote. First it runs
+# beside the present one as a unit of its own (same user, the sandbox it will have) and both
+# reports must be the same; then it takes the place, and the one before comes back when it
+# does not stay up.
+watch_rust() {   # $1 = file
+  local prog=$1 size sum n=0 had=0 try=${WATCH_TRY%.service}
+  [[ -f $DEST/$WATCH_CONF ]] || die "installed sectop is older than this option: sudo ./install.sh first"
+  [[ -f $prog && ! -L $prog ]] || die "$prog: not a regular file"
+  size=$(stat -c %s "$prog")
+  (( size > 100000 && size < 16777216 )) || die "$prog: $size bytes, not the program of watch/build.sh"
+  systemctl is-active --quiet "$WATCH" || die "$WATCH is not active: nothing to compare with"
+  install -d -m 0755 "$(dirname "$WATCH_BIN")"
+  TRYING=1
+  # from here on root's own copy, whatever happens to FILE
+  install -m 0755 -o root -g root "$prog" "$WATCH_NEW"
+  [[ $(od -An -tx1 -N4 "$WATCH_NEW" | tr -d ' ') == 7f454c46 ]] || die "$prog: not a program (ELF)"
+  relabel "$WATCH_NEW"
+  sum=$(sha256sum < "$WATCH_NEW" | cut -c1-64)
+  log "candidate: $size bytes, sha256 $sum"
+
+  { sed -E "s/^RuntimeDirectory=.*/RuntimeDirectory=$try/; /^Before=/d; /^\[Install\]/,\$d" \
+      "$DEST/deploy/$WATCH"
+    sed "s|$WATCH_BIN|$WATCH_NEW|" "$DEST/$WATCH_CONF"
+  } > "/run/systemd/system/$WATCH_TRY"
+  relabel "/run/systemd/system/$WATCH_TRY"
+  systemctl daemon-reload
+  systemctl start "$WATCH_TRY" || die "candidate does not start: journalctl -b -u $WATCH_TRY (nothing changed)"
+  while [[ ! -e /run/$try/report.json ]] && (( n++ < 20 )); do sleep 0.5; done
+  log "both run: comparing (up to a minute)"
+  if ! /usr/bin/python3 -I -B "$DEST/bin/sectop-system" --compare "/run/$try"; then
+    journalctl -b -q -o cat -n 5 --no-pager -u "$WATCH_TRY" || true
+    die "candidate not taken: nothing changed"
+  fi
+
+  if [[ -e $WATCH_DROP ]]; then had=1; cp -p "$WATCH_BIN" "$WATCH_BIN.old"; fi
+  mv -T "$WATCH_NEW" "$WATCH_BIN"
+  watch_try_end
+  TRYING=0
+  install -d -m 0755 "$(dirname "$WATCH_DROP")"
+  install -m 0644 -o root -g root "$DEST/$WATCH_CONF" "$WATCH_DROP"
+  relabel "$WATCH_BIN" "$(dirname "$WATCH_DROP")"
+  systemctl daemon-reload
+  if systemctl restart "$WATCH" && units_ok "$WATCH"; then
+    rm -f "$WATCH_BIN.old"
+    log "system watch: Rust, $WATCH_BIN (sha256 ${sum:0:16}...)"
+    log "  new on its own list: the program, the drop-in and its folder: sudo ./install.sh --system-accept"
+    return 0
+  fi
+  if (( had )); then
+    mv -T "$WATCH_BIN.old" "$WATCH_BIN"
+    systemctl restart "$WATCH" || true
+    die "the new program does not stay up: the one before is started again"
+  fi
+  watch_python
+  die "the new program does not stay up: Python again"
+}
+
+watch_python() {
+  rm -f "$WATCH_DROP" "$WATCH_BIN" "$WATCH_BIN.old"
+  rmdir "$UNIT_DIR/$WATCH.d" 2>/dev/null || true
+  systemctl daemon-reload
+  systemctl reset-failed "$WATCH" >/dev/null 2>&1 || true
+  systemctl restart "$WATCH" || die "$WATCH does not start: journalctl -b -u $WATCH"
+  log "system watch: Python (core/sysd.py)"
+}
+
 # --verify: what is installed = the tree of the commit it came from (INSTALLED-COMMIT),
 # nothing more, nothing changed: every file byte for byte, every .pyc = its source as
 # Python compiles it (code objects compared), root-owned, modes as install sets them, no
@@ -596,6 +685,18 @@ PY
       rc=1
     fi
   done
+  if [[ -e $WATCH_DROP ]]; then
+    if ! cmp -s "$TMP/tree/$WATCH_CONF" "$WATCH_DROP"; then
+      warn "  DIFF $WATCH_DROP: not $WATCH_CONF of the installed commit"
+      rc=1
+    fi
+    if [[ -L $WATCH_BIN || $(stat -c '%a %u:%g' "$WATCH_BIN" 2>/dev/null) != "755 0:0" ]]; then
+      warn "  DIFF $WATCH_BIN: missing, a link, or not root's 0755"
+      rc=1
+    else
+      log "system watch: Rust, sha256 $(sha256sum < "$WATCH_BIN" | cut -c1-64) (compare: watch/build.sh, same commit)"
+    fi
+  fi
   if [[ ! -L $BIN || $(readlink "$BIN") != "$DEST/bin/sectop" ]]; then
     warn "  DIFF $BIN: not the link to $DEST/bin/sectop"
     rc=1
@@ -663,6 +764,8 @@ main() {
   [[ ${1:-} == --remove ]] && { remove; return; }
   [[ ${1:-} == --check ]] && { preflight; return; }
   [[ ${1:-} == --verify ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --verify"; verify; return; }
+  [[ ${1:-} == --watch-rust ]] && { [[ $# -eq 2 ]] || die "usage: sudo $0 --watch-rust FILE"; watch_rust "$2"; return; }
+  [[ ${1:-} == --watch-python ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --watch-python"; watch_python; return; }
   [[ ${1:-} == --setuid-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --setuid-accept"; setuid_accept; return; }
   [[ ${1:-} == --home-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --home-accept"; home_accept; return; }
   [[ ${1:-} == --system-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --system-accept"; list_accept system; return; }
@@ -675,7 +778,7 @@ main() {
     [[ $# -eq 2 ]] || die "usage: sudo $0 --desktop-user NAME"
     desktop=$2; shift 2
   fi
-  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --system-accept | --sysctl-accept | --lan-accept | --lan-devices-accept | --ports-accept]"
+  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --system-accept | --sysctl-accept | --lan-accept | --lan-devices-accept | --ports-accept | --watch-rust FILE | --watch-python]"
   local user=${SUDO_USER:-} repo
   [[ $user =~ $USER_RE && $user != root ]] \
     || die "run with sudo from your login (SUDO_USER missing or root)"

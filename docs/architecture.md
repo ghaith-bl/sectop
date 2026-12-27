@@ -714,6 +714,21 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
   root-only (cron, sudoers, audit), so the reader needs CAP_DAC_READ_SEARCH: a unit of its
   own that runs no command, takes no input, has no network and does not see the homes.
   `open_by_handle_at` is blocked: with this capability it opens files past hidden paths.
+- System watch in Rust (2026-12-27, optional): the same report from one static program,
+  `watch/`. Measured beside the Python one: 1.4 instead of 20 MB of memory, 11 instead of
+  94 ms of CPU for 32 s. The unit is tighter: no program can be started, 16 MB, one task,
+  a list of allowed system calls. core/sysd.py stays: the default, and the reference.
+  - Static (`+crt-static`): no loader, so `/etc/ld.so.preload` and changed libraries do not
+    get into the program that watches them.
+  - Code: no `unsafe` in it (forbidden by the compiler), no panic by unwrap / index /
+    arithmetic (clippy denies them), overflow checks on. After ANSSI's Rust guide.
+  - One crate asked for, sha2, seven behind it: sources in `watch/vendor`, sha256 in
+    `Cargo.lock`, nothing downloaded in a build. libc is an empty stand-in (not used on
+    x86_64). A new version is a diff to read, never a silent update.
+  - Built by the admin from the admin's clone, in a container without network
+    (`watch/build.sh`): the service reads every file, so the desktop user must not be able
+    to write what it is built from. Two builds of one commit give the same bytes.
+  - Taken only after a proof: old and new run at the same time, the reports must be equal.
 - Fewer commands (2026-12-27): every program start is in the audit log now, and sectop's own
   were two thirds of them on the host (4500 of 6900 in 30 min). They stay in the log: a rule
   that leaves out sectop's accounts would be a place to hide. Run less often instead

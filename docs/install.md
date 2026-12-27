@@ -11,7 +11,7 @@ sectop runs as separate parts (docs/architecture.md, Privilege split):
 | sectop-home@<desktop user>.service | sectop-home, group sectop-feed | no capabilities, no network; lstat + list of the desktop home's start places (ACL entries the desktop user sets), never file content | /run/sectop-home/<desktop user>/report.json |
 | sectop-ids.service (only when Suricata's group suricata exists) | sectop-ids, group sectop-feed + suricata | no capabilities, no network; reads Suricata's eve.json, read only, counts alerts per rule + source | /run/sectop-ids/summary.json |
 | sectop-lanwatch.service | sectop-lanwatch, group sectop-feed | CAP_NET_RAW only; one receive-only packet socket on the uplink with a kernel filter (ARP, DHCP, mDNS, SSDP, NetBIOS-NS, LLMNR, WS-Discovery, ICMPv6 RA / NS / NA); no IP socket (`IPAddressDeny=any`, `RestrictAddressFamilies=AF_PACKET AF_NETLINK`), nothing written to disk | /run/sectop-lanwatch/devices.json |
-| sectop-system.service | sectop-system, group sectop-feed | CAP_DAC_READ_SEARCH only, no network; reads the start places outside the homes (core/sysd.py), reports type, mode, owner and sha256, never content; homes, /run/user and /run/sectop are hidden from it | /run/sectop-system/report.json |
+| sectop-system.service | sectop-system, group sectop-feed | CAP_DAC_READ_SEARCH only, no network; reads the start places outside the homes (core/sysd.py, or the Rust program: below), reports type, mode, owner and sha256, never content; homes, /run/user and /run/sectop are hidden from it | /run/sectop-system/report.json |
 | sectop (UI) | admin (the sudo user), no sudo | group sectop: reads /run/sectop, connects to the whois socket | nothing |
 
 Two accounts (admin on the text console, daily user in GNOME, no sudo):
@@ -59,8 +59,8 @@ socket, auditd + rule key root_cmds, nft / ss / ip, table inet hostfw, wg, resto
   sectop-net.service, sectop.service, sectop-whois.socket, sectop-user@<desktop>.service
   (user helper; optional: without it sockets from GNOME Shell's shared cgroup stay
   `org.gnome.Shell/?`), sectop-home@<desktop>.service (home watch),
-  sectop-lanwatch.service (LAN listener), sectop-system.service (system watch), sectop-ids.service (only when group suricata
-  exists). A helper instance of another user is stopped and disabled.
+  sectop-lanwatch.service (LAN listener), sectop-system.service (system watch),
+  sectop-ids.service (only when group suricata exists). A helper instance of another user is stopped and disabled.
 - `INSTALLED-COMMIT` in /usr/local/lib/sectop: the commit the tree came from.
 - Check, 8 s after the restart (longer than RestartSec=5s): every unit it started must be
   active with no automatic restart meanwhile (NRestarts). All fine -> `sectop.old` removed.
@@ -174,6 +174,29 @@ Files: `/etc/sectop/system-known.txt`, `/etc/sectop/sysctl-known.txt` (root:sect
 Looked at every 10 and 15 seconds. Limits: a file or value that is back before that is
 not seen here (the audit rules and SELinux records of silverblue-privacy-hardening say who
 wrote it); a program that already is root can change the lists.
+
+## System watch in Rust (optional)
+
+The same watch as one small static program instead of Python: 1.4 instead of 20 MB of
+memory, a tighter unit. Built from `watch/` on the machine itself. Needs rootless podman.
+As the admin, from the admin's clone, not as root:
+
+```bash
+watch/build.sh --image                 # once: Fedora's compiler, about 400 MB to download
+watch/build.sh ~/sectop-system.new     # tests + program, in a container without network
+sudo ./install.sh --watch-rust ~/sectop-system.new
+sudo ./install.sh --system-accept      # new: the program, the drop-in and its folder
+```
+
+- `--watch-rust` runs it beside the present one first. Both reports must be the same, else
+  nothing changes (exit 1, the differing lines on screen). It then takes the place; when it
+  does not stay up, the one before is started again.
+- Installed: `/usr/local/sbin/sectop-system` and the drop-in
+  `/etc/systemd/system/sectop-system.service.d/rust.conf`. An update of sectop keeps both;
+  `--verify` checks the drop-in and prints the program's sha256.
+- Same commit, same compiler image = same sha256: build a second time to compare.
+- New compiler: `watch/build.sh --image` again, then build and `--watch-rust` again.
+- Back to Python: `sudo ./install.sh --watch-python`.
 
 ## LAN: trusted routers
 

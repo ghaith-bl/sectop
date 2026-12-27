@@ -60,7 +60,7 @@ on the accepted list ([docs/modules/ports.md](docs/modules/ports.md)).
   /run only),
   `sectop-system` (user sectop-system, CAP_DAC_READ_SEARCH only, no network: type, mode,
   owner and sha256 of the files outside the homes that make a program run by itself,
-  never content; writes to /run only),
+  never content; writes to /run only; optional Rust version in `watch/`, docs/install.md),
   `sectop-whois@` (dynamic user, network only, one RDAP lookup per connection),
   `sectop-user@<desktop user>` (no capabilities, no network, group sectop-feed only:
   names the processes in GNOME Shell's shared cgroup, display only),

@@ -366,7 +366,7 @@ class TestInstallScript(unittest.TestCase):
         self.assertIn('/usr/bin/python3 -I -B "$DEST/bin/sectop-lan" --accept', body)
         self.assertIn('"$CONF/lan.key" "$CONF/lan-known.txt"', body)
         self.assertIn('[[ ${1:-} == --lan-accept ]] && { [[ $# -eq 1 ]]', text)
-        self.assertIn("| --lan-accept | --lan-devices-accept | --ports-accept]", text)
+        self.assertIn("| --lan-accept | --lan-devices-accept | --ports-accept | ", text)
 
     def test_lan_devices_accept(self):
         """--lan-devices-accept: root-owned code asks, the list relabeled."""
