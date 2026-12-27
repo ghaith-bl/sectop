@@ -33,7 +33,7 @@ import stat
 import sys
 import time
 
-from core import statefile
+from core import accepted, statefile
 from core.config import ConfigError, read_file
 from core.module import _is_num
 from core.sanitize import display
@@ -274,8 +274,10 @@ def owner_uid(getpw=pwd.getpwnam) -> int:
         raise ValueError(f"no user {OWNER} (sectop install.sh makes it)") from None
 
 
-def load_report(user: str, base: str = RUN_DIR, wall=time.time, getpw=pwd.getpwnam) -> tuple:
-    """-> ({path: sig}, home). Missing, unsafe, wrong or old -> ValueError."""
+def load_report(user: str, base: str = RUN_DIR, wall=time.time, getpw=pwd.getpwnam,
+                newer: float = 0.0) -> tuple:
+    """-> ({path: sig}, home). Missing, unsafe, wrong or old -> ValueError; the look at the
+    files began before `newer`: accepted.Old."""
     if not USER_RE.fullmatch(user):
         raise ValueError(f"user name {user!r} not supported")
     path = os.path.join(base, user, FILE)
@@ -289,6 +291,8 @@ def load_report(user: str, base: str = RUN_DIR, wall=time.time, getpw=pwd.getpwn
     age = wall() - ts
     if age > MAX_AGE:
         raise ValueError(f"report {int(age)} s old (sectop-home@{user}.service stuck?)")
+    if ts < newer:
+        raise accepted.Old(path)
     return entries, home
 
 
@@ -377,8 +381,10 @@ def _users(base: str) -> list:
 
 
 def accept(base: str = RUN_DIR, known_path: str = KNOWN, tty: str = "/dev/tty",
-           wall=time.time, getpw=pwd.getpwnam, getgr=grp.getgrnam) -> int:
-    """Show what differs from the accepted list, y = the list is the report now."""
+           wall=time.time, getpw=pwd.getpwnam, getgr=grp.getgrnam,
+           sleep=time.sleep) -> int:
+    """Show what differs from the accepted list, y = the list is what a look at the home that
+    began after this command found."""
     if os.geteuid() != 0:
         print("sectop-home --accept: run as root (sudo ./install.sh --home-accept)",
               file=sys.stderr)
@@ -390,7 +396,8 @@ def accept(base: str = RUN_DIR, known_path: str = KNOWN, tty: str = "/dev/tty",
         return 1
     user = users[0]
     try:
-        now, home = load_report(user, base, wall, getpw)
+        now, home = accepted.fresh(lambda t: load_report(user, base, wall, getpw, t),
+                                   INTERVAL, wall, sleep)
         kuser, known = _known_now(known_path)
     except (ValueError, ConfigError) as e:
         print(f"sectop-home --accept: {display(str(e))}", file=sys.stderr)

@@ -146,7 +146,8 @@ First list and every change seen:
     sudo ./install.sh --home-accept
 
 Lists what differs from `/etc/sectop/home-known.txt` (root:sectop 0640), then asks; y =
-the list is the report now. Root reads the report in /run, not the home.
+the list is what a look at the home that began after the command found (up to 30 s wait).
+Root reads the report in /run, not the home.
 Limit: a program running as the desktop user can change a place (shown) or take the
 access away (shown), not the report; one running as root can do anything (silverblue-
 privacy-hardening AIDE watches `/etc/sectop`).
@@ -163,7 +164,8 @@ changes nothing here; everything else is on the list once.
 Posture `sysctl-protect` (red) and `sysctl-other` (yellow): every kernel setting any user
 may read, against its accepted values (core/sysctls.py). A setting may have several.
 
-First lists, and every change seen and wanted (each shows what differs, then asks):
+First lists, and every change seen and wanted (each shows what differs, then asks; the
+system list waits up to 10 s for a new look, so a change made just before is in it):
 
     sudo ./install.sh --system-accept
     sudo ./install.sh --sysctl-accept

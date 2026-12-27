@@ -5,6 +5,7 @@ A name may have more than one accepted value (one line each). Never file content
 
 import grp
 import os
+import time
 
 from core.config import read_file
 from core.sanitize import display
@@ -12,6 +13,28 @@ from core.sanitize import display
 GROUP = "sectop"
 MAX_SIZE = 2 * 1024 * 1024
 MAX_LINES = 20000
+
+
+class Old(ValueError):
+    """The report was made before the accept command started."""
+
+
+def fresh(load, interval: float, wall=time.time, sleep=time.sleep):
+    """load(newer) of a report whose look at the files began after this call: a report made
+    just before a change would put the state from before it into the list (2026-12-27).
+    Waits for the service's next look, three intervals at most. ValueError."""
+    start = wall()
+    told = False
+    while True:
+        try:
+            return load(start)
+        except Old:
+            if wall() - start > 3 * interval:
+                raise ValueError("no new report from the service (stuck?)") from None
+            if not told:
+                print(f"waiting for a new look at the files (up to {interval:.0f} s)", flush=True)
+                told = True
+            sleep(0.5)
 
 
 def parse(text: str) -> dict:

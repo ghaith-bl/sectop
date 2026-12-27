@@ -196,7 +196,7 @@ class TestAccept(unittest.TestCase):
             f.write(answer)
         gr = lambda n: types.SimpleNamespace(gr_gid=0)               # noqa: E731
         with mock.patch("sys.stdout") as out:
-            rc = homed.accept(self.base, self.known, self.tty, wall=lambda: 110.0,
+            rc = homed.accept(self.base, self.known, self.tty, wall=lambda: 100.0,
                               getpw=getpw, getgr=gr)
         return rc, "".join(c.args[0] for c in out.write.call_args_list)
 

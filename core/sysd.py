@@ -283,8 +283,10 @@ def check(d) -> tuple:
     return out, float(ts)
 
 
-def load_report(base: str = RUN_DIR, wall=time.time, getpw=pwd.getpwnam) -> dict:
-    """-> {group: {path: sig}}. Missing, unsafe, wrong or old -> ValueError."""
+def load_report(base: str = RUN_DIR, wall=time.time, getpw=pwd.getpwnam,
+                newer: float = 0.0) -> dict:
+    """-> {group: {path: sig}}. Missing, unsafe, wrong or old -> ValueError; the look at the
+    files began before `newer`: accepted.Old."""
     path = os.path.join(base, FILE)
     try:
         uid = getpw(OWNER).pw_uid
@@ -299,6 +301,8 @@ def load_report(base: str = RUN_DIR, wall=time.time, getpw=pwd.getpwnam) -> dict
     age = wall() - ts
     if age > MAX_AGE:
         raise ValueError(f"report {int(age)} s old (sectop-system.service stuck?)")
+    if ts < newer:
+        raise accepted.Old(path)
     return groups
 
 
@@ -343,14 +347,16 @@ def line(kind: str, path: str, detail: str) -> str:
 
 
 def accept(base: str = RUN_DIR, known_path: str = KNOWN, tty: str = "/dev/tty",
-           wall=time.time, getpw=pwd.getpwnam, getgr=grp.getgrnam, owner: int = 0) -> int:
-    """Show what differs from the accepted list, y = the list is the report now."""
+           wall=time.time, getpw=pwd.getpwnam, getgr=grp.getgrnam, owner: int = 0,
+           sleep=time.sleep) -> int:
+    """Show what differs from the accepted list, y = the list is what a look at the
+    files that began after this command found."""
     if os.geteuid() != 0:
         print("sectop-system --accept: run as root (sudo ./install.sh --system-accept)",
               file=sys.stderr)
         return 2
     try:
-        now = load_report(base, wall, getpw)
+        now = accepted.fresh(lambda t: load_report(base, wall, getpw, t), INTERVAL, wall, sleep)
         known = accepted.load(known_path, owner)
     except (ValueError, ConfigError) as e:
         print(f"sectop-system --accept: {display(str(e))}", file=sys.stderr)

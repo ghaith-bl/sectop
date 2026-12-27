@@ -160,6 +160,29 @@ class TestReport(unittest.TestCase):
         self.assertIn("nothing new", run("y", e)[1])
         self.assertIn("changed /etc/x  (content)", run("n", {"/etc/x": "f 644 0:0 bb"})[1])
 
+    def test_accept_waits_for_a_new_look(self):
+        """A report made before the command started has the state from before a change (an
+        installer ran seconds ago): never into the list."""
+        def report(ts, value):
+            statefile.write(os.path.join(self.d, sysd.FILE),
+                            sysd.doc(ts, {"root": {"/x": value}, "other": {}}), 0o640)
+        now = [1000.0]
+
+        def sleep(s):
+            now[0] += s
+            if now[0] >= 1004.0:
+                report(1003.5, "f 644 0:0 new")
+        load = lambda t: sysd.load_report(self.d, lambda: now[0], self.pw, t)
+        report(999.9, "f 644 0:0 old")
+        with mock.patch("builtins.print") as p:
+            got = accepted.fresh(load, sysd.INTERVAL, lambda: now[0], sleep)
+        self.assertEqual(got["root"], {"/x": "f 644 0:0 new"})
+        self.assertEqual(p.call_count, 1)
+        with mock.patch("builtins.print"), self.assertRaisesRegex(ValueError, "no new report"):
+            now[0] = 2000.0
+            accepted.fresh(lambda t: (_ for _ in ()).throw(accepted.Old("x")), 10.0,
+                           lambda: now[0], sleep)
+
 
 class TestSysctls(unittest.TestCase):
     def setUp(self):
