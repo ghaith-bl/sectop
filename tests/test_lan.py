@@ -680,6 +680,7 @@ class AcceptTest(unittest.TestCase):
             self.assertEqual(os.stat(p).st_mode & 0o777, 0o640)
         text = "\n".join(self.lines)
         self.assertIn(f"id {nid[:8]}", text)
+        text = text.replace(os.path.dirname(self.key), "")      # TMPDIR may hold "home"
         for secret in (MAC_A, MAC_A.upper(), "home"):
             self.assertNotIn(secret, text)
         self.lines.clear()
