@@ -113,6 +113,13 @@ class Reports(Rig):
                              ["the kernel's network watch misses events", "works again"])
             self.logged.clear()
 
+    def test_first_self_test_has_time(self):
+        for after, want in ((0, []), (10, []), (29, []), (31, []), (33, []), (35, ["flows_dead"])):
+            self.now = T0 + after
+            self.put(doc(ts=self.now, alive=0))
+            self.r.read()
+            self.assertEqual(self.keys(), want)
+
     def test_lost_events_are_said_once_each_time(self):
         self.put(doc(row(1)))
         self.r.read()

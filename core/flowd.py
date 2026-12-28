@@ -164,6 +164,7 @@ class Reader:
         self.since = None                # of the oldest event sectop could have seen
         self.problems = []
         self._bad = 0
+        self._starting = None            # since when no self test was complete yet
         self._part = None                # the kernel part of the last report
         self._next = None                # number of the next event not given out yet
         self._lost = self._early = None
@@ -195,7 +196,9 @@ class Reader:
             self._ill("flows_down", "the kernel's network watch does not report", str(e))
             return ()
         self.up, self.guard = True, r.guard
-        if r.dead or r.ts - r.alive > MAX_ALIVE:
+        # alive 0: the watch has just started. Its first self test takes some seconds
+        self._starting = None if r.alive else self._starting or r.ts
+        if r.dead or r.ts - (r.alive or self._starting) > MAX_ALIVE:
             what = ", ".join(r.dead) or "no complete self test"
             self._ill("flows_dead", "the kernel's network watch misses events",
                       f"self test failed: {what}")
