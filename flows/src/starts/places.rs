@@ -148,7 +148,9 @@ bad line
         assert_eq!(path(&start(vda4, 1, &["x", "os", "/"])), "/sysroot/os/x");
         assert_eq!(path(&start(1, 8, &["memfd:x"])), "memfd:x");
         assert_eq!(path(&start(32, 1, &["n"; NAMES])), format!("...{}", "/n".repeat(NAMES)));
-        // last: it reads the real mounts of this process
-        assert_eq!(path(&start(32, 1, &["x", "homes", "/"])), "(not mounted here)/homes/x");
+        // last: it reads the real mounts of this process. A number no machine has: a small one
+        // can be a real file system where the tests run
+        let none = (4095 << 20) | 1;
+        assert_eq!(path(&start(none, 1, &["x", "homes", "/"])), "(not mounted here)/homes/x");
     }
 }
