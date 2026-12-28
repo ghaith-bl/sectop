@@ -50,7 +50,7 @@ class TestUnits(unittest.TestCase):
                                  "sectop-home": "-:sectop-feed", "sectop-ids": "-:sectop-feed",
                                  "sectop-lanwatch": "-:sectop-feed",
                                  "sectop-system": "-:sectop-feed",
-                                 "sectop-flows": "-:sectop-feed"})
+                                 "sectop-flows": "-:sectop-feed", "sectop-starts": "-"})
         self.assertEqual((sysd.OWNER, sysd.GROUP), ("sectop-system", userd.GROUP))
         self.assertEqual((homed.OWNER, idsd.OWNER, lanwatch.OWNER),
                          ("sectop-home", "sectop-ids", "sectop-lanwatch"))
@@ -247,6 +247,39 @@ class TestUnits(unittest.TestCase):
             self.assertEqual(unit_["BindPaths"].lstrip("-"), pins)
         for name in SERVICES:
             self.assertNotIn("CAP_BPF", svc(name).get("CapabilityBoundingSet", ""), name)
+
+    def test_starts_units(self):
+        """sectop-starts-load.service, sectop-starts.service: a user and group of their own
+        (which programs ran is for root only), two capabilities once per boot, none in the
+        reader; the kernel part refuses nothing."""
+        load, h = svc("sectop-starts-load.service"), svc("sectop-starts.service")
+        caps = "CAP_BPF CAP_PERFMON"
+        prog = "/usr/local/sbin/sectop-starts"
+        self.assertEqual((load["Type"], load["RemainAfterExit"], load["AmbientCapabilities"],
+                          load["CapabilityBoundingSet"], load["ExecStart"], load["ExecPaths"]),
+                         ("oneshot", "yes", caps, caps, prog + "-load", prog + "-load"))
+        self.assertEqual((h["CapabilityBoundingSet"], h["AmbientCapabilities"], h["ExecStart"],
+                          h["ExecPaths"], h["PrivateNetwork"], h["RestrictAddressFamilies"],
+                          h["StateDirectory"], h["StateDirectoryMode"], h["UMask"], h["Restart"]),
+                         ("", "", prog, prog, "yes", "none", "sectop-starts", "0700", "0077",
+                          "always"))
+        with open(os.path.join(ROOT, "flows", "src", "starts", "mod.rs"), encoding="ascii") as f:
+            pins = f.read().split('PINS: &str = "')[1].split('"')[0]
+        with open(os.path.join(DEPLOY, "sectop-starts.tmpfiles"), encoding="ascii") as f:
+            self.assertIn(f"d {pins} 0700 sectop-starts sectop-starts -\n", f)
+        for u in (load, h):
+            self.assertEqual((u["User"], u["Group"]), ("sectop-starts", "sectop-starts"))
+            self.assertEqual((u["TemporaryFileSystem"], u["BindPaths"].lstrip("-")),
+                             (os.path.dirname(pins) + ":ro,mode=0755", pins))
+            self.assertNotIn("SupplementaryGroups", u)
+        with open(os.path.join(ROOT, "flows", "kernel", "src", "starts.rs"), encoding="ascii") as f:
+            text = f.read()
+        # every hook is made by one macro, with one way out: 0, nothing refused
+        self.assertEqual((text.count('program!("lsm/'), text.count("lsm/")), (3, 3))
+        self.assertEqual(text.count('extern "C" fn'), 1)
+        body = text.split('extern "C" fn')[1].split("\n        }\n")[0]
+        self.assertTrue(body.endswith("\n            0"), body)
+        self.assertNotIn("return", body)
 
     def test_ids_summary_unit(self):
         """sectop-ids.service: system user sectop-ids, group sectop-feed, reads
@@ -536,7 +569,8 @@ class TestInstallScript(unittest.TestCase):
         units = sorted(n for n in os.listdir(DEPLOY) if n.endswith((".service", ".socket")))
         line = next(ln for ln in text.splitlines() if ln.startswith("UNITS=("))
         flows = next(ln for ln in text.splitlines() if ln.startswith("FLOWS_UNITS=("))
-        named = [ln.split("(")[1].split(")")[0].split() for ln in (line, flows)]
+        starts = next(ln for ln in text.splitlines() if ln.startswith("STARTS_UNITS=("))
+        named = [ln.split("(")[1].split(")")[0].split() for ln in (line, flows, starts)]
         self.assertEqual(sorted(sum(named, [])), units)
 
     def test_ids_helper_only_with_group_suricata(self):

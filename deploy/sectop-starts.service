@@ -1,0 +1,71 @@
+# the reader of sectop's second kernel part: sums in /var/lib/sectop-starts/report.json, kept over
+# reboots. No capability, no network. docs/starts.md
+[Unit]
+Description=sectop: programs from writable places, summed up (no capabilities)
+Documentation=file:/usr/local/lib/sectop/docs/starts.md
+Wants=sectop-starts-load.service
+After=sectop-starts-load.service
+
+[Service]
+Type=exec
+User=sectop-starts
+Group=sectop-starts
+ExecStart=/usr/local/sbin/sectop-starts
+# always: the kernel part goes on without it, its notes wait in the buffer
+Restart=always
+RestartSec=1s
+RestartSteps=5
+RestartMaxDelaySec=1min
+StateDirectory=sectop-starts
+StateDirectoryMode=0700
+UMask=0077
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+
+ProtectSystem=strict
+InaccessiblePaths=-/run/sectop
+# as in the loader's unit
+TemporaryFileSystem=/sys/fs/bpf:ro,mode=0755
+BindPaths=-/sys/fs/bpf/sectop-starts
+ReadOnlyPaths=/sys
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+PrivateNetwork=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+# what it needs and no more: files, its report, the buffer and the counters (bpf)
+SystemCallFilter=execve exit exit_group rt_sigreturn restart_syscall
+SystemCallFilter=arch_prctl set_tid_address set_robust_list rseq prlimit64 getrandom gettid getpid
+SystemCallFilter=sched_getaffinity poll ppoll futex rt_sigaction rt_sigprocmask sigaltstack
+SystemCallFilter=brk mmap munmap mremap mprotect madvise
+SystemCallFilter=clock_gettime clock_nanosleep nanosleep
+SystemCallFilter=openat read readv close fstat newfstatat statx getdents64 readlink
+SystemCallFilter=lseek fcntl write writev fchmod unlink rename
+SystemCallFilter=bpf
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=none
+IPAddressDeny=any
+NoExecPaths=/
+ExecPaths=/usr/local/sbin/sectop-starts
+MemoryMax=48M
+TasksMax=4
+
+[Install]
+WantedBy=multi-user.target

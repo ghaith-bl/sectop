@@ -1,0 +1,58 @@
+# sectop's second kernel part (flows/kernel/src/starts.rs): loaded, attached and pinned once per
+# boot. It only counts and notes, it refuses nothing. The loader holds its two capabilities for
+# about a second and ends. docs/starts.md
+[Unit]
+Description=sectop kernel part: programs from writable places (loader)
+Documentation=file:/usr/local/lib/sectop/docs/starts.md
+Before=sectop-starts.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=sectop-starts
+Group=sectop-starts
+ExecStart=/usr/local/sbin/sectop-starts-load
+UMask=0077
+TimeoutStartSec=60s
+
+AmbientCapabilities=CAP_BPF CAP_PERFMON
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON
+NoNewPrivileges=yes
+
+ProtectSystem=strict
+# /sys/fs/bpf is closed to everybody but root: only our folder is there for this unit (made
+# by deploy/sectop-starts.tmpfiles)
+TemporaryFileSystem=/sys/fs/bpf:ro,mode=0755
+BindPaths=/sys/fs/bpf/sectop-starts
+# ProtectKernelTunables= would lay the closed folder over it again; the same by hand
+ReadOnlyPaths=/sys /proc/sys
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+DevicePolicy=closed
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# not invisible: it reads the host's mounts (/proc/1/mountinfo)
+ProtectProc=default
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service bpf
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX
+NoExecPaths=/
+ExecPaths=/usr/local/sbin/sectop-starts-load
+MemoryMax=128M
+TasksMax=4
+
+[Install]
+WantedBy=multi-user.target

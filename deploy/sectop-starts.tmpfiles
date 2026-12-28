@@ -1,0 +1,3 @@
+# the folder of the second kernel part's pins (docs/starts.md), made at every boot before its
+# loader runs. install.sh --starts installs this as /etc/tmpfiles.d/sectop-starts.conf
+d /sys/fs/bpf/sectop-starts 0700 sectop-starts sectop-starts -

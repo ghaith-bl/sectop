@@ -46,9 +46,18 @@ pub fn holding(mountinfo: &str, point: &str) -> Option<Vec<(u64, u64)>> {
     Some(out)
 }
 
+/// Device of the file system on top at `point`, as the kernel keeps it (major << 20 | minor).
+#[must_use]
+pub fn device(mountinfo: &str, point: &str) -> Option<u32> {
+    let line = mountinfo.lines().rfind(|l| mount(l).is_some_and(|m| m.point == point))?;
+    let (major, minor) = line.split(' ').nth(2)?.split_once(':')?;
+    let (major, minor): (u32, u32) = (major.parse().ok()?, minor.parse().ok()?);
+    major.checked_mul(1 << 20)?.checked_add(minor)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::holding;
+    use super::{device, holding};
 
     const INFO: &str = "\
 46 1 0:34 / / ro,relatime shared:1 - overlay composefs ro
@@ -63,6 +72,7 @@ bad line
         assert_eq!(holding(INFO, "/sys/fs/bpf"), Some(vec![(53, 12), (49, 8)]));
         assert_eq!(holding(INFO, "/sys/kernel/config"), Some(vec![(54, 0), (49, 8)]));
         assert_eq!(holding(INFO, "/nowhere"), None);
+        assert_eq!((device(INFO, "/"), device(INFO, "/no")), (Some(34), None));
         let twice = format!("{INFO}60 53 0:40 / /sys/fs/bpf rw shared:30 - bpf bpf rw\n");
         assert_eq!(holding(&twice, "/sys/fs/bpf"), Some(vec![(60, 30), (53, 12), (49, 8)]));
         assert_eq!(holding("7 6 0:1 / /a rw - x x x\n", "/a"), None);

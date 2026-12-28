@@ -19,6 +19,8 @@
 #   sudo ./install.sh --flows-guard on      its guard refuses to take it out, until the next boot
 #   sudo ./install.sh --flows-guard log     its guard only notes (from the next boot if it is on)
 #   sudo ./install.sh --flows-off           network watch out
+#   sudo ./install.sh --starts DIR          start watch: programs from writable places, noted only
+#   sudo ./install.sh --starts-off          start watch out (its sums stay: docs/starts.md)
 #   sudo ./install.sh --verify              installed = the commit it came from, nothing changed
 #   sudo ./install.sh --remove              stop + remove units, code, launcher, sysusers file
 #
@@ -55,6 +57,11 @@ FLOWS_DROP=$UNIT_DIR/sectop-flows-load.service.d/guard.conf
 FLOWS_TMPFILES=/etc/tmpfiles.d/sectop-flows.conf      # makes $PINS at boot
 FLOWS_RUN=/run/sectop-flows
 PINS=/sys/fs/bpf/sectop
+STARTS_UNITS=(sectop-starts-load.service sectop-starts.service)  # --starts: start watch
+STARTS_PROGS=(sectop-starts-load sectop-starts)
+STARTS_TMPFILES=/etc/tmpfiles.d/sectop-starts.conf
+STARTS_PINS=/sys/fs/bpf/sectop-starts
+STARTS_REPORT=/var/lib/sectop-starts/report.json
 COMMIT_FILE=INSTALLED-COMMIT   # in $DEST: the commit install took the tree from
 SETTLE=8            # s after the restart: a unit that dies at start has restarted once (RestartSec=5s)
 TMP=""
@@ -102,15 +109,17 @@ remove() {
   rm -f "$WATCH_DROP" "$WATCH_BIN" "$WATCH_BIN.old"
   rmdir "$UNIT_DIR/$WATCH.d" 2>/dev/null || true
   if flows_installed; then flows_off; fi
+  if starts_installed; then starts_off; fi
   systemctl daemon-reload
   rm -f "$BIN"
   rm -rf "$DEST" "$DEST.old"
   rm -f "$SYSUSERS"
   log "removed: units, $DEST, $BIN, $SYSUSERS"
   log "kept: $CONF (config, lists, lan.key); users sectop, sectop-net, sectop-home, sectop-ids,"
-  log "  sectop-lanwatch, sectop-system, sectop-flows and groups sectop, sectop-feed"
+  log "  sectop-lanwatch, sectop-system, sectop-flows, sectop-starts and groups sectop, sectop-feed"
   log "  (by hand: userdel sectop; userdel sectop-net; userdel sectop-home; userdel sectop-ids;"
   log "  userdel sectop-lanwatch; userdel sectop-system; userdel sectop-flows;"
+  log "  userdel sectop-starts; rm -r $(dirname "$STARTS_REPORT");"
   log "  groupdel sectop; groupdel sectop-feed; the desktop user: setfacl -R -x u:sectop-home"
   log "  on its home)"
 }
@@ -222,7 +231,7 @@ install_users() {  # $1 = admin (only member of group sectop added here)
   mv "$SYSUSERS.tmp" "$SYSUSERS"
   relabel "$SYSUSERS"
   systemd-sysusers "$SYSUSERS"
-  log "users: $(id sectop), $(id sectop-net), $(id sectop-home), $(id sectop-lanwatch), $(id sectop-system), $(id sectop-flows)"
+  log "users: $(id sectop), $(id sectop-net), $(id sectop-home), $(id sectop-lanwatch), $(id sectop-system), $(id sectop-flows), $(id sectop-starts)"
 }
 
 put_default() {    # $1 = watch | posture: deploy/$1.toml -> $CONF/$1.toml when missing
@@ -372,6 +381,7 @@ install_units() {  # $1 = desktop user: its user helper + home watch
     install -m 0644 -o root -g root "$DEST/$WATCH_CONF" "$WATCH_DROP"
   fi
   if flows_installed; then flows_units; fi      # the network watch stays, this version's units
+  if starts_installed; then starts_units; fi    # the start watch the same
   relabel "$UNIT_DIR"/sectop*
   systemctl daemon-reload
   # one helper: another desktop user's instance (older install) goes
@@ -388,6 +398,10 @@ install_units() {  # $1 = desktop user: its user helper + home watch
   if flows_installed; then                      # the reader; the kernel part stays as it is
     STARTED+=(sectop-flows.service)
     systemctl restart sectop-flows.service
+  fi
+  if starts_installed; then
+    STARTED+=(sectop-starts.service)
+    systemctl restart sectop-starts.service
   fi
   # sectop-lanwatch and sectop-system before the collector: their first file is there sooner
   systemctl enable sectop-lanwatch.service sectop-system.service sectop-net.service \
@@ -454,6 +468,7 @@ rollback() {
   relabel "$DEST"
   local -a all=("${UNITS[@]}")
   if flows_installed; then all+=("${FLOWS_UNITS[@]}"); fi
+  if starts_installed; then all+=("${STARTS_UNITS[@]}"); fi
   for u in "${all[@]}"; do
     if [[ -f $DEST/deploy/$u ]]; then
       install -m 0644 -o root -g root "$DEST/deploy/$u" "$UNIT_DIR/$u"
@@ -580,6 +595,26 @@ watch_python() {
   log "system watch: Python (core/sysd.py)"
 }
 
+# the programs of flows/build.sh in DIR -> $SBIN/.NAME.new
+kernel_programs() {   # $1 = folder, then the names
+  local dir=$1 p size
+  shift
+  [[ -e /sys/kernel/btf/vmlinux ]] || die "this kernel has no BTF (/sys/kernel/btf/vmlinux)"
+  grep -qw bpf /sys/kernel/security/lsm || die "this kernel has no BPF LSM (/sys/kernel/security/lsm)"
+  install -d -m 0755 "$SBIN"
+  for p in "$@"; do                          # all of them, before the first one is copied
+    [[ -f $dir/$p && ! -L $dir/$p ]] || die "$dir/$p: not a regular file"
+    size=$(stat -c %s "$dir/$p")
+    (( size > 100000 && size < 16777216 )) || die "$dir/$p: $size bytes, not a program of flows/build.sh"
+  done
+  for p in "$@"; do
+    # from here on root's own copy, whatever happens to DIR
+    install -m 0755 -o root -g root "$dir/$p" "$SBIN/.$p.new"
+    [[ $(od -An -tx1 -N4 "$SBIN/.$p.new" | tr -d ' ') == 7f454c46 ]] ||
+      { rm -f "$SBIN"/.sectop-*.new; die "$dir/$p: not a program (ELF)"; }
+  done
+}
+
 # --- the network watch (flows/, docs/flows.md): a kernel part, its loader, its reader ---
 flows_installed() { [[ -e $SBIN/sectop-flows-load ]]; }
 
@@ -629,22 +664,11 @@ flows_start() {
 # ones do not work. While the guard is on nothing can take the kernel part out: then the new
 # one comes with the next boot, and until then the present one goes on with its reader.
 flows_install() {   # $1 = folder
-  local dir=$1 p size state had=0
+  local dir=$1 p state had=0
   [[ -f $DEST/deploy/sectop-flows.service && -f $DEST/bin/sectop-flowcheck ]] ||
     die "installed sectop is older than this option: sudo ./install.sh first"
   id sectop-flows >/dev/null 2>&1 || die "no user sectop-flows: sudo ./install.sh first"
-  [[ -e /sys/kernel/btf/vmlinux ]] || die "this kernel has no BTF (/sys/kernel/btf/vmlinux)"
-  grep -qw bpf /sys/kernel/security/lsm || die "this kernel has no BPF LSM (/sys/kernel/security/lsm)"
-  install -d -m 0755 "$SBIN"
-  for p in "${FLOWS_PROGS[@]}"; do
-    [[ -f $dir/$p && ! -L $dir/$p ]] || die "$dir/$p: not a regular file"
-    size=$(stat -c %s "$dir/$p")
-    (( size > 100000 && size < 16777216 )) || die "$dir/$p: $size bytes, not a program of flows/build.sh"
-    # from here on root's own copy, whatever happens to DIR
-    install -m 0755 -o root -g root "$dir/$p" "$SBIN/.$p.new"
-    [[ $(od -An -tx1 -N4 "$SBIN/.$p.new" | tr -d ' ') == 7f454c46 ]] ||
-      { rm -f "$SBIN/.$p.new"; die "$dir/$p: not a program (ELF)"; }
-  done
+  kernel_programs "$dir" "${FLOWS_PROGS[@]}"
   state=$(flows_state "$SBIN/.sectop-flows-load.new")
   if flows_installed; then
     had=1
@@ -712,6 +736,88 @@ flows_off() {
   systemctl daemon-reload
   systemctl reset-failed "${FLOWS_UNITS[@]}" >/dev/null 2>&1 || true
   log "network watch: out$([[ $state == on ]] && printf ' (guard on: its kernel part stays until the next boot)' || true)"
+}
+
+# --- the start watch (flows/, docs/starts.md): a second kernel part, its loader, its reader.
+# It refuses nothing and has no guard: it can go at any time ---
+starts_installed() { [[ -e $SBIN/sectop-starts-load ]]; }
+
+starts_units() {   # before daemon-reload
+  local u
+  for u in "${STARTS_UNITS[@]}"; do
+    install -m 0644 -o root -g root "$DEST/deploy/$u" "$UNIT_DIR/$u"
+  done
+  install -d -m 0755 "$(dirname "$STARTS_TMPFILES")"
+  install -m 0644 -o root -g root "$DEST/deploy/sectop-starts.tmpfiles" "$STARTS_TMPFILES"
+  relabel "$STARTS_TMPFILES"
+}
+
+# the kernel part out and in again, then the reader: it runs and wrote its report
+starts_start() {
+  local began
+  systemctl daemon-reload
+  systemctl stop sectop-starts.service sectop-starts-load.service >/dev/null 2>&1 || true
+  if [[ -d $STARTS_PINS ]]; then "$SBIN/sectop-starts-load" unload >/dev/null || return 1; fi
+  systemd-tmpfiles --create "$STARTS_TMPFILES" || return 1
+  systemctl reset-failed "${STARTS_UNITS[@]}" >/dev/null 2>&1 || true
+  began=$(date +%s)
+  if ! systemctl start sectop-starts-load.service; then
+    journalctl --sync 2>/dev/null || true
+    journalctl -b -q -o cat -n 8 --no-pager -u sectop-starts-load.service || true
+    return 1
+  fi
+  systemctl start sectop-starts.service || return 1
+  units_ok sectop-starts.service || return 1
+  (( $(stat -c %Y "$STARTS_REPORT" 2>/dev/null || echo 0) >= began )) ||
+    { warn "$STARTS_REPORT: not written"; return 1; }
+}
+
+# --starts DIR: the two programs of flows/build.sh. The ones before come back when the new
+# ones do not work
+starts_install() {   # $1 = folder
+  local p had=0
+  [[ -f $DEST/deploy/sectop-starts.service ]] ||
+    die "installed sectop is older than this option: sudo ./install.sh first"
+  id sectop-starts >/dev/null 2>&1 || die "no user sectop-starts: sudo ./install.sh first"
+  kernel_programs "$1" "${STARTS_PROGS[@]}"
+  if starts_installed; then
+    had=1
+    for p in "${STARTS_PROGS[@]}"; do cp -p "$SBIN/$p" "$SBIN/.$p.old"; done
+  fi
+  for p in "${STARTS_PROGS[@]}"; do
+    mv -T "$SBIN/.$p.new" "$SBIN/$p"
+    log "$SBIN/$p: sha256 $(sha256sum < "$SBIN/$p" | cut -c1-64)"
+  done
+  starts_units
+  relabel "$SBIN" "$UNIT_DIR"/sectop-starts*
+  if starts_start; then
+    systemctl enable "${STARTS_UNITS[@]}" >/dev/null 2>&1
+    rm -f "$SBIN"/.sectop-starts*.old
+    log "start watch: on. It only notes, it refuses nothing"
+    log "  new on the system watch's list: the programs and units: sudo ./install.sh --system-accept"
+    return 0
+  fi
+  journalctl -b -q -o cat -n 8 --no-pager -u sectop-starts.service || true
+  if (( had )); then
+    for p in "${STARTS_PROGS[@]}"; do mv -T "$SBIN/.$p.old" "$SBIN/$p"; done
+    starts_start || true
+    die "the new start watch does not work (lines above): the one before is started again"
+  fi
+  starts_off
+  die "the start watch does not work (lines above): taken out again"
+}
+
+starts_off() {
+  systemctl disable --now "${STARTS_UNITS[@]}" >/dev/null 2>&1 || true
+  if [[ -d $STARTS_PINS ]]; then
+    "$SBIN/sectop-starts-load" unload >/dev/null || warn "kernel part not taken out: it goes with the next boot"
+    rmdir "$STARTS_PINS" 2>/dev/null || true
+  fi
+  rm -f "$SBIN/sectop-starts" "$SBIN/sectop-starts-load" "$SBIN"/.sectop-starts*.{new,old}
+  rm -f "$UNIT_DIR/sectop-starts.service" "$UNIT_DIR/sectop-starts-load.service" "$STARTS_TMPFILES"
+  systemctl daemon-reload
+  systemctl reset-failed "${STARTS_UNITS[@]}" >/dev/null 2>&1 || true
+  log "start watch: out (its sums stay in $(dirname "$STARTS_REPORT"))"
 }
 
 # --verify: what is installed = the tree of the commit it came from (INSTALLED-COMMIT),
@@ -838,6 +944,7 @@ sys.exit(1 if bad else 0)
 PY
   local -a all=("${UNITS[@]}")
   if flows_installed; then all+=("${FLOWS_UNITS[@]}"); fi
+  if starts_installed; then all+=("${STARTS_UNITS[@]}"); fi
   for u in "${all[@]}"; do
     if ! cmp -s "$TMP/tree/deploy/$u" "$UNIT_DIR/$u"; then
       warn "  DIFF $UNIT_DIR/$u: not deploy/$u of the installed commit (or missing)"
@@ -870,6 +977,20 @@ PY
       fi
     done
     log "network watch: guard now $(flows_state), at the next boot $(sed -n 's/^Environment=GUARD=//p' "$FLOWS_DROP" 2>/dev/null || true)"
+  fi
+  if starts_installed; then
+    if ! cmp -s "$TMP/tree/deploy/sectop-starts.tmpfiles" "$STARTS_TMPFILES"; then
+      warn "  DIFF $STARTS_TMPFILES: not deploy/sectop-starts.tmpfiles of the installed commit"
+      rc=1
+    fi
+    for u in "${STARTS_PROGS[@]}"; do
+      if [[ -L $SBIN/$u || $(stat -c '%a %u:%g' "$SBIN/$u" 2>/dev/null) != "755 0:0" ]]; then
+        warn "  DIFF $SBIN/$u: missing, a link, or not root's 0755"
+        rc=1
+      else
+        log "start watch: $u, sha256 $(sha256sum < "$SBIN/$u" | cut -c1-64) (compare: flows/build.sh, same commit)"
+      fi
+    done
   fi
   if [[ ! -L $BIN || $(readlink "$BIN") != "$DEST/bin/sectop" ]]; then
     warn "  DIFF $BIN: not the link to $DEST/bin/sectop"
@@ -943,6 +1064,8 @@ main() {
   [[ ${1:-} == --flows ]] && { [[ $# -eq 2 ]] || die "usage: sudo $0 --flows DIR"; flows_install "$2"; return; }
   [[ ${1:-} == --flows-guard ]] && { [[ $# -eq 2 ]] || die "usage: sudo $0 --flows-guard on | log"; flows_guard "$2"; return; }
   [[ ${1:-} == --flows-off ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --flows-off"; flows_installed || die "no network watch"; flows_off; return; }
+  [[ ${1:-} == --starts ]] && { [[ $# -eq 2 ]] || die "usage: sudo $0 --starts DIR"; starts_install "$2"; return; }
+  [[ ${1:-} == --starts-off ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --starts-off"; starts_installed || die "no start watch"; starts_off; return; }
   [[ ${1:-} == --setuid-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --setuid-accept"; setuid_accept; return; }
   [[ ${1:-} == --home-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --home-accept"; home_accept; return; }
   [[ ${1:-} == --system-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --system-accept"; list_accept system; return; }
@@ -955,7 +1078,7 @@ main() {
     [[ $# -eq 2 ]] || die "usage: sudo $0 --desktop-user NAME"
     desktop=$2; shift 2
   fi
-  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --system-accept | --sysctl-accept | --lan-accept | --lan-devices-accept | --ports-accept | --watch-rust FILE | --watch-python | --flows DIR | --flows-guard on|log | --flows-off]"
+  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --system-accept | --sysctl-accept | --lan-accept | --lan-devices-accept | --ports-accept | --watch-rust FILE | --watch-python | --flows DIR | --flows-guard on|log | --flows-off | --starts DIR | --starts-off]"
   local user=${SUDO_USER:-} repo
   [[ $user =~ $USER_RE && $user != root ]] \
     || die "run with sudo from your login (SUDO_USER missing or root)"

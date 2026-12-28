@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 #
-# build.sh - build the network watch (Rust: kernel part, loader, reader) from this clone's
-# HEAD in a container without network. The same way as watch/build.sh.
+# build.sh - build the network watch and the start watch (Rust: each a kernel part, a loader, a
+# reader) from this clone's HEAD in a container without network. The same way as watch/build.sh.
 #
 #   flows/build.sh --image    once, and to update the compiler: Fedora's image + Fedora's rust,
 #                             rust-src, cargo, clang, gcc, static glibc (downloads about 600 MB)
-#   flows/build.sh DIR        tests, then the two programs: written to the new folder DIR
+#   flows/build.sh DIR        tests, then the four programs: written to the new folder DIR
 #
-# As the admin, not root (rootless podman), from the admin's own clone: the kernel part sees
-# every connection of the machine, so what it is built from must not be writable by the
-# desktop user. Nothing is mounted: the container gets HEAD's flows/ as a tar on stdin and
+# As the admin, not root (rootless podman), from the admin's own clone: the kernel parts see
+# every connection and program start of the machine, so what they are built from must not be
+# writable by the desktop user. Nothing is mounted: the container gets HEAD's flows/ as a tar on stdin and
 # gives the programs as one on stdout. No network, no capability, its root read only, thrown
 # away after. The crates' sources are in flows/vendor, their sha256 in Cargo.lock; the kernel
-# part uses none.
-# Then: sudo ./install.sh --flows DIR
+# parts use none.
+# Then: sudo ./install.sh --flows DIR, sudo ./install.sh --starts DIR
 #
 set -euo pipefail
 
 FEDORA=44
 BASE=registry.fedoraproject.org/fedora:$FEDORA
 IMAGE=localhost/sectop-flows-build:$FEDORA
-PROGRAMS=(sectop-flows sectop-flows-load)
+PROGRAMS=(sectop-flows sectop-flows-load sectop-starts sectop-starts-load)
 
 die() { printf 'build: %s\n' "$*" >&2; exit 1; }
 [[ $EUID -ne 0 ]] || die "not as root: podman runs as your user"
@@ -38,9 +38,9 @@ EOF
   printf 'build: image %s ready\n' "$IMAGE"
 }
 
-# what a failed build leaves: the two programs and the tar, then the empty folder
+# what a failed build leaves: the programs and the tar, then the empty folder
 drop() {   # $1 = folder
-  rm -f "$1/programs.tar" "$1/sectop-flows" "$1/sectop-flows-load"
+  rm -f "$1/programs.tar" "${PROGRAMS[@]/#/$1/}"
   rmdir "$1" 2>/dev/null || true
 }
 
@@ -58,7 +58,8 @@ build() {   # $1 = folder to make
       --cap-drop=all --security-opt=no-new-privileges --read-only --pids-limit=512 \
       --tmpfs /build:rw,exec,nosuid,nodev,size=2g,mode=1777 --tmpfs /tmp:rw,exec,nosuid,nodev,mode=1777 \
       --env HOME=/tmp --env CARGO_HOME=/tmp/cargo --workdir /build "$IMAGE" \
-      sh -euc 'tar -x; ./all.sh >&2; exec tar -cf - -C out sectop-flows sectop-flows-load' \
+      sh -euc 'tar -x; ./all.sh >&2; exec tar -cf - -C out "$@"' \
+      sh "${PROGRAMS[@]}" \
       > "$out/programs.tar"; then
     drop "$out"
     die "failed (lines above): no program written"
@@ -76,7 +77,7 @@ build() {   # $1 = folder to make
     chmod 0755 "$out/$p"
     printf 'build: %s  %s bytes\nbuild: sha256 %s\n' "$out/$p" "$(stat -c %s "$out/$p")" "$(sha256sum < "$out/$p" | cut -c1-64)" >&2
   done
-  printf 'build: next: sudo ./install.sh --flows %q\n' "$out" >&2
+  printf 'build: next: sudo ./install.sh --flows %q\nbuild:   or: sudo ./install.sh --starts %q\n' "$out" "$out" >&2
 }
 
 case ${1:-} in

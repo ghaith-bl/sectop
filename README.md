@@ -64,6 +64,9 @@ on the accepted list ([docs/modules/ports.md](docs/modules/ports.md)).
   `sectop-flows` (optional, docs/flows.md: reads what a small program in the kernel saw of
   every connection; user sectop-flows, no capability; its loader has three for a second per
   boot),
+  `sectop-starts` (optional, docs/starts.md: sums up which programs and libraries start from
+  places a user can write to; user sectop-starts, no capability, no network; its loader has
+  two for a second per boot),
   `sectop-whois@` (dynamic user, network only, one RDAP lookup per connection),
   `sectop-user@<desktop user>` (no capabilities, no network, group sectop-feed only:
   names the processes in GNOME Shell's shared cgroup, display only),
@@ -240,7 +243,8 @@ sectop-whois.socket (RDAP), sectop-user@ (desktop user helper), sectop-home@ (ho
 watch), sectop-ids.service (Suricata's alerts, only with Suricata), sectop-lanwatch.service
 (LAN broadcasts, CAP_NET_RAW only), sectop-system.service (start places outside the homes,
 CAP_DAC_READ_SEARCH only), UI as the sudo user. Optional: sectop-flows.service (every
-connection with its program, from the kernel: docs/flows.md).
+connection with its program, from the kernel: docs/flows.md), sectop-starts.service (programs
+started from writable places: docs/starts.md).
 See docs/install.md.
 
 ## Run

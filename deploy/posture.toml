@@ -426,6 +426,14 @@ why = "no program starts from /dev/shm"
 path = "/dev/shm"
 want = ["nosuid", "nodev", "noexec"]
 
+# optional part (docs/starts.md): notes programs that start from places a user can write to
+[[check]]
+id = "starts-watch"
+kind = "units"
+sev = "warn"
+why = "start watch running (sudo ./install.sh --starts, docs/starts.md)"
+units = { "sectop-starts-load.service" = "active", "sectop-starts.service" = "active" }
+
 [[check]]
 id = "sysctl-ipv4"
 kind = "sysctl"

@@ -13,6 +13,7 @@
 #![allow(internal_features, reason = "atomic_xadd: the BPF target has no core::sync::atomic adds")]
 
 pub mod abi;
+#[allow(dead_code, reason = "shared with starts.rs")]
 mod bpf;
 
 use abi::{BIND, CONNECT, Config, Event, LISTEN, PINS, RENAME, SEND, Tamper, UMOUNT, UNLINK};

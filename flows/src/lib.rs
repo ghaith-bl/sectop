@@ -8,6 +8,7 @@ pub mod event;
 pub mod mounts;
 pub mod report;
 pub mod selftest;
+pub mod starts;
 pub mod sys;
 
 /// The BPF file system, mounted by systemd at boot.

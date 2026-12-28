@@ -130,8 +130,8 @@ jobs:
           tar -xf /tmp/deny.tar.gz -C /tmp/deny --strip-components=1
           /tmp/deny/cargo-deny check
 
-  # the network watch in Rust (flows/): kernel part, loader, reader. The runner's kernel does
-  # not load it here: that is tried on a Fedora machine (docs/flows.md, Tests)
+  # the network watch and the start watch in Rust (flows/): kernel part, loader, reader. The
+  # runner's kernel does not load them here: that is tried on a Fedora machine
   flows:
     name: flows (Rust)
     runs-on: ubuntu-24.04
@@ -158,10 +158,10 @@ jobs:
 
       - name: style and lints
         run: |
-          rustfmt --check --edition 2024 src/lib.rs src/bin/*.rs kernel/src/lib.rs
+          rustfmt --check --edition 2024 src/lib.rs src/bin/*.rs kernel/src/lib.rs kernel/src/starts.rs
           kernel/make.sh /tmp/kernel clippy
           kernel/make.sh /tmp/kernel
-          SECTOP_KERNEL=/tmp/kernel/kernel.o cargo clippy --locked --offline --all-targets -- -D warnings
+          SECTOP_KERNEL=/tmp/kernel/kernel.o SECTOP_STARTS=/tmp/kernel/starts.o cargo clippy --locked --offline --all-targets -- -D warnings
 
       # same steps, same folder as flows/build.sh: with the same packages the same bytes
       - name: tests, programs as flows/build.sh builds them (sha256)

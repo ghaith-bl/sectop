@@ -13,6 +13,8 @@ const SO_NETNS_COOKIE: libc::c_int = 71;
 
 // SAFETY: repr(C), only u64 fields, no padding, every bit pattern is a value
 unsafe impl aya::Pod for Config {}
+// SAFETY: as above
+unsafe impl aya::Pod for crate::starts::abi::Config {}
 
 /// From now on nobody can write to this map with a system call, until it is gone.
 ///

@@ -171,3 +171,29 @@ pub unsafe fn count(counter: *mut u64) -> u64 {
     // SAFETY: the caller's promise
     unsafe { atomic_xadd::<u64, u64, { AtomicOrdering::SeqCst }>(counter, 1) }
 }
+
+/// The text at `address` (kernel memory) into `out`, cut to its size, with a zero at the end.
+///
+/// # Safety
+/// `out` is `N` writable bytes.
+#[inline(always)]
+#[allow(clippy::cast_possible_truncation, reason = "a size of a few bytes")]
+pub unsafe fn text<const N: usize>(out: *mut [u8; N], address: u64) {
+    let f = helper!(115, fn(*mut [u8; N], u32, u64) -> i64);
+    // SAFETY: the caller's promise; the kernel checks the address
+    unsafe { f(out, N as u32, address) };
+}
+
+/// Zeros over a whole `T`, eight bytes at a time: BPF has no memset.
+///
+/// # Safety
+/// `out` is a writable `T`, its size and alignment a multiple of eight.
+#[inline(always)]
+pub unsafe fn zero<T>(out: *mut T) {
+    let mut n = 0;
+    while n < size_of::<T>() / 8 {
+        // SAFETY: inside T. Volatile: no loop that the compiler takes for a memset
+        unsafe { out.cast::<u64>().add(n).write_volatile(0) };
+        n += 1;
+    }
+}

@@ -15,6 +15,14 @@ path = "src/bin/load.rs"
 name = "sectop-flows"
 path = "src/bin/read.rs"
 
+[[bin]]
+name = "sectop-starts-load"
+path = "src/bin/starts_load.rs"
+
+[[bin]]
+name = "sectop-starts"
+path = "src/bin/starts_read.rs"
+
 [dependencies]
 aya = { version = "=0.16.0", default-features = false }
 libc = "=0.2.192"

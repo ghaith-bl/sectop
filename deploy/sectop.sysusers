@@ -14,6 +14,9 @@
 # /run/sectop-system/ for the collector.
 # sectop-flows: the network watch (docs/flows.md, only when it is installed): the loader has
 # its capabilities for a second per boot, the reader none; writes /run/sectop-flows/.
+# sectop-starts: the start watch (docs/starts.md, only when it is installed): its loader has two
+# capabilities for a second per boot, the reader none; writes /var/lib/sectop-starts/. In no
+# other group: which programs ran is for root only.
 g sectop      -
 g sectop-feed -
 u sectop      -:sectop  "sectop collector"  -  -
@@ -23,3 +26,4 @@ u sectop-ids  -:sectop-feed "sectop ids summary" - -
 u sectop-system -:sectop-feed "sectop system watch" - -
 u sectop-lanwatch -:sectop-feed "sectop lan listener" - -
 u sectop-flows -:sectop-feed "sectop network watch" - -
+u sectop-starts - "sectop start watch" - -

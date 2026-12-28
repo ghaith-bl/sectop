@@ -55,11 +55,11 @@ fn plain(bytes: &[u8]) -> impl Iterator<Item = char> {
 }
 
 /// A cgroup's name can hold systemd's `\x2d`: kept, as JSON writes it.
-fn path(bytes: &[u8]) -> String {
+pub(crate) fn path(bytes: &[u8]) -> String {
     plain(bytes).flat_map(|c| if c == '\\' { vec!['\\', '\\'] } else { vec![c] }).collect()
 }
 
-fn comm(bytes: &[u8]) -> String {
+pub(crate) fn comm(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
     plain(bytes.get(..end).unwrap_or_default()).map(|c| if c == '\\' { '?' } else { c }).collect()
 }
@@ -236,16 +236,24 @@ fn lines<'a>(out: &mut String, head: &str, entries: impl Iterator<Item = &'a Str
 /// # Errors
 /// The file cannot be written; the old report stays.
 pub fn write(dir: &Path, text: &str) -> io::Result<()> {
-    let tmp = dir.join(".flows.json.tmp");
+    write_as(dir, FILE, MODE, text)
+}
+
+/// `write` for any file name and mode.
+///
+/// # Errors
+/// As `write`.
+pub fn write_as(dir: &Path, name: &str, mode: u32, text: &str) -> io::Result<()> {
+    let tmp = dir.join(format!(".{name}.tmp"));
     match fs::remove_file(&tmp) {
         Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
         _ => {}
     }
-    let mut f = OpenOptions::new().write(true).create_new(true).mode(MODE).open(&tmp)?;
-    f.set_permissions(Permissions::from_mode(MODE))?;
+    let mut f = OpenOptions::new().write(true).create_new(true).mode(mode).open(&tmp)?;
+    f.set_permissions(Permissions::from_mode(mode))?;
     f.write_all(text.as_bytes())?;
     drop(f);
-    fs::rename(&tmp, dir.join(FILE))
+    fs::rename(&tmp, dir.join(name))
 }
 
 #[cfg(test)]
