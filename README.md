@@ -51,7 +51,7 @@ on the accepted list ([docs/modules/ports.md](docs/modules/ports.md)).
 
 ## Security model
 
-- Eight services (seven without Suricata), none as root: `sectop-net` (CAP_NET_ADMIN only, no network: `nft`,
+- Eight services (seven without Suricata, one more with the network watch), none as root: `sectop-net` (CAP_NET_ADMIN only, no network: `nft`,
   `wg`), `sectop` collector (group systemd-journal; no capabilities, no network),
   `sectop-ids` (only with Suricata: user sectop-ids, group suricata, reads eve.json read
   only, counts the alerts and DHCP answers for the collector; no capabilities, no network),
@@ -61,6 +61,9 @@ on the accepted list ([docs/modules/ports.md](docs/modules/ports.md)).
   `sectop-system` (user sectop-system, CAP_DAC_READ_SEARCH only, no network: type, mode,
   owner and sha256 of the files outside the homes that make a program run by itself,
   never content; writes to /run only; optional Rust version in `watch/`, docs/install.md),
+  `sectop-flows` (optional, docs/flows.md: reads what a small program in the kernel saw of
+  every connection; user sectop-flows, no capability; its loader has three for a second per
+  boot),
   `sectop-whois@` (dynamic user, network only, one RDAP lookup per connection),
   `sectop-user@<desktop user>` (no capabilities, no network, group sectop-feed only:
   names the processes in GNOME Shell's shared cgroup, display only),
@@ -236,7 +239,8 @@ Parts: sectop-net.service (nft / wg, CAP_NET_ADMIN only), sectop.service (collec
 sectop-whois.socket (RDAP), sectop-user@ (desktop user helper), sectop-home@ (home
 watch), sectop-ids.service (Suricata's alerts, only with Suricata), sectop-lanwatch.service
 (LAN broadcasts, CAP_NET_RAW only), sectop-system.service (start places outside the homes,
-CAP_DAC_READ_SEARCH only), UI as the sudo user.
+CAP_DAC_READ_SEARCH only), UI as the sudo user. Optional: sectop-flows.service (every
+connection with its program, from the kernel: docs/flows.md).
 See docs/install.md.
 
 ## Run

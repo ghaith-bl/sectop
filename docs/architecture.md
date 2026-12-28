@@ -631,6 +631,9 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
                          -> /run/sectop-lanwatch/devices.json
     sectop-system        user sectop-system, group sectop-feed, CAP_DAC_READ_SEARCH only,
                          no network, homes hidden -> /run/sectop-system/report.json
+    sectop-flows         (optional) user sectop-flows, group sectop-feed, no capability; reads
+                         the kernel part that sectop-flows-load put there at boot
+                         (docs/flows.md) -> /run/sectop-flows/flows.json
     sectop (UI)          admin user, no sudo, group sectop: reads /run/sectop/state.json
 
 - Collector = system service started by systemd, not from my login. loginuid stays

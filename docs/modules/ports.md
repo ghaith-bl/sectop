@@ -13,6 +13,11 @@ side with the flows that closed before ss ran.
 - hostfw's log lines of allowed new flows (`HFW-OUT-NEW`, `HFW-OUT-ROUTER-ADMIN`,
   `HFW-OUT-LAN-ALLOW`, `HFW-OUT-LAN-SCAN`, `HFW-FWD-VM-NEW`) from core's journal follower.
   Blocked lines are not here (firewall screen).
+- The kernel part (optional, docs/flows.md): every connect, first datagram, bind and listen
+  with its program. It names what ss came too late for, says which program it was in a
+  terminal or a login session (`vte-spawn/curl`, `session/dnf5`), and shows ports that were
+  open between two reads. Names of program files: the OS image, else the audit log's records
+  of program starts. A line or a socket that has no event yet waits up to 4 s for it.
 - `/proc/sys/net/ipv4/ip_local_port_range`: from which port the kernel picks by itself.
 
 ## in box
@@ -31,7 +36,10 @@ TCP listeners and unconnected UDP sockets. One row per protocol + port + open to
   at every start (VPN tunnel, dnsmasq queries). A UDP client waiting for one answer looks
   the same as a server, so it shows after 10 s, and is never red. TCP open to the network
   keeps its number: that is a server.
-- Detail: sockets, connections accepted now, unit, first / last seen, what to run.
+- Opened and closed again between two reads: `NEW closed` too (with the kernel part; not for
+  ports the kernel picked).
+- Detail: sockets, connections accepted now, program file, unit, first / last seen, what to
+  run.
 
 ## out box
 
@@ -44,11 +52,13 @@ One row per program + user + remote port. Remote UDP ports from 1024 up are one 
 | open | sockets now |
 | flows | allowed new flows logged since sectop started |
 
+- Detail: the last 100 servers, newest first, and the program file.
 - Left out: sockets to loopback, connections accepted by a listener (in box, `connected`),
   packets with no socket owner (the kernel's own).
-- Name of a line without a socket: the socket up to 30 s before, else the only program
+- Name of a line without a socket: the socket up to 30 s before, else the kernel part's event
+  (same protocol, server, port and user, the last one before the line), else the only program
   running as its uid (detail: guess), else `?`.
-- `?` = the flow was over before ss could read its socket. journald tells its readers about
+- Without the kernel part, `?` = the flow was over before ss could read its socket. journald tells its readers about
   new lines at most every 250 ms (v259, journald-manager.c POST_CHANGE_TIMER_INTERVAL_USEC),
   so `peek` comes up to about 0.3 s after the packet. Host 2026-12-23, flows named of 5: UDP
   open 1 s 5, 0.3 s 1, 0.1 s 0; TCP open 0.1 s after the connect 5, closed at once 0. In
@@ -64,6 +74,7 @@ One row per program + user + remote port. Remote UDP ports from 1024 up are one 
 | NEW port on loopback, NEW `random` | warn |
 | program on a NEW remote port | warn |
 | list not usable, ss failed | warn, nothing judged from it |
+| kernel part silent, a hook dead, events lost, somebody touched it | crit (docs/flows.md, Alerts) |
 
 Alerts are held 10 min. Basis: CIS Controls v8.1 4.8 (unneeded services) and 13.6
 (network flow collection), ATT&CK T1571 (non-standard port), T1205. The colours are my own
@@ -98,8 +109,8 @@ The user is part of a line: any user can name a unit of its own `systemd-resolve
 - The host's network namespace only. Sockets inside other ones (sandboxes, containers with
   their own network, VMs) are not in ss; a VM's allowed flows show from the log.
 - tcp and udp only: no ICMP, no raw or packet sockets.
-- A command in a terminal shows as `vte-spawn`: ss -p would need CAP_SYS_PTRACE.
-- A listener that opened and closed between two reads (5 s) is not seen.
+- Without the kernel part: a command in a terminal shows as `vte-spawn` (ss -p would need
+  CAP_SYS_PTRACE), and a listener that opened and closed between two reads (5 s) is not seen.
 - One program name covers everything in its unit: an accepted browser line is quiet for
   whatever runs inside that unit.
 - Outgoing rows start empty at every start of sectop (max 400 lines, the expected idle

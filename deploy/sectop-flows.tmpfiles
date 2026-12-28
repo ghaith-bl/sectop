@@ -1,0 +1,3 @@
+# the folder of the network watch's pins (docs/flows.md), made at every boot before its loader
+# runs. install.sh --flows installs this as /etc/tmpfiles.d/sectop-flows.conf
+d /sys/fs/bpf/sectop 0700 sectop-flows sectop-feed -

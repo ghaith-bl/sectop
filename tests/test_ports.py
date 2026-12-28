@@ -1,5 +1,6 @@
 import collections
 import io
+import json
 import os
 import tempfile
 import types
@@ -8,7 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 import modules.ports as ports
-from core import alerts, registry, statefile, userd
+from core import alerts, flowd, registry, statefile, userd
 from core import ports as known
 from core.module import Context, check_module, validate
 from core.run import Result
@@ -26,9 +27,32 @@ TUNNEL = ("udp UNCONN 0 0 0.0.0.0:51820 0.0.0.0:* ino:11 sk:2 "
 USERS = {0: "root", 990: "systemd-resolve", 994: "chrony", 1000: "alice"}
 
 
+def me(_name):
+    return types.SimpleNamespace(pw_uid=os.getuid())
+
+
 def sock(local, peer="0.0.0.0:*", state="LISTEN", proto="tcp", uid=1000, cg=TERM, ino=77):
     u = f"uid:{uid} " if uid else ""            # ss leaves uid 0 out
     return f"{proto} {state} 0 128 {local} {peer} {u}ino:{ino} sk:9 cgroup:{cg} <->"
+
+
+CURL, SSH = (501, 0, 40), (502, 0, 40)
+
+
+def event(seq, dst="203.0.113.10", port=443, file=CURL, uid=1000, cookie="a1", kind=1,
+          proto=6, cg=TERM, ts=T0, host=1, comm="x"):
+    return [seq, ts, kind, proto, dst, port, 0, host, uid, 42, cookie, cg, *file, comm]
+
+
+def starts(*named):
+    """Audit records of program starts: (path, file)."""
+    return [{"_TRANSPORT": "audit", "_AUDIT_TYPE": "1302", "_AUDIT_ID": str(i),
+             "__REALTIME_TIMESTAMP": "1", "__CURSOR": f"p{i}",
+             "MESSAGE": f'PATH item=0 name="{p}" inode={f[0]} dev={f[1]:02x}:{f[2]:02x} '
+                        "nametype=NORMAL"} for i, (p, f) in enumerate(named)]
+
+
+NAMED = starts(("/opt/curl", CURL), ("/opt/ssh", SSH))
 
 
 def line(msg, ts=T0):
@@ -62,12 +86,26 @@ class Rig:
                               cgroup_root=os.path.join(self.dir, "cg"),
                               proc_root=os.path.join(self.dir, "proc"),
                               getpw=lambda u: types.SimpleNamespace(pw_name=self.pw[u]),
-                              stamp=lambda ts: f"T{ts:.0f}")
+                              stamp=lambda ts: f"T{ts:.0f}",
+                              flows=flowd.Reader(self.dir, os.path.join(self.dir, "flows"),
+                                                 wall=lambda: self.now, getpw=me),
+                              files=flowd.Files((os.path.join(self.dir, "bin"),)))
 
     def run(self, argv, timeout):
         assert os.path.isabs(argv[0]) and argv[1:] == ["-tunaeH", "--cgroup"], argv
         assert timeout < ports.INTERVAL
         return self.res
+
+    def kernel(self, *flows, **more):
+        """The kernel part is installed and reports these events."""
+        open(os.path.join(self.dir, "flows"), "w").close()
+        path = os.path.join(self.dir, flowd.FILE)
+        d = {"v": 1, "ts": self.now + 2, "load": 3,
+             "next": max([f[0] for f in flows], default=0) + 1, "lost": 0, "open": 0,
+             "early": 0, "guard": False, "alive": self.now + 2, "dead": [], "tamper": [], "flows": list(flows), **more}
+        with open(path, "w") as f:
+            json.dump(d, f)
+        os.chmod(path, 0o640)
 
     def ss(self, *lines):
         self.res = Result(0, "\n".join(lines) + "\n", "")
@@ -397,6 +435,137 @@ class Outbound(unittest.TestCase):
         self.assertEqual(len(r.st.outs), ports.MAX_OUT)
         self.assertEqual((len(s["panels"][1]["rows"]), len(s["checks"])), (200, 50))
         self.assertIn("499 more lines not shown", s["panels"][1]["title"])
+
+
+class KernelPart(unittest.TestCase):
+    def test_flow_that_was_over_gets_its_program(self):
+        r = Rig(self)
+        r.accept()
+        r.kernel(event(1), event(2, port=80, uid=0, cg="/system.slice/rpm-ostreed.service"),
+                 event(3, port=22, cg="/", file=SSH))
+        s = r.collect(*NAMED, flow(), flow(dpt=80, uid="0"), flow(dpt=22))
+        self.assertEqual(set(rows(s, "out")), {
+            "out tcp 443 - vte-spawn//opt/curl alice", "out tcp 80 - rpm-ostreed root",
+            "out tcp 22 - no-unit//opt/ssh alice"})
+        r1 = rows(s, "out")["out tcp 443 - vte-spawn//opt/curl alice"]
+        self.assertIn({"k": "program file", "v": "/opt/curl (not a file of the OS image)"},
+                      r1["detail"])
+        title = next(p["title"] for p in s["panels"] if p["id"] == "out")
+        self.assertIn("kernel part on, guard only notes", title)
+
+    def test_terminal_socket_is_split_by_program(self):
+        r = Rig(self)
+        r.accept("out tcp 443 - vte-spawn alice")
+        ck = [sock(f"10.2.0.2:{n}", "203.0.113.10:443", "ESTAB").replace("sk:9", f"sk:{c}")
+              for n, c in ((4, "a1"), (5, "a2"))]
+        r.ss(*ck)
+        r.kernel(event(1), event(2, file=SSH, cookie="a2"))
+        s = r.collect(*NAMED)
+        self.assertEqual({k: v[5] for k, v in cells(s, "out").items()}, {
+            "out tcp 443 - vte-spawn//opt/curl alice": "1",
+            "out tcp 443 - vte-spawn//opt/ssh alice": "1"})
+        # its log line comes later: the same row
+        s = r.collect(flow(spt=4))
+        self.assertEqual(cells(s, "out")["out tcp 443 - vte-spawn//opt/curl alice"][6], "1")
+
+    def test_name_that_comes_a_little_later_makes_no_second_row(self):
+        r = Rig(self)
+        r.accept()
+        r.kernel()
+        r.ss(sock("10.2.0.2:4", "203.0.113.10:443", "ESTAB").replace("sk:9", "sk:a1"))
+        s = r.collect(flow(spt=4), flow(dpt=80))
+        self.assertEqual((rows(s, "out"), s["checks"]), ({}, []))
+        r.kernel(event(1), event(2, port=80, cookie="a2"))
+        s = r.collect(*NAMED)
+        self.assertEqual(set(rows(s, "out")), {"out tcp 443 - vte-spawn//opt/curl alice",
+                                               "out tcp 80 - vte-spawn//opt/curl alice"})
+
+    def test_no_event_at_all_is_shown_after_the_wait(self):
+        r = Rig(self)
+        r.kernel()
+        r.ss(sock("10.2.0.2:4", "203.0.113.10:443", "ESTAB").replace("sk:9", "sk:a1"))
+        self.assertEqual(rows(r.collect(flow(dpt=80, uid="0")), "out"), {})
+        r.kernel()
+        s = r.collect(sec=5)
+        self.assertEqual(set(rows(s, "out")), {"out tcp 443 - vte-spawn alice",
+                                               "out tcp 80 - ? root"})
+        self.assertTrue(any("no event for it" in d["v"]
+                            for d in rows(s, "out")["out tcp 80 - ? root"]["detail"]))
+
+    def test_two_programs_to_one_server_each_get_a_line(self):
+        r = Rig(self)
+        r.kernel(event(1), event(2, file=SSH, cookie="a2", ts=T0 + 0.1))
+        s = r.collect(*NAMED, flow(ts=T0 + 0.3), flow(ts=T0 + 0.3, spt=40001))
+        self.assertEqual({k: v[6] for k, v in cells(s, "out").items()}, {
+            "out tcp 443 - vte-spawn//opt/curl alice": "1",
+            "out tcp 443 - vte-spawn//opt/ssh alice": "1"})
+
+    def test_event_after_the_line_too_old_or_of_another_place_does_not_name_it(self):
+        r = Rig(self)
+        r.kernel(event(1, ts=T0 + 3), event(2, ts=T0 - 11), event(3, host=0),
+                 event(4, dst="203.0.113.11"))
+        r.collect(*NAMED, flow())
+        r.kernel()
+        self.assertEqual(set(rows(r.collect(sec=5), "out")), {"out tcp 443 - ? alice"})
+
+    def test_gnome_shell_and_its_strays(self):
+        r = Rig(self)
+        gs, app = (601, 0, 40), (602, 0, 40)
+        r.kernel(event(1, cg=SHELL, file=gs, comm="pool-1"),
+                 event(2, cg=SHELL, file=app, comm="myapp", port=80, cookie="a2"))
+        s = r.collect(*starts(("/opt/gnome-shell", gs), ("/opt/myapp", app)), flow(),
+                      flow(dpt=80))
+        self.assertIn("out tcp 80 - org.gnome.Shell/myapp alice", rows(s, "out"))
+
+    def test_port_open_between_two_reads(self):
+        r = Rig(self)
+        r.accept("in tcp 7000 any vte-spawn//opt/ssh alice")
+        r.kernel(event(1, "0.0.0.0", 8080, kind=3), event(2, "0.0.0.0", 8080, kind=4, uid=0,
+                                                          cg="/", file=(0, 0, 0)),
+                 event(3, "::", 7000, SSH, kind=3, cookie="a2"),
+                 event(4, "::", 7000, kind=4, cookie="a2"),
+                 event(5, "127.0.0.1", 45000, kind=3, cookie="a3"),
+                 event(6, "127.0.0.1", 45000, kind=4, cookie="a3"),
+                 event(7, "0.0.0.0", 500, kind=3, proto=17, cookie="a4"),
+                 event(8, "0.0.0.0", 40000, kind=3, proto=17, cookie="a5"),
+                 event(9, "0.0.0.0", 9999, kind=3, cookie="a6"),        # bind, no listen
+                 event(10, "0.0.0.0", 6666, kind=4, cookie="a7"))       # no bind event
+        s = r.collect(*NAMED)
+        self.assertEqual({k: (v["cells"][6], v["sev"]) for k, v in rows(s, "in").items()}, {
+            "in tcp 8080 any vte-spawn//opt/curl alice": ("NEW closed", "crit"),
+            "in udp 500 any vte-spawn//opt/curl alice": ("NEW closed", "crit"),
+            "in tcp 6666 any ? ?": ("NEW closed", "crit")})
+        # still open: ss has it, one row
+        r.kernel(event(20, "0.0.0.0", 8081, kind=3, cookie="b1"),
+                 event(21, "0.0.0.0", 8081, kind=4, cookie="b1"))
+        r.ss(sock("0.0.0.0:8081").replace("sk:9", "sk:b1"))
+        s = r.collect()
+        self.assertEqual(rows(s, "in")["in tcp 8081 any vte-spawn//opt/curl alice"]["cells"][6],
+                         "NEW")
+
+    def test_watch_gone_or_losing_is_red(self):
+        r = Rig(self)
+        r.accept()
+        r.kernel(lost=4)
+        s = r.collect()
+        self.assertEqual([(c["key"], c["sev"]) for c in s["checks"]], [("flows_lost", "crit")])
+        os.unlink(os.path.join(r.dir, flowd.FILE))
+        for _ in range(3):
+            s = r.collect()
+        self.assertEqual([(c["key"], c["sev"]) for c in s["checks"]], [("flows_down", "crit")])
+        self.assertEqual(s["status"], "crit")
+        self.assertIn("kernel part DOWN", s["panels"][1]["title"])
+
+    def test_many_servers_are_kept(self):
+        r = Rig(self)
+        for i in range(12):
+            s = r.collect(*(flow(f"203.0.113.{10 * i + j}", uid="0", spt=1000 + j)
+                            for j in range(10)))
+        (row,) = rows(s, "out").values()
+        servers = [d["v"] for d in row["detail"] if d["k"] in ("to", "before")]
+        self.assertEqual(len(servers), 10)
+        self.assertEqual(sum(len(v.split(", ")) for v in servers), 100)
+        self.assertTrue(servers[0].startswith("203.0.113.119, "))
 
 
 class Problems(unittest.TestCase):

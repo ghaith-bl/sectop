@@ -5,13 +5,16 @@
 - out: programs and the remote ports they use: open sockets now + allowed new flows from
   hostfw's log lines (HFW-OUT-NEW ...), so a flow that closed before ss ran shows too.
   peek(): a line with an unknown socket is looked up at once, not at the next collect.
+- names: the socket's systemd unit (ss). The kernel part (core/flowd.py, docs/flows.md, if
+  installed) names what ss came too late for, and which program it was in a terminal or a
+  login session; ports that were open between two collects come from it too.
 
 expected / NEW: against the list the admin accepted (core/ports.py). NEW and open to the
 network = red; NEW on loopback, on a port the kernel picked, or a program on a new remote
 port = yellow. No list yet: nothing is judged ("not set").
 
 Sources: `ss -tunaeH --cgroup` per collect and peek, no privilege; the journal follower;
-/proc for user names and the uid guess. The host's network namespace only.
+/run/sectop-flows/flows.json; /proc for user names and the uid guess. The host's network namespace only.
 """
 
 import collections
@@ -21,7 +24,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from core import dynuser, netd, userd
+from core import dynuser, flowd, netd, userd
 from core import ports as known
 from core import proc as procmod
 from core.config import ConfigError
@@ -32,7 +35,9 @@ from modules.firewall.shared import name_shared
 
 NAME = "ports"
 INTERVAL = 5.0             # peek() names a flow that is over before the next collect
-JOURNAL = {"groups": [["_TRANSPORT=kernel"]], "fields": ["MESSAGE"]}
+JOURNAL = {"groups": [["_TRANSPORT=kernel"], flowd.JOURNAL_GROUP],
+           "fields": flowd.JOURNAL_FIELDS}
+BACKLOG = True             # program starts from before sectop: names of what runs already
 TIMEOUT = 1.0
 PEEK_TIMEOUT = 0.5
 RANGE_FILE = "/proc/sys/net/ipv4/ip_local_port_range"
@@ -46,8 +51,15 @@ MAX_SOCK = 4096
 MAX_OUT = 400
 MAX_CHECKS = 50
 MAX_LIST = 10
+MAX_PEERS = 100            # out: servers kept per row, MAX_LIST a line in the detail
 MAX_VIA = 200
 ACCEPT = "sudo ./install.sh --ports-accept (the admin's sectop clone)"
+WAIT = 4.0                 # a line or a socket without a name waits for its event: the report
+                           # is up to 0.2 s behind the kernel, a restart takes a second
+TCP_BEFORE, UDP_BEFORE = 10.0, 120.0    # the event is at most this old at its log line
+MAX_COOKIES = 20000
+MAX_EVENTS = 20000
+FLOW_SEV = {"flows_early": "warn"}      # the other problems of the kernel part: crit
 GUEST = "/machine.slice/"             # cgroup of a VM's forwarded lines (no socket here)
 ALLOWED = ("out_new", "out_router_admin", "out_lan_allow", "out_lan_scan", "fwd_vm_new")
 LOGIN_UIDS = range(1000, 60514)       # people: login.defs + systemd-homed (systemd UIDS-GIDS)
@@ -69,6 +81,7 @@ class Sock:
     cgroup: str
     ino: int
     procs: tuple = ()
+    cookie: str = ""                    # the kernel's number of the socket, never used again
 
 
 @dataclass
@@ -87,6 +100,7 @@ class Port:
     peers: collections.deque = field(default_factory=lambda: collections.deque(maxlen=MAX_LIST))
     nums: collections.deque = field(default_factory=lambda: collections.deque(maxlen=MAX_LIST))
     via: collections.deque = field(default_factory=lambda: collections.deque(maxlen=3))
+    files: collections.deque = field(default_factory=lambda: collections.deque(maxlen=5))
     guess: bool = False                 # out: no socket ever named it, only the uid did
 
     @property
@@ -111,7 +125,7 @@ def parse(text: str) -> list:
         name = procmod.program(cg) if cg else None
         out.append(Sock(f[0], f[1], f[4], f[5], uid if uid.isdigit() else "0", cg,
                         int(ino) if ino.isdigit() and len(ino) < 20 else 0,
-                        (name,) if name else ()))
+                        (name,) if name else (), extra.get("sk", "")))
     return out
 
 
@@ -139,7 +153,7 @@ class State:
     def __init__(self, tunnel=netd.DEFAULT_TUNNEL, run=_run, wall=time.time, users=None,
                  path=known.KNOWN, owner=0, range_file=RANGE_FILE,
                  cgroup_root=procmod.CGROUP_ROOT, proc_root="/proc", getpw=pwd.getpwuid,
-                 stamp=_stamp):
+                 stamp=_stamp, flows=None, files=None):
         self.tunnel, self.run, self.wall, self.stamp = tunnel, run, wall, stamp
         self.path, self.owner = path, owner
         self.range_file, self.getpw = range_file, getpw
@@ -155,6 +169,14 @@ class State:
         self.recent = {}                # (proto, local, peer) -> (program, cgroup, time);
                                         # peer None: an unconnected UDP socket
         self.via = {}                   # local address -> interface (from log lines)
+        # the kernel part's events
+        self.flows = flows if flows is not None else flowd.Reader()
+        self.files = files if files is not None else flowd.Files()
+        self.cookies = collections.OrderedDict()        # cookie -> its last Flow with a program
+        self.events = {}                # (proto, addr, port) -> [[Flow, used]]
+        self.opened = []                # listen, udp bind of this collect
+        self.unnamed = {}               # cookie -> since when it has no name
+        self.waiting = []               # [(log entry, since)]
         self.dropped = 0                # out lines pushed out (MAX_OUT)
 
 
@@ -212,6 +234,96 @@ def _low(st: State) -> int:
         return RANGE_DEFAULT
 
 
+# --- names from the kernel part -----------------------------------------------------------
+
+def _split(prog: str) -> bool:
+    """A name that says only where the program was started."""
+    return prog in ("?", "vte-spawn") or procmod.SESSION_RE.fullmatch(prog) is not None
+
+
+def _flow_name(st: State, f) -> tuple:
+    """Event -> (program, what is known about its file)."""
+    name, known_as = st.files.look(f.file)
+    base = procmod.program(f.cgroup)
+    if procmod.shared(f.cgroup):
+        own = procmod.own((name or f.comm)[:15])
+        return (base if own else f"{base}/{known.word(f.comm, 16)}"), known_as
+    if base is None or _split(base):
+        return f"{base or 'no-unit'}/{name or '?'}", known_as
+    return base, known_as
+
+
+def _by_cookie(st: State, name: str, cgroup: str, cookie: str) -> tuple:
+    """Socket -> (program, cgroup, its file or ""): the unit's name, for a terminal or a
+    session with the program."""
+    f = st.cookies.get(cookie)
+    if f is None:
+        return name, cgroup, ""
+    prog, known_as = _flow_name(st, f)
+    return (prog, f.cgroup, known_as) if _split(name) else (name, cgroup, known_as)
+
+
+def _take(st: State, now: float) -> None:
+    """New events of the kernel part. Only the host's network namespace is on this screen."""
+    st.opened = []
+    for f in st.flows.read():
+        if not f.host:
+            continue
+        if f.kind != flowd.LISTEN:
+            st.cookies.pop(f.cookie, None)
+            st.cookies[f.cookie] = f
+        if f.kind == flowd.LISTEN or f.kind == flowd.BIND and f.proto == "udp":
+            st.opened.append(f)
+        elif f.kind != flowd.BIND:
+            st.events.setdefault((f.proto, f.addr, f.port), []).append([f, False])
+    while len(st.cookies) > MAX_COOKIES:
+        st.cookies.popitem(last=False)
+    n = 0
+    for k, evs in list(st.events.items()):
+        keep = TCP_BEFORE if k[0] == "tcp" else UDP_BEFORE
+        evs[:] = [x for x in evs if now - x[0].ts <= keep + INTERVAL + WAIT]
+        n += len(evs)
+        if not evs:
+            del st.events[k]
+    while n > MAX_EVENTS:
+        n -= len(st.events.pop(next(iter(st.events))))
+
+
+def _event(st: State, e, proto: str, dst: tuple, uid: str):
+    """The connect or first datagram behind a log line: same protocol, server, port and user,
+    the last one before it that no other line has taken. None: there is none."""
+    try:
+        ip = ipaddress.ip_address(dst[0].strip("[]"))
+        key = (proto, str(getattr(ip, "ipv4_mapped", None) or ip), int(dst[1]))
+    except ValueError:
+        return None
+    before = TCP_BEFORE if proto == "tcp" else UDP_BEFORE
+    near = [x for x in st.events.get(key, ()) if -0.5 <= e.ts - x[0].ts <= before]
+    mine = [x for x in near if x[0].uid == int(uid)]
+    if not mine and len({_flow_name(st, x[0])[0] for x in near}) == 1:
+        mine = near                     # a socket made by one user, used by another
+    if not mine:
+        return None
+    hit = max(mine, key=lambda x: (not x[1], x[0].ts))
+    hit[1] = True
+    return hit[0]
+
+
+def _settle(st: State, socks: list, now: float) -> list:
+    """Name the sockets by their events. One that should have an event and has none yet is
+    left out for WAIT seconds: a name that changes would be a new line."""
+    out, unnamed = [], {}
+    for s in socks:
+        name = ",".join(s.procs) or "?"
+        if _split(name) and st.flows.up and s.cookie and s.cookie not in st.cookies:
+            since = unnamed[s.cookie] = st.unnamed.get(s.cookie, now)
+            if now - since < WAIT:
+                continue
+        out.append(s)
+    st.unnamed = unnamed
+    return out
+
+
 # --- collect ----------------------------------------------------------------------------
 
 def _touch(table: dict, key: str, now: float, uid: str, cgroup: str = "") -> Port:
@@ -228,6 +340,10 @@ def _push(seq, value) -> None:
     if value in seq:
         seq.remove(value)
     seq.append(value)
+
+
+def _name(st: State, s: Sock) -> tuple:
+    return _by_cookie(st, ",".join(s.procs) or "?", s.cgroup, s.cookie)
 
 
 def _listeners(st: State, socks: list, now: float) -> set:
@@ -250,14 +366,38 @@ def _listeners(st: State, socks: list, now: float) -> set:
         rnd = int(port) >= low and (s.proto == "udp" or sc == "loopback")
         if not rnd or s.proto == "tcp":
             served.add((s.proto, port))
+        prog, cg, known_as = _name(st, s)
         key = " ".join(("in", s.proto, known.RANDOM if rnd else port, sc,
-                        known.word(",".join(s.procs) or "?", 64), _user(st, s.uid)))
-        p = _touch(st.ins, key, now, s.uid, s.cgroup)
+                        known.word(prog, 64), _user(st, s.uid)))
+        p = _touch(st.ins, key, now, s.uid, cg)
         p.open += 1
+        if known_as:
+            _push(p.files, known_as)
         _push(p.nums, port)
         if s.local not in p.locals:
             p.locals.append(s.local)
     return served
+
+
+def _between(st: State, socks: list) -> None:
+    """Ports that were opened and closed again since the last collect: a closed row."""
+    low, there = _low(st), {s.cookie for s in socks}
+    for f in st.opened:
+        by = st.cookies.get(f.cookie)
+        if f.cookie in there or f.kind == flowd.BIND and (
+                f.port >= low or f.port == 0 or by is None or by.kind != flowd.BIND):
+            continue                      # still there; a client's socket
+        local = f"[{f.addr}]:{f.port}" if ":" in f.addr else f"{f.addr}:{f.port}"
+        sc = scope(local)
+        if sc is None or f.proto == "tcp" and sc == "loopback" and f.port >= low:
+            continue
+        prog, known_as = _flow_name(st, by) if by else ("?", "")
+        uid = str(by.uid) if by else "0"
+        p = _touch(st.ins, " ".join(("in", f.proto, str(f.port), sc, known.word(prog, 64),
+                                     _user(st, uid) if by else "?")), f.ts, uid,
+                   by.cgroup if by else "")
+        if known_as:
+            _push(p.files, known_as)
 
 
 def _out_port(proto: str, port: str) -> str:
@@ -265,10 +405,14 @@ def _out_port(proto: str, port: str) -> str:
 
 
 def _out(st: State, now: float, proto: str, port: str, prog: str, user: str, uid: str,
-         cgroup: str = "") -> Port:
+         cgroup: str = "", known_as: str = "") -> Port:
     key = " ".join(("out", proto, _out_port(proto, port), "-", known.word(prog, 64), user))
     p = _touch(st.outs, key, now, uid, cgroup)
+    if p.peers.maxlen != MAX_PEERS:
+        p.peers = collections.deque(maxlen=MAX_PEERS)
     _push(p.nums, port)
+    if known_as:
+        _push(p.files, known_as)
     return p
 
 
@@ -292,8 +436,8 @@ def _connected(st: State, socks: list, served: set, now: float) -> None:
         ip = getattr(ip, "ipv4_mapped", None) or ip
         if ip.is_loopback or ip.is_unspecified or ph == lh:
             continue                      # stays on this host
-        p = _out(st, now, s.proto, pp, ",".join(s.procs) or "?", _user(st, s.uid), s.uid,
-                 s.cgroup)
+        prog, cg, known_as = _name(st, s)
+        p = _out(st, now, s.proto, pp, prog, _user(st, s.uid), s.uid, cg, known_as)
         p.open += 1
         p.guess = False
         _push(p.peers, ph)
@@ -303,27 +447,35 @@ def _connected(st: State, socks: list, served: set, now: float) -> None:
 
 
 def _line_prog(st: State, e, proto: str, socks: dict, ports: dict) -> tuple:
-    """-> (program, cgroup, guess) of an outgoing log line: its socket (now or up to
-    SOCK_KEEP ago: collect or peek()), an unconnected UDP socket on its local port, else
-    the only program of its uid."""
+    """-> (program, cgroup, its file, guess) of an outgoing log line: its socket (now or up
+    to SOCK_KEEP ago: collect or peek()), the kernel part's event, an unconnected UDP socket
+    on its local port, else the only program of its uid."""
     src, dst = conns.split(journal.src(e)), conns.split(journal.dst(e))
+    uid, got = e.fields["UID"], None
     hit = socks.get((proto, src, dst)) or st.recent.get((proto, src, dst))
     if hit:
-        return hit[0], hit[1], False
+        got = _by_cookie(st, hit[0], hit[1], hit[-1])
+        if not _split(got[0]):
+            return (*got, False)
+    f = _event(st, e, proto, dst, uid)
+    if f is not None:
+        prog, known_as = _flow_name(st, f)
+        return prog, f.cgroup, known_as, False
+    if got and got[0] != "?":
+        return (*got, False)
     if proto == "udp":
-        names = {(n, cg) for h, n, cg in ports.get(src[1], ()) if h == src[0]
+        names = {(n, cg) for h, n, cg, _ck in ports.get(src[1], ()) if h == src[0]
                  or h in conns.WILDCARD}
         if len(names) == 1:
-            return (*next(iter(names)), False)
+            return (*next(iter(names)), "", False)
         hit = _recent_udp(st, src)
         if hit:
-            return hit[0], hit[1], False
-    uid = e.fields["UID"]
+            return hit[0], hit[1], "", False
     if dynuser.DYNAMIC_MIN <= int(uid) <= dynuser.DYNAMIC_MAX:
         user = _user(st, uid)
-        return ("?" if user == "dynamic" else user), "", False
+        return ("?" if user == "dynamic" else user), "", "", False
     name = _by_uid(st, uid)
-    return (name, "", True) if name else ("?", "", False)
+    return (name, "", "", True) if name else ("?", "", "", False)
 
 
 def _recent_udp(st: State, src: tuple) -> tuple | None:
@@ -336,21 +488,25 @@ def _recent_udp(st: State, src: tuple) -> tuple | None:
 
 
 def _remember(st: State, socks: list, now: float) -> tuple:
-    """Keep the sockets' names in st.recent. -> (connected: key -> (program, cgroup),
-    unconnected UDP: local port -> [(host, program, cgroup)])."""
+    """Keep the sockets' names in st.recent. -> (connected: key ->
+    (program, cgroup, cookie), unconnected UDP: local port -> [(host, program, cgroup,
+    cookie)])."""
     now_socks, udp = {}, collections.defaultdict(list)
     for s in socks:
         name = ",".join(s.procs)
-        if not name:
+        if not name and not (s.cookie and st.flows.active):
             continue
+        name = name or "?"
         if s.state == "UNCONN" and s.proto == "udp":
             h, port = conns.split(s.local)
-            udp[port].append((h, name, s.cgroup))
-            _keep(st, ("udp", (h, port), None), name, s.cgroup, now)
+            name, cg, _known_as = _by_cookie(st, name, s.cgroup, s.cookie)
+            if name != "?":
+                udp[port].append((h, name, cg, s.cookie))
+                _keep(st, ("udp", (h, port), None), name, cg, now, s.cookie)
         elif s.state != "LISTEN":
             key = (s.proto, conns.split(s.local), conns.split(s.peer))
-            now_socks[key] = (name, s.cgroup)
-            _keep(st, key, name, s.cgroup, now)
+            now_socks[key] = (name, s.cgroup, s.cookie)
+            _keep(st, key, name, s.cgroup, now, s.cookie)
     for k in [k for k, v in st.recent.items() if now - v[2] > SOCK_KEEP]:
         del st.recent[k]
     while len(st.recent) > MAX_SOCK:
@@ -358,9 +514,9 @@ def _remember(st: State, socks: list, now: float) -> tuple:
     return now_socks, udp
 
 
-def _keep(st: State, key: tuple, name: str, cgroup: str, now: float) -> None:
+def _keep(st: State, key: tuple, name: str, cgroup: str, now: float, cookie: str) -> None:
     st.recent.pop(key, None)
-    st.recent[key] = (name, cgroup, now)                  # newest at the end
+    st.recent[key] = (name, cgroup, now, cookie)                  # newest at the end
 
 
 def _socks(st: State, timeout: float) -> tuple:
@@ -398,7 +554,8 @@ def peek(st: State, journal_entries: tuple) -> bool:
 
 def _flows(st: State, entries: list, socks: list, now: float) -> None:
     now_socks, udp = _remember(st, socks, now)
-    for e in entries:
+    waiting, st.waiting = st.waiting, []
+    for e, since in waiting + [(e, now) for e in entries]:
         f = e.fields
         proto, port, uid = f.get("PROTO", "").lower(), f.get("DPT", ""), f.get("UID", "")
         if e.kind not in ALLOWED or proto not in ("tcp", "udp") or not port.isdigit():
@@ -406,9 +563,13 @@ def _flows(st: State, entries: list, socks: list, now: float) -> None:
         if e.dir == "fwd":
             p = _out(st, e.ts, proto, port, journal.vm_name(e), "-", "0", GUEST)
         elif uid.isdigit():
-            prog, cg, guess = _line_prog(st, e, proto, now_socks, udp)
+            prog, cg, known_as, guess = _line_prog(st, e, proto, now_socks, udp)
+            if st.flows.active and (guess or _split(prog)) and now - since < WAIT \
+                    and len(st.waiting) < MAX_EVENTS:
+                st.waiting.append((e, since))
+                continue
             rows = len(st.outs)
-            p = _out(st, e.ts, proto, port, prog, _user(st, uid), uid, cg)
+            p = _out(st, e.ts, proto, port, prog, _user(st, uid), uid, cg, known_as)
             p.guess = guess and (p.guess or len(st.outs) > rows)
             if f.get("SRC") and f.get("OUT"):
                 st.via.pop(f["SRC"], None)
@@ -502,7 +663,10 @@ def _detail(st: State, p: Port, state: str, sev: str) -> list:
                         "waits for answers looks the same as a server")
     else:
         add("ports", ", ".join(f"{proto}/{n}" for n in reversed(p.nums)))
-        add("to", ", ".join(reversed(p.peers)) or "-")
+        to = list(reversed(p.peers))
+        add("to", ", ".join(to[:MAX_LIST]) or "-")
+        for i in range(MAX_LIST, len(to), MAX_LIST):
+            add("before", ", ".join(to[i:i + MAX_LIST]))
     if p.cgroup == GUEST:
         add("inside", "a VM's own traffic: which program or user inside it is not visible "
                       "from this host; user = the account its process runs as here")
@@ -511,14 +675,18 @@ def _detail(st: State, p: Port, state: str, sev: str) -> list:
         + ("" if user == "-" else f" ({user}, uid {p.uid})"))
     if p.guess:
         add("name", "guess: the flow closed before ss ran; the only program of this user")
+    for f in reversed(p.files):
+        add("program file", f)
     if prog == "?":
         add("name", "not known: the socket was gone before sectop could read it (a very short "
-                    "flow), or it has no unit")
+                    "flow), or it has no unit" + ("; the kernel part has no event for it"
+                                                  if st.flows.active else ""))
         progs = {k: n for k, n in (_scan(st).get(p.uid) or {}).items() if k}
         if progs:
             add("could be", f"runs as {user} now: {procmod.label(progs)}")
     elif prog == "vte-spawn":
-        add("name", "a command in a terminal tab (its own name needs more rights)")
+        add("name", "a command in a terminal tab; which one is known for connections made "
+                    "since sectop started, with the kernel part (docs/flows.md)")
     elif p.cgroup and p.cgroup != GUEST:
         add("unit", p.cgroup.rsplit("/", 1)[-1] or "/")
     add("first seen", st.stamp(p.first) + " (since sectop started)")
@@ -581,9 +749,14 @@ def collect(st: State, ctx) -> dict:
     st.helper, st.helper_notes, st.shared, st.uid_scan = None, [], {}, None
     checks, notes = [], []
 
-    def problem(key, title, detail):
-        checks.append({"key": key, "sev": "warn", "title": title, "detail": detail[:300]})
+    def problem(key, title, detail, sev="warn", **more):
+        checks.append({"key": key, "sev": sev, "title": title, "detail": detail[:300], **more})
         notes.append(title)
+    st.files.feed(ctx.journal)
+    _take(st, now)                          # before ss: what has an event by then is named
+    for key, title, detail in st.flows.problems:
+        problem(key, title, detail, FLOW_SEV.get(key, "crit"), hold=HOLD,
+                check="docs/flows.md, Alerts; systemctl status sectop-flows")
     try:
         got = known.load(st.path, st.owner)
         accepted, bad = got if got is not None else (None, 0)
@@ -598,7 +771,9 @@ def collect(st: State, ctx) -> dict:
     res, socks = _socks(st, TIMEOUT)
     good = socks is not None
     if good:
-        _connected(st, socks, _listeners(st, socks, now), now)
+        named = _settle(st, socks, now)
+        _connected(st, named, _listeners(st, named, now), now)
+        _between(st, socks)
     else:
         socks = []
         problem("ss", "open ports not read", f"ss: {(res.err or f'rc {res.rc}').strip()}")
@@ -643,6 +818,9 @@ def collect(st: State, ctx) -> dict:
         {"id": "out", "title": f"out  programs {len({p.words[4] for p in outs})}  open "
                                f"{sum(p.open for p in outs)}, new {new[2]}"
                                + (f", {more} more lines not shown" if more else "")
+                               + (f", kernel part {'on' if st.flows.up else 'DOWN'}, guard "
+                                  f"{'on' if st.flows.guard else 'only notes'}"
+                                  if st.flows.active else "")
                                + "  (not here: other network namespaces, e.g. sandboxes)",
          "type": "table", "width": "full", "columns": list(OUT_COLUMNS),
          "types": list(OUT_TYPES),

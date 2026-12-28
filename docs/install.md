@@ -12,6 +12,8 @@ sectop runs as separate parts (docs/architecture.md, Privilege split):
 | sectop-ids.service (only when Suricata's group suricata exists) | sectop-ids, group sectop-feed + suricata | no capabilities, no network; reads Suricata's eve.json, read only, counts alerts per rule + source | /run/sectop-ids/summary.json |
 | sectop-lanwatch.service | sectop-lanwatch, group sectop-feed | CAP_NET_RAW only; one receive-only packet socket on the uplink with a kernel filter (ARP, DHCP, mDNS, SSDP, NetBIOS-NS, LLMNR, WS-Discovery, ICMPv6 RA / NS / NA); no IP socket (`IPAddressDeny=any`, `RestrictAddressFamilies=AF_PACKET AF_NETLINK`), nothing written to disk | /run/sectop-lanwatch/devices.json |
 | sectop-system.service | sectop-system, group sectop-feed | CAP_DAC_READ_SEARCH only, no network; reads the start places outside the homes (core/sysd.py, or the Rust program: below), reports type, mode, owner and sha256, never content; homes, /run/user and /run/sectop are hidden from it | /run/sectop-system/report.json |
+| sectop-flows-load.service (optional) | sectop-flows, group sectop-feed | CAP_BPF, CAP_NET_ADMIN, CAP_PERFMON for about a second per boot: loads the network watch into the kernel, then ends | pins in /sys/fs/bpf/sectop |
+| sectop-flows.service (optional) | sectop-flows, group sectop-feed | no capabilities, its own empty network; reads the kernel part's buffer | /run/sectop-flows/flows.json |
 | sectop (UI) | admin (the sudo user), no sudo | group sectop: reads /run/sectop, connects to the whois socket | nothing |
 
 Two accounts (admin on the text console, daily user in GNOME, no sudo):
@@ -201,6 +203,11 @@ sudo ./install.sh --system-accept      # new: the program, the drop-in and its f
 - New compiler: `watch/build.sh --image` again, then build and `--watch-rust` again.
 - Back to Python: `sudo ./install.sh --watch-python`.
 
+## Network watch in the kernel (optional)
+
+Every connection with its program, also the ones that are over in a moment: docs/flows.md
+(what it does, install, guard, limits).
+
 ## LAN: trusted routers
 
 The lan box (screen 1, docs/modules/lan.md) compares the router's MAC with the routers
@@ -250,6 +257,6 @@ A DHCP server that is fine besides the router (a Pi-hole):
 Stops and removes the units (every sectop-user@ / sectop-home@ instance too), `/usr/local/lib/sectop`,
 the launcher and the sysusers file.
 Kept: `/etc/sectop` (config, lists, lan.key), users sectop / sectop-net / sectop-home /
-sectop-ids / sectop-lanwatch / sectop-system and groups sectop / sectop-feed (`userdel sectop; userdel
+sectop-ids / sectop-lanwatch / sectop-system / sectop-flows and groups sectop / sectop-feed (`userdel sectop; userdel
 sectop-net; userdel sectop-home; userdel sectop-ids; userdel sectop-lanwatch; userdel
-sectop-system; groupdel sectop; groupdel sectop-feed` by hand; the desktop user: `setfacl -R -x u:sectop-home ~`).
+sectop-system; userdel sectop-flows; groupdel sectop; groupdel sectop-feed` by hand; the desktop user: `setfacl -R -x u:sectop-home ~`).

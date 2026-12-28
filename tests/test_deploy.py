@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from core import app, collector, homed, idsd, lanwatch, lookup, netd, sysctls, sysd, userd
+from core import app, collector, flowd, homed, idsd, lanwatch, lookup, netd, sysctls, sysd, userd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEPLOY = os.path.join(ROOT, "deploy")
@@ -49,7 +49,8 @@ class TestUnits(unittest.TestCase):
         self.assertEqual(users, {"sectop": "-:sectop", "sectop-net": "-:sectop",
                                  "sectop-home": "-:sectop-feed", "sectop-ids": "-:sectop-feed",
                                  "sectop-lanwatch": "-:sectop-feed",
-                                 "sectop-system": "-:sectop-feed"})
+                                 "sectop-system": "-:sectop-feed",
+                                 "sectop-flows": "-:sectop-feed"})
         self.assertEqual((sysd.OWNER, sysd.GROUP), ("sectop-system", userd.GROUP))
         self.assertEqual((homed.OWNER, idsd.OWNER, lanwatch.OWNER),
                          ("sectop-home", "sectop-ids", "sectop-lanwatch"))
@@ -206,6 +207,47 @@ class TestUnits(unittest.TestCase):
             self.assertIn(f"list_accept {name}; return", text)
             self.assertEqual(path, f"/etc/sectop/{name}-known.txt")
 
+    def test_flows_reader(self):
+        """sectop-flows.service: no capability, its own empty network (the self test needs
+        sockets), the report kept over a restart (flows/src/report.rs, go_on)."""
+        h = svc("sectop-flows.service")
+        self.assertEqual((h["User"], h["Group"], h["RuntimeDirectory"], h["RuntimeDirectoryMode"],
+                          h["UMask"], h["RuntimeDirectoryPreserve"], h["ExecStart"]),
+                         (flowd.OWNER, userd.GROUP, "sectop-flows", "0750", "0027", "yes",
+                          flowd.PROGRAM))
+        self.assertEqual(flowd.RUN_DIR, "/run/sectop-flows")
+        self.assertEqual((h["CapabilityBoundingSet"], h["AmbientCapabilities"],
+                          h["PrivateNetwork"], h["IPAddressDeny"], h["RestrictAddressFamilies"]),
+                         ("", "", "yes", "any", "AF_INET AF_INET6"))
+        self.assertEqual((h["ExecPaths"], h["NoExecPaths"]), (flowd.PROGRAM, "/"))
+        self.assertEqual(h["Restart"], "always")
+        allowed = {w for v in unit("sectop-flows.service")["Service"]["SystemCallFilter"]
+                   for w in v.split()}
+        self.assertFalse(allowed & {"clone", "clone3", "fork", "ptrace", "mount", "sendmsg"})
+        self.assertFalse([w for w in allowed if w.startswith("@")])
+
+    def test_flows_loader(self):
+        """sectop-flows-load.service: the only unit with these capabilities, once per boot,
+        before the network and before the reader."""
+        h, u = svc("sectop-flows-load.service"), unit("sectop-flows-load.service")
+        caps = "CAP_BPF CAP_NET_ADMIN CAP_PERFMON"
+        self.assertEqual((h["Type"], h["RemainAfterExit"], h["User"], h["AmbientCapabilities"],
+                          h["CapabilityBoundingSet"], h["ExecStart"], h["Environment"]),
+                         ("oneshot", "yes", flowd.OWNER, caps, caps, flowd.PROGRAM + "-load",
+                          "GUARD=log"))
+        self.assertEqual(u["Unit"]["Before"], ["network-pre.target sectop-flows.service"])
+        self.assertNotIn("ExecStop", h)
+        with open(os.path.join(ROOT, "flows", "src", "lib.rs"), encoding="ascii") as f:
+            pins = f.read().split('PINS: &str = "')[1].split('"')[0]
+        with open(os.path.join(DEPLOY, "sectop-flows.tmpfiles"), encoding="ascii") as f:
+            self.assertIn(f"d {pins} 0700 {flowd.OWNER} {userd.GROUP} -\n", f)
+        for unit_ in (h, svc("sectop-flows.service")):       # nothing else of /sys/fs/bpf
+            self.assertEqual(unit_["TemporaryFileSystem"], os.path.dirname(pins)
+                             + ":ro,mode=0755")
+            self.assertEqual(unit_["BindPaths"].lstrip("-"), pins)
+        for name in SERVICES:
+            self.assertNotIn("CAP_BPF", svc(name).get("CapabilityBoundingSet", ""), name)
+
     def test_ids_summary_unit(self):
         """sectop-ids.service: system user sectop-ids, group sectop-feed, reads
         eve.json through group suricata (read only), no network; the collector is not in
@@ -277,7 +319,7 @@ class TestLaunchers(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("usage: sectop [SCREEN]", r.stdout)
         for name in ("sectop-collector", "sectop-net", "sectop-user", "sectop-ids",
-                     "sectop-lanwatch", "sectop-system", "sectop-sysctl"):
+                     "sectop-lanwatch", "sectop-system", "sectop-sysctl", "sectop-flowcheck"):
             r = self.run_bin(name, "x")                         # args refused before anything
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertIn(f"usage: {name}", r.stderr)
@@ -291,7 +333,7 @@ class TestLaunchers(unittest.TestCase):
     def test_executable_and_shebang(self):
         for name in ("sectop", "sectop-collector", "sectop-net", "sectop-user", "sectop-home",
                      "sectop-ids", "sectop-lan", "sectop-lanwatch", "sectop-system",
-                     "sectop-sysctl"):
+                     "sectop-sysctl", "sectop-flowcheck"):
             p = os.path.join(ROOT, "bin", name)
             self.assertTrue(os.access(p, os.X_OK), name)
             with open(p, encoding="ascii") as f:
@@ -493,7 +535,9 @@ class TestInstallScript(unittest.TestCase):
             text = f.read()
         units = sorted(n for n in os.listdir(DEPLOY) if n.endswith((".service", ".socket")))
         line = next(ln for ln in text.splitlines() if ln.startswith("UNITS=("))
-        self.assertEqual(sorted(line[len("UNITS=("):-1].split()), units)
+        flows = next(ln for ln in text.splitlines() if ln.startswith("FLOWS_UNITS=("))
+        named = [ln.split("(")[1].split(")")[0].split() for ln in (line, flows)]
+        self.assertEqual(sorted(sum(named, [])), units)
 
     def test_ids_helper_only_with_group_suricata(self):
         """install.sh: sectop-ids.service enabled + started only when group

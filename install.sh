@@ -15,6 +15,10 @@
 #   sudo ./install.sh --watch-rust FILE     system watch: the Rust program watch/build.sh made,
 #                                           once both reported the same on this machine
 #   sudo ./install.sh --watch-python        system watch: back to the Python one
+#   sudo ./install.sh --flows DIR           network watch: the programs flows/build.sh made
+#   sudo ./install.sh --flows-guard on      its guard refuses to take it out, until the next boot
+#   sudo ./install.sh --flows-guard log     its guard only notes (from the next boot if it is on)
+#   sudo ./install.sh --flows-off           network watch out
 #   sudo ./install.sh --verify              installed = the commit it came from, nothing changed
 #   sudo ./install.sh --remove              stop + remove units, code, launcher, sysusers file
 #
@@ -44,6 +48,13 @@ WATCH_DROP=$UNIT_DIR/$WATCH.d/rust.conf
 WATCH_CONF=deploy/sectop-system-rust.conf
 WATCH_NEW=/usr/local/sbin/.sectop-system.new     # the candidate, while it is tried
 WATCH_TRY=sectop-system-try.service
+FLOWS_UNITS=(sectop-flows-load.service sectop-flows.service)     # --flows: network watch
+FLOWS_PROGS=(sectop-flows-load sectop-flows)
+SBIN=/usr/local/sbin
+FLOWS_DROP=$UNIT_DIR/sectop-flows-load.service.d/guard.conf
+FLOWS_TMPFILES=/etc/tmpfiles.d/sectop-flows.conf      # makes $PINS at boot
+FLOWS_RUN=/run/sectop-flows
+PINS=/sys/fs/bpf/sectop
 COMMIT_FILE=INSTALLED-COMMIT   # in $DEST: the commit install took the tree from
 SETTLE=8            # s after the restart: a unit that dies at start has restarted once (RestartSec=5s)
 TMP=""
@@ -90,15 +101,16 @@ remove() {
   rmdir "$UNIT_DIR/sectop.service.d" 2>/dev/null || true
   rm -f "$WATCH_DROP" "$WATCH_BIN" "$WATCH_BIN.old"
   rmdir "$UNIT_DIR/$WATCH.d" 2>/dev/null || true
+  if flows_installed; then flows_off; fi
   systemctl daemon-reload
   rm -f "$BIN"
   rm -rf "$DEST" "$DEST.old"
   rm -f "$SYSUSERS"
   log "removed: units, $DEST, $BIN, $SYSUSERS"
   log "kept: $CONF (config, lists, lan.key); users sectop, sectop-net, sectop-home, sectop-ids,"
-  log "  sectop-lanwatch, sectop-system and groups sectop, sectop-feed"
+  log "  sectop-lanwatch, sectop-system, sectop-flows and groups sectop, sectop-feed"
   log "  (by hand: userdel sectop; userdel sectop-net; userdel sectop-home; userdel sectop-ids;"
-  log "  userdel sectop-lanwatch; userdel sectop-system;"
+  log "  userdel sectop-lanwatch; userdel sectop-system; userdel sectop-flows;"
   log "  groupdel sectop; groupdel sectop-feed; the desktop user: setfacl -R -x u:sectop-home"
   log "  on its home)"
 }
@@ -158,7 +170,7 @@ commit_tree() {   # $1 = repo, $2 = user, $3 = commit, $4 = dir
     || die "git archive $rev failed"
   tar -x -C "$out" -f "$out.tar"
   rm -f "$out.tar"
-  rm -rf "$out/tests" "$out/watch"              # not needed to run (watch/: built apart)
+  rm -rf "$out/tests" "$out/watch" "$out/flows" # not needed to run (Rust: built apart)
   no_links "$out"                               # (the test fixtures hold links: gone above)
   render_defaults "$out" "$user"
 }
@@ -210,7 +222,7 @@ install_users() {  # $1 = admin (only member of group sectop added here)
   mv "$SYSUSERS.tmp" "$SYSUSERS"
   relabel "$SYSUSERS"
   systemd-sysusers "$SYSUSERS"
-  log "users: $(id sectop), $(id sectop-net), $(id sectop-home), $(id sectop-lanwatch), $(id sectop-system)"
+  log "users: $(id sectop), $(id sectop-net), $(id sectop-home), $(id sectop-lanwatch), $(id sectop-system), $(id sectop-flows)"
 }
 
 put_default() {    # $1 = watch | posture: deploy/$1.toml -> $CONF/$1.toml when missing
@@ -359,6 +371,7 @@ install_units() {  # $1 = desktop user: its user helper + home watch
   if [[ -e $WATCH_DROP ]]; then                 # the Rust system watch stays, this version's drop-in
     install -m 0644 -o root -g root "$DEST/$WATCH_CONF" "$WATCH_DROP"
   fi
+  if flows_installed; then flows_units; fi      # the network watch stays, this version's units
   relabel "$UNIT_DIR"/sectop*
   systemctl daemon-reload
   # one helper: another desktop user's instance (older install) goes
@@ -372,6 +385,10 @@ install_units() {  # $1 = desktop user: its user helper + home watch
     log "$inst stopped + disabled (desktop user is now $1)"
   done
   ids_helper
+  if flows_installed; then                      # the reader; the kernel part stays as it is
+    STARTED+=(sectop-flows.service)
+    systemctl restart sectop-flows.service
+  fi
   # sectop-lanwatch and sectop-system before the collector: their first file is there sooner
   systemctl enable sectop-lanwatch.service sectop-system.service sectop-net.service \
     sectop.service sectop-whois.socket "$helper" "$watch" >/dev/null
@@ -435,7 +452,9 @@ rollback() {
   mv "$DEST.old" "$DEST"
   rm -rf "$DEST.failed"
   relabel "$DEST"
-  for u in "${UNITS[@]}"; do
+  local -a all=("${UNITS[@]}")
+  if flows_installed; then all+=("${FLOWS_UNITS[@]}"); fi
+  for u in "${all[@]}"; do
     if [[ -f $DEST/deploy/$u ]]; then
       install -m 0644 -o root -g root "$DEST/deploy/$u" "$UNIT_DIR/$u"
     elif [[ -e $UNIT_DIR/$u ]]; then
@@ -561,6 +580,140 @@ watch_python() {
   log "system watch: Python (core/sysd.py)"
 }
 
+# --- the network watch (flows/, docs/flows.md): a kernel part, its loader, its reader ---
+flows_installed() { [[ -e $SBIN/sectop-flows-load ]]; }
+
+flows_state() {   # none | log | on: the guard of the kernel part that is loaded now
+  local s=none prog=${1:-$SBIN/sectop-flows-load}
+  if [[ -x $prog && -d $PINS ]]; then s=$("$prog" state 2>/dev/null || echo none); fi
+  [[ $s == log || $s == on ]] || s=none
+  printf '%s\n' "$s"
+}
+
+flows_units() {    # before daemon-reload
+  local u
+  for u in "${FLOWS_UNITS[@]}"; do
+    install -m 0644 -o root -g root "$DEST/deploy/$u" "$UNIT_DIR/$u"
+  done
+  install -d -m 0755 "$(dirname "$FLOWS_TMPFILES")"
+  install -m 0644 -o root -g root "$DEST/deploy/sectop-flows.tmpfiles" "$FLOWS_TMPFILES"
+  relabel "$FLOWS_TMPFILES"
+}
+
+flows_write_guard() {   # $1 = on | log
+  install -d -m 0755 "$(dirname "$FLOWS_DROP")"
+  printf '# written by install.sh --flows-guard\n[Service]\nEnvironment=GUARD=%s\n' "$1" > "$FLOWS_DROP.tmp"
+  chmod 0644 "$FLOWS_DROP.tmp"
+  mv -T "$FLOWS_DROP.tmp" "$FLOWS_DROP"
+  relabel "$(dirname "$FLOWS_DROP")"
+}
+
+# the kernel part out and in again, then the reader; both must work
+flows_start() {
+  systemctl daemon-reload
+  systemctl stop sectop-flows.service sectop-flows-load.service >/dev/null 2>&1 || true
+  if [[ -d $PINS ]]; then "$SBIN/sectop-flows-load" unload >/dev/null || return 1; fi
+  systemd-tmpfiles --create "$FLOWS_TMPFILES" || return 1
+  systemctl reset-failed "${FLOWS_UNITS[@]}" >/dev/null 2>&1 || true
+  if ! systemctl start sectop-flows-load.service; then
+    journalctl --sync 2>/dev/null || true
+    journalctl -b -q -o cat -n 8 --no-pager -u sectop-flows-load.service || true
+    return 1
+  fi
+  systemctl start sectop-flows.service || return 1
+  units_ok sectop-flows.service || return 1
+  /usr/bin/python3 -I -B "$DEST/bin/sectop-flowcheck" --check
+}
+
+# --flows DIR: the two programs of flows/build.sh. The ones before come back when the new
+# ones do not work. While the guard is on nothing can take the kernel part out: then the new
+# one comes with the next boot, and until then the present one goes on with its reader.
+flows_install() {   # $1 = folder
+  local dir=$1 p size state had=0
+  [[ -f $DEST/deploy/sectop-flows.service && -f $DEST/bin/sectop-flowcheck ]] ||
+    die "installed sectop is older than this option: sudo ./install.sh first"
+  id sectop-flows >/dev/null 2>&1 || die "no user sectop-flows: sudo ./install.sh first"
+  [[ -e /sys/kernel/btf/vmlinux ]] || die "this kernel has no BTF (/sys/kernel/btf/vmlinux)"
+  grep -qw bpf /sys/kernel/security/lsm || die "this kernel has no BPF LSM (/sys/kernel/security/lsm)"
+  install -d -m 0755 "$SBIN"
+  for p in "${FLOWS_PROGS[@]}"; do
+    [[ -f $dir/$p && ! -L $dir/$p ]] || die "$dir/$p: not a regular file"
+    size=$(stat -c %s "$dir/$p")
+    (( size > 100000 && size < 16777216 )) || die "$dir/$p: $size bytes, not a program of flows/build.sh"
+    # from here on root's own copy, whatever happens to DIR
+    install -m 0755 -o root -g root "$dir/$p" "$SBIN/.$p.new"
+    [[ $(od -An -tx1 -N4 "$SBIN/.$p.new" | tr -d ' ') == 7f454c46 ]] ||
+      { rm -f "$SBIN/.$p.new"; die "$dir/$p: not a program (ELF)"; }
+  done
+  state=$(flows_state "$SBIN/.sectop-flows-load.new")
+  if flows_installed; then
+    had=1
+    for p in "${FLOWS_PROGS[@]}"; do cp -p "$SBIN/$p" "$SBIN/.$p.old"; done
+  fi
+  for p in "${FLOWS_PROGS[@]}"; do
+    mv -T "$SBIN/.$p.new" "$SBIN/$p"
+    log "$SBIN/$p: sha256 $(sha256sum < "$SBIN/$p" | cut -c1-64)"
+  done
+  flows_units
+  [[ -e $FLOWS_DROP ]] || flows_write_guard log
+  relabel "$SBIN" "$UNIT_DIR"/sectop-flows*
+  if [[ $state == on ]]; then
+    systemctl daemon-reload
+    systemctl enable "${FLOWS_UNITS[@]}" >/dev/null 2>&1
+    systemctl start "${FLOWS_UNITS[@]}" || true          # the reader that runs is not touched
+    rm -f "$SBIN"/.sectop-flows*.old
+    log "network watch: new programs in place. The guard is on, so the new kernel part comes with"
+    log "  the next boot; until then the present one goes on. Reboot soon"
+    return 0
+  fi
+  if flows_start; then
+    systemctl enable "${FLOWS_UNITS[@]}" >/dev/null 2>&1
+    rm -f "$SBIN"/.sectop-flows*.old
+    log "network watch: on, guard: $(flows_state) (log = only notes; on: --flows-guard on)"
+    log "  new on the system watch's list: the programs and units: sudo ./install.sh --system-accept"
+    return 0
+  fi
+  journalctl -b -q -o cat -n 8 --no-pager -u sectop-flows.service || true
+  if (( had )); then
+    for p in "${FLOWS_PROGS[@]}"; do mv -T "$SBIN/.$p.old" "$SBIN/$p"; done
+    flows_start || true
+    die "the new network watch does not work (lines above): the one before is started again"
+  fi
+  flows_off
+  die "the network watch does not work (lines above): taken out again"
+}
+
+flows_guard() {   # $1 = on | log
+  [[ $1 == on || $1 == log ]] || die "usage: sudo $0 --flows-guard on | log"
+  flows_installed || die "no network watch: sudo ./install.sh --flows DIR first"
+  flows_write_guard "$1"
+  systemctl daemon-reload
+  if [[ $(flows_state) == on ]]; then
+    log "guard: on until the next boot, then: $1"
+    return 0
+  fi
+  flows_start || die "the network watch does not start again (lines above)"
+  log "guard: $(flows_state)"
+}
+
+flows_off() {
+  local state
+  state=$(flows_state)
+  systemctl disable --now sectop-flows.service sectop-flows-load.service >/dev/null 2>&1 || true
+  if [[ $state != on && -d $PINS ]]; then
+    "$SBIN/sectop-flows-load" unload >/dev/null || warn "kernel part not taken out: it goes with the next boot"
+    rmdir "$PINS" 2>/dev/null || true
+  fi
+  rm -f "$SBIN/sectop-flows" "$SBIN/sectop-flows-load" "$SBIN"/.sectop-flows*.{new,old} "$FLOWS_DROP"
+  rmdir "$(dirname "$FLOWS_DROP")" 2>/dev/null || true
+  rm -f "$UNIT_DIR/sectop-flows.service" "$UNIT_DIR/sectop-flows-load.service"
+  rm -f "$FLOWS_TMPFILES"
+  rm -rf "$FLOWS_RUN"
+  systemctl daemon-reload
+  systemctl reset-failed "${FLOWS_UNITS[@]}" >/dev/null 2>&1 || true
+  log "network watch: out$([[ $state == on ]] && printf ' (guard on: its kernel part stays until the next boot)' || true)"
+}
+
 # --verify: what is installed = the tree of the commit it came from (INSTALLED-COMMIT),
 # nothing more, nothing changed: every file byte for byte, every .pyc = its source as
 # Python compiles it (code objects compared), root-owned, modes as install sets them, no
@@ -683,7 +836,9 @@ if len(bad) > 60:
 print(f"  files: {len(seen)} same as the commit, .pyc checked against their sources")
 sys.exit(1 if bad else 0)
 PY
-  for u in "${UNITS[@]}"; do
+  local -a all=("${UNITS[@]}")
+  if flows_installed; then all+=("${FLOWS_UNITS[@]}"); fi
+  for u in "${all[@]}"; do
     if ! cmp -s "$TMP/tree/deploy/$u" "$UNIT_DIR/$u"; then
       warn "  DIFF $UNIT_DIR/$u: not deploy/$u of the installed commit (or missing)"
       rc=1
@@ -701,12 +856,27 @@ PY
       log "system watch: Rust, sha256 $(sha256sum < "$WATCH_BIN" | cut -c1-64) (compare: watch/build.sh, same commit)"
     fi
   fi
+  if flows_installed; then
+    if ! cmp -s "$TMP/tree/deploy/sectop-flows.tmpfiles" "$FLOWS_TMPFILES"; then
+      warn "  DIFF $FLOWS_TMPFILES: not deploy/sectop-flows.tmpfiles of the installed commit"
+      rc=1
+    fi
+    for u in "${FLOWS_PROGS[@]}"; do
+      if [[ -L $SBIN/$u || $(stat -c '%a %u:%g' "$SBIN/$u" 2>/dev/null) != "755 0:0" ]]; then
+        warn "  DIFF $SBIN/$u: missing, a link, or not root's 0755"
+        rc=1
+      else
+        log "network watch: $u, sha256 $(sha256sum < "$SBIN/$u" | cut -c1-64) (compare: flows/build.sh, same commit)"
+      fi
+    done
+    log "network watch: guard now $(flows_state), at the next boot $(sed -n 's/^Environment=GUARD=//p' "$FLOWS_DROP" 2>/dev/null || true)"
+  fi
   if [[ ! -L $BIN || $(readlink "$BIN") != "$DEST/bin/sectop" ]]; then
     warn "  DIFF $BIN: not the link to $DEST/bin/sectop"
     rc=1
   fi
   if (( rc == 0 )); then
-    log "verify ok: $DEST, ${#UNITS[@]} unit files and $BIN = commit ${inst:0:12}"
+    log "verify ok: $DEST, ${#all[@]} unit files and $BIN = commit ${inst:0:12}"
   else
     warn "verify: DIFFERENCES above (installed commit ${inst:0:12}): changed after the install, or by hand"
   fi
@@ -770,6 +940,9 @@ main() {
   [[ ${1:-} == --verify ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --verify"; verify; return; }
   [[ ${1:-} == --watch-rust ]] && { [[ $# -eq 2 ]] || die "usage: sudo $0 --watch-rust FILE"; watch_rust "$2"; return; }
   [[ ${1:-} == --watch-python ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --watch-python"; watch_python; return; }
+  [[ ${1:-} == --flows ]] && { [[ $# -eq 2 ]] || die "usage: sudo $0 --flows DIR"; flows_install "$2"; return; }
+  [[ ${1:-} == --flows-guard ]] && { [[ $# -eq 2 ]] || die "usage: sudo $0 --flows-guard on | log"; flows_guard "$2"; return; }
+  [[ ${1:-} == --flows-off ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --flows-off"; flows_installed || die "no network watch"; flows_off; return; }
   [[ ${1:-} == --setuid-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --setuid-accept"; setuid_accept; return; }
   [[ ${1:-} == --home-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --home-accept"; home_accept; return; }
   [[ ${1:-} == --system-accept ]] && { [[ $# -eq 1 ]] || die "usage: sudo $0 --system-accept"; list_accept system; return; }
@@ -782,7 +955,7 @@ main() {
     [[ $# -eq 2 ]] || die "usage: sudo $0 --desktop-user NAME"
     desktop=$2; shift 2
   fi
-  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --system-accept | --sysctl-accept | --lan-accept | --lan-devices-accept | --ports-accept | --watch-rust FILE | --watch-python]"
+  [[ $# -eq 0 ]] || die "usage: sudo $0 [--desktop-user NAME | --check | --verify | --remove | --setuid-accept | --home-accept | --system-accept | --sysctl-accept | --lan-accept | --lan-devices-accept | --ports-accept | --watch-rust FILE | --watch-python | --flows DIR | --flows-guard on|log | --flows-off]"
   local user=${SUDO_USER:-} repo
   [[ $user =~ $USER_RE && $user != root ]] \
     || die "run with sudo from your login (SUDO_USER missing or root)"

@@ -1,0 +1,60 @@
+# sectop's kernel part (flows/): loaded, attached and pinned once per boot, before the
+# network. The loader holds its three capabilities for about a second and ends; what stays is
+# in the kernel. docs/flows.md, docs/architecture.md (Privilege split)
+[Unit]
+Description=sectop kernel part: network events with the program behind them (loader)
+Documentation=file:/usr/local/lib/sectop/docs/flows.md
+Wants=network-pre.target
+Before=network-pre.target sectop-flows.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=sectop-flows
+Group=sectop-feed
+# log = the guard only notes, on = it refuses, until the next boot (install.sh --flows-guard)
+Environment=GUARD=log
+ExecStart=/usr/local/sbin/sectop-flows-load
+UMask=0077
+TimeoutStartSec=60s
+
+AmbientCapabilities=CAP_BPF CAP_NET_ADMIN CAP_PERFMON
+CapabilityBoundingSet=CAP_BPF CAP_NET_ADMIN CAP_PERFMON
+NoNewPrivileges=yes
+
+ProtectSystem=strict
+# /sys/fs/bpf is closed to everybody but root: only our folder is there for this unit (made
+# by deploy/sectop-flows.tmpfiles)
+TemporaryFileSystem=/sys/fs/bpf:ro,mode=0755
+BindPaths=/sys/fs/bpf/sectop
+# ProtectKernelTunables= would lay the closed folder over it again; the same by hand
+ReadOnlyPaths=/sys /proc/sys
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+DevicePolicy=closed
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# not invisible: it reads the host's mounts (/proc/1/mountinfo)
+ProtectProc=default
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service bpf
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX
+NoExecPaths=/
+ExecPaths=/usr/local/sbin/sectop-flows-load
+MemoryMax=128M
+TasksMax=4
+
+[Install]
+WantedBy=multi-user.target

@@ -10,7 +10,7 @@ import os
 import re
 
 ACCOUNTS = ("sectop", "sectop-net", "sectop-home", "sectop-system", "sectop-ids",
-            "sectop-lanwatch", "sectop-whois")
+            "sectop-lanwatch", "sectop-whois", "sectop-flows")
 DIRS = ("/usr/bin", "/usr/sbin", "/usr/lib/systemd")
 COMMANDS = re.compile(r"python3(\.\d+)?|nft|wg|ss|journalctl|systemctl|nmcli|rpm-ostree|"
                       r"firewall-cmd|hostnamectl|resolvectl|whois|systemd-executor")
