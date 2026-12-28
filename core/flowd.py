@@ -1,5 +1,8 @@
 """Flow events of the kernel part (flows/, docs/flows.md): reader and program names.
 
+What is wrong goes to the journal too, without any address: the report and the screens are
+gone with a reboot, `journalctl -u sectop.service -g "network watch:"` is not.
+
 sectop-flows.service writes /run/sectop-flows/flows.json: every connect, first datagram,
 bind and listen of the last minute, with the socket's cookie, its cgroup and the program
 file (device and inode) as the kernel had them. Reader() gives each event once and says
@@ -144,13 +147,19 @@ def check(d) -> Report:
                   float(d["alive"]), tuple(dead), tuple(map(tuple, tamper)), tuple(out))
 
 
+def _log(msg: str) -> None:
+    print(f"network watch: {display(msg)}", file=sys.stderr, flush=True)
+
+
 class Reader:
     """read() -> the events that are new since the last read. Not installed (no PROGRAM):
     active False, no events, nothing wrong. problems: [(key, title, detail)] of this read."""
 
     def __init__(self, base: str = RUN_DIR, program: str = PROGRAM, wall=time.time,
-                 getpw=pwd.getpwnam):
+                 getpw=pwd.getpwnam, log=_log):
         self.base, self.program, self.wall, self.getpw = base, program, wall, getpw
+        self.log = log
+        self._ill_said = None            # key of the _ill() that is in the journal
         self.active = self.up = self.guard = False
         self.since = None                # of the oldest event sectop could have seen
         self.problems = []
@@ -192,6 +201,9 @@ class Reader:
                       f"self test failed: {what}")
         else:
             self._bad = 0
+            if self._ill_said is not None:
+                self._ill_said = None
+                self.log("works again")
         return self._new(r)
 
     def _ill(self, key: str, title: str, detail: str) -> None:
@@ -199,6 +211,9 @@ class Reader:
         self._bad += 1
         if self._bad >= PATIENCE:
             self.problems.append((key, title, detail))
+            if self._ill_said != key:                     # once, not at every read
+                self._ill_said = key
+                self.log(f"{title}: {detail}")
 
     def _new(self, r: Report) -> tuple:
         if r.load != self._part or r.next < self._next:   # first read, or loaded again
@@ -210,6 +225,7 @@ class Reader:
                 "flows_lost", "network events lost",
                 f"{r.lost - self._lost} events the kernel saw did not reach sectop "
                 f"({r.lost} since the boot)"))
+            self.log(f"events lost: {r.lost - self._lost}, since the boot {r.lost}")
         first = min((f.seq for f in r.flows), default=r.next)
         if r.early > self._early and first > self._next:
             self.problems.append((
@@ -218,6 +234,10 @@ class Reader:
         notes = [t for t in r.tamper if t[0] > self._tamper]
         if notes:
             self._tamper = max(t[0] for t in notes)
+            for ts, what, refused, pid, uid, comm in notes:
+                at = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))
+                self.log(f"guard {'refused' if refused else 'noted'}: "
+                         f"{TAMPER.get(what, what)}, by {comm or '?'}, pid {pid}, uid {uid}, {at}")
             ts, what, refused, pid, uid, comm = notes[-1]
             self.problems.append((
                 "flows_guard", "somebody tried to switch the network watch off"

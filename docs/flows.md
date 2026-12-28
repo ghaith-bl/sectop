@@ -90,7 +90,11 @@ the ports screen red.
 ## Privacy
 
 Addresses are only in memory: `/run/sectop-flows/flows.json` (0640, sectop-flows:sectop-feed)
-holds the last minute, and is gone at the next boot. Nothing goes to disk or over the network.
+holds the last minute, and is gone at the next boot. Nothing goes over the network. To the disk
+go only problems of the watch itself, never an address: the guard's notes, lost events, a watch
+that is silent. They are in the journal, so a reboot does not take them away:
+
+    sudo journalctl -u sectop.service -g "network watch:"
 
 ## Install
 

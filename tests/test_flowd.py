@@ -41,7 +41,8 @@ class Rig(unittest.TestCase):
         self.dir, self.now = d.name, T0
         self.program = os.path.join(self.dir, "sectop-flows")
         open(self.program, "w").close()
-        self.r = flowd.Reader(self.dir, self.program, wall=lambda: self.now,
+        self.logged = []
+        self.r = flowd.Reader(self.dir, self.program, wall=lambda: self.now, log=self.logged.append,
                               getpw=lambda _n: types.SimpleNamespace(pw_uid=os.getuid()))
 
     def put(self, d, mode=0o640):
@@ -104,9 +105,13 @@ class Reports(Rig):
             for want in ([], [], ["flows_dead"]):
                 self.r.read()
                 self.assertEqual(self.keys(), want)
+            self.r.read()
             self.put(doc())
             self.r.read()
             self.assertEqual(self.keys(), [])
+            self.assertEqual([m.split(":")[0] for m in self.logged],
+                             ["the kernel's network watch misses events", "works again"])
+            self.logged.clear()
 
     def test_lost_events_are_said_once_each_time(self):
         self.put(doc(row(1)))
@@ -115,6 +120,7 @@ class Reports(Rig):
         self.r.read()
         self.assertEqual(self.keys(), ["flows_lost"])
         self.assertIn("7 events", self.r.problems[0][2])
+        self.assertEqual(self.logged, ["events lost: 7, since the boot 7"])
         self.r.read()
         self.assertEqual(self.keys(), [])
 
@@ -150,6 +156,10 @@ class Reports(Rig):
                       detail)
         self.r.read()
         self.assertEqual(self.r.problems, [])
+        # every note in the journal, once
+        self.assertEqual([m.rsplit(",", 1)[0] for m in self.logged], [
+            "guard noted: delete a pin, by rm, pid 9, uid 0",
+            "guard refused: take a hook out, by bpftool, pid 10, uid 0"])
 
 
 class SameWords(unittest.TestCase):

@@ -88,7 +88,8 @@ class Rig:
                               getpw=lambda u: types.SimpleNamespace(pw_name=self.pw[u]),
                               stamp=lambda ts: f"T{ts:.0f}",
                               flows=flowd.Reader(self.dir, os.path.join(self.dir, "flows"),
-                                                 wall=lambda: self.now, getpw=me),
+                                                 wall=lambda: self.now, getpw=me,
+                                                 log=lambda _m: None),
                               files=flowd.Files((os.path.join(self.dir, "bin"),)))
 
     def run(self, argv, timeout):
