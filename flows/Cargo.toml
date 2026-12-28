@@ -1,0 +1,45 @@
+[package]
+name = "sectop-flows"
+version = "1.0.0"
+description = "sectop's network events: loader of the kernel part, and the reader without any privilege"
+license = "GPL-3.0-or-later"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+
+[[bin]]
+name = "sectop-flows-load"
+path = "src/bin/load.rs"
+
+[[bin]]
+name = "sectop-flows"
+path = "src/bin/read.rs"
+
+[dependencies]
+aya = { version = "=0.16.0", default-features = false }
+libc = "=0.2.192"
+
+# unsafe: src/sys.rs only (three system calls)
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "deny"
+
+# a problem is an error to handle, not a crash; numbers are checked
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+arithmetic_side_effects = "deny"
+
+[profile.release]
+overflow-checks = true
+panic = "abort"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+[workspace]
+exclude = ["kernel"]

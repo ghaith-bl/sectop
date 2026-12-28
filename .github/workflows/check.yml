@@ -129,3 +129,55 @@ jobs:
           mkdir /tmp/deny
           tar -xf /tmp/deny.tar.gz -C /tmp/deny --strip-components=1
           /tmp/deny/cargo-deny check
+
+  # the network watch in Rust (flows/): kernel part, loader, reader. The runner's kernel does
+  # not load it here: that is tried on a Fedora machine (docs/flows.md, Tests)
+  flows:
+    name: flows (Rust)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: docker.io/library/fedora:44@sha256:15da97ed9aa94dd3d92c3925eb89520f6c80e07ea7ee24cba848d1f8b6912b3e
+    env:
+      DENY_URL: https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+      DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+    defaults:
+      run:
+        shell: bash
+        working-directory: flows
+    steps:
+      - name: compiler (Fedora packages)
+        working-directory: /
+        run: >
+          dnf -y --setopt=install_weak_deps=False install
+          rust rust-src cargo clippy rustfmt clang gcc glibc-static tar gzip git
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: style and lints
+        run: |
+          rustfmt --check --edition 2024 src/lib.rs src/bin/*.rs kernel/src/lib.rs
+          kernel/make.sh /tmp/kernel clippy
+          kernel/make.sh /tmp/kernel
+          SECTOP_KERNEL=/tmp/kernel/kernel.o cargo clippy --locked --offline --all-targets -- -D warnings
+
+      # same steps, same folder as flows/build.sh: with the same packages the same bytes
+      - name: tests, programs as flows/build.sh builds them (sha256)
+        env:
+          HOME: /tmp
+          CARGO_HOME: /tmp/cargo
+        run: |
+          rpm -q rust rust-src clang gcc glibc-static
+          mkdir /build
+          tar --exclude=./target -cf - . | tar -xf - -C /build
+          /build/all.sh
+
+      - name: crates (RustSec advisories, licenses, sources)
+        run: |
+          curl -fsSL --proto '=https' -o /tmp/deny.tar.gz "$DENY_URL"
+          echo "$DENY_SHA256  /tmp/deny.tar.gz" | sha256sum -c -
+          mkdir /tmp/deny
+          tar -xf /tmp/deny.tar.gz -C /tmp/deny --strip-components=1
+          /tmp/deny/cargo-deny check

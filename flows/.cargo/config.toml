@@ -1,0 +1,16 @@
+# the crates' sources are in vendor/ (Cargo.lock has their sha256): nothing is downloaded
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+
+[net]
+offline = true
+
+[build]
+target = "x86_64-unknown-linux-gnu"
+
+# static, position independent, full RELRO: as watch/
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-Ctarget-feature=+crt-static", "-Crelocation-model=pie"]
