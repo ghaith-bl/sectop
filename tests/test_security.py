@@ -771,7 +771,12 @@ class TestKernel(unittest.TestCase):
         row = snap["panels"][2]["rows"][0]
         self.assertEqual((row["sev"], row["cells"][4], snap["checks"]),
                          ("info", "/tmp/.tmp* (bootc)", []))
+        snap = self.bootc(copy="/run/tuned/tmp/.tmpAbCd12")          # where /tmp is noexec
+        row = snap["panels"][2]["rows"][0]
+        self.assertEqual((row["sev"], row["cells"][4], snap["checks"]),
+                         ("info", "/run/tuned/tmp/.tmp* (bootc)", []))
         for other in ({"copy": "/tmp/.tmpAbCd12x"}, {"copy": "/var/tmp/.tmpAbCd12"},
+                      {"copy": "/run/tuned/tmp/x"},
                       {"dom": "unconfined_t"}, {"auid": "1000"}, {"uid": 1000}, {"pid": "901"},
                       {"args": "install"}, {"first": "/usr/bin/true"}, {"late": 11}):
             snap = self.bootc(**other)

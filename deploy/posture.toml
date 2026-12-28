@@ -404,8 +404,27 @@ values = { "kernel.dmesg_restrict" = "1", "kernel.kptr_restrict" = "2", "kernel.
 id = "sysctl-kspp"
 kind = "sysctl"
 sev = "warn"
-why = "KSPP sysctls of 90-hardening.conf (io_uring off, ldisc, FIFO / file, SysRq, limits)"
-values = { "kernel.io_uring_disabled" = "2", "dev.tty.ldisc_autoload" = "0", "fs.protected_fifos" = "2", "fs.protected_regular" = "2", "kernel.sysrq" = "0", "kernel.warn_limit" = "100", "kernel.oops_limit" = "100" }
+why = "KSPP sysctls of 90-hardening.conf (io_uring off, ldisc, FIFO / file, SysRq, limits, memory files)"
+values = { "kernel.io_uring_disabled" = "2", "dev.tty.ldisc_autoload" = "0", "fs.protected_fifos" = "2", "fs.protected_regular" = "2", "kernel.sysrq" = "0", "kernel.warn_limit" = "100", "kernel.oops_limit" = "100", "vm.memfd_noexec" = "1" }
+
+# silverblue-privacy-hardening noexec (map item 17, 2026-12-28): no program starts from the
+# folders everyone may write to (DISA STIG RHEL 10: RHEL-10-700155 /tmp, RHEL-10-700140
+# /dev/shm)
+[[check]]
+id = "tmp-noexec"
+kind = "mount-options"
+sev = "warn"
+why = "no program starts from /tmp"
+path = "/tmp"
+want = ["nosuid", "nodev", "noexec"]
+
+[[check]]
+id = "dev-shm-noexec"
+kind = "mount-options"
+sev = "warn"
+why = "no program starts from /dev/shm"
+path = "/dev/shm"
+want = ["nosuid", "nodev", "noexec"]
 
 [[check]]
 id = "sysctl-ipv4"

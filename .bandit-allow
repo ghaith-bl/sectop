@@ -17,6 +17,4 @@ B105 modules/firewall/__init__.py "pass": ".*
 
 # folders for temporary files: names to look for in the log, nothing is written there
 B108 modules/security/kernel.py TEMP_DIRS = .*
-B108 modules/security/kernel.py path = "/tmp/\.tmp\* \(bootc\)"
-B108 modules/security/kernel.py BOOTC_COPY = re\.compile\(r"/tmp/.*
 B108 modules/security/kernel.py path = APPIMAGE_RE\.sub\("/tmp/\.mount_\*/", path, count=1\)

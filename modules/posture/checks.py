@@ -365,6 +365,32 @@ def k_luks(c, cx: Cx) -> Res:
     return res
 
 
+def k_mount_options(c, cx: Cx) -> Res:
+    """Every wanted option is on the mount. systemd knows the options of its own mounts now;
+    a mount it leaves out (/dev/shm) comes from mountinfo: as this service saw it at its
+    start, a later remount on the host does not reach it."""
+    unit = c.path.strip("/").replace("/", "-") + ".mount"
+    r = cx.host.run([SYSTEMCTL, "show", "--no-pager", "-p", "ActiveState,Options", "--", unit])
+    p = dict(ln.split("=", 1) for ln in r.out.splitlines() if "=" in ln)
+    if r.rc == 0 and not r.timed_out and p.get("ActiveState") == "active" and p.get("Options"):
+        have, src, seen = p["Options"], f"systemctl show {unit}", "now"
+    else:
+        src, seen = MOUNTINFO, "at the start of sectop"
+        try:
+            rows = [ln.split() for ln in cx.host.read(MOUNTINFO).splitlines()]
+        except OSError as e:
+            return Res("unknown", _err(e), source=src)
+        rows = [x[5] for x in rows if len(x) > 5 and x[4] == c.path]
+        if not rows:
+            return Res("fail", "not a mount of its own", source=src)
+        have = rows[-1]
+    miss = [w for w in c.want if w not in have.split(",")]
+    res = Res("fail" if miss else "pass",
+              f"without {' '.join(miss)}" if miss else " ".join(c.want), source=src)
+    res.lines = [("options", have), ("seen", seen)]
+    return res
+
+
 def k_secureboot(c, cx: Cx) -> Res:
     try:
         b = cx.host.read_bytes(SECUREBOOT)
@@ -1526,7 +1552,7 @@ def k_audit_locked(c, cx: Cx) -> Res:
 KINDS = {
     "file": k_file, "lines": k_lines, "sysctl": k_sysctl, "cmdline": k_cmdline,
     "failed-units": k_failed_units, "listeners": k_listeners, "taint": k_taint,
-    "luks": k_luks, "secureboot": k_secureboot, "lockdown": k_lockdown,
+    "luks": k_luks, "mount-options": k_mount_options, "secureboot": k_secureboot, "lockdown": k_lockdown,
     "audit-rules": k_audit_rules, "audit-enabled": k_audit_enabled,
     "audit-locked": k_audit_locked, "uid0": k_uid0,
     "group": k_group, "perms": k_perms, "absent": k_absent, "ostree-unlocked": k_ostree_unlocked,
@@ -1553,7 +1579,7 @@ def want_text(c) -> str:
         return f"{n} of {n}"
     if k == "units":
         return " ".join(sorted({s for _, s in c.units}))
-    if k in ("cmdline", "uid0"):
+    if k in ("cmdline", "uid0", "mount-options"):
         return " ".join(c.want)
     if k == "group":
         return " ".join(c.want) or "empty"

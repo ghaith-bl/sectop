@@ -228,8 +228,9 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
   Only a cause understood on the host gets a line here, never a whole kind of event.
   - Run `/tmp/.tmp* (bootc)`: the same `bootc` start copies itself to a temporary file and
     runs the copy, to get another SELinux domain (bootc, lsm.rs). Known only as: root without
-    a login, domain tuned_t, `/tmp/.tmp` + 6 letters or digits, the same process ran
-    /usr/bin/bootc with the same arguments in the 10 s before. Anything else there: red.
+    a login, domain tuned_t, `/tmp/.tmp` (or `/run/tuned/tmp/.tmp`: tuned's own folder where
+    /tmp is noexec) + 6 letters or digits, the same process ran /usr/bin/bootc with the
+    same arguments in the 10 s before. Anything else there: red.
   - AVC `{ mac_admin } tuned_t -> tuned_t capability2`, comm `chcon`, blocked: tuned 2.28
     runs `bootc` at each start (tuned/daemon/daemon.py `_ensure_bootloader_unit`, the
     bootloader plugin); bootc tests SELinux with `chcon` to a type the policy does not

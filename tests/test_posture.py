@@ -104,7 +104,8 @@ AUDITD_OK = jl("No plugins found, not dispatching events",
                "Init complete, auditd 4.1.2 listening for events (startup state enable)")
 MOUNTINFO = ("1 0 0:30 / / ro,relatime shared:1 - overlay composefs ro,lowerdir=x\n"
              "60 1 0:39 /var /var rw,relatime shared:4 - btrfs /dev/mapper/luks-1234 rw\n"
-             "61 1 0:40 /boot /boot rw shared:5 - ext4 /dev/nvme0n1p2 rw\n")
+             "61 1 0:40 /boot /boot rw shared:5 - ext4 /dev/nvme0n1p2 rw\n"
+             "62 1 0:41 /shm /dev/shm rw,nosuid,nodev,noexec shared:6 - tmpfs tmpfs rw\n")
 
 
 class FakeHost(kinds.Host):
@@ -189,6 +190,10 @@ class FakeHost(kinds.Host):
             "systemctl show": Result(0, "Id=auditd.service\nLoadState=loaded\nActiveState=active"
                                         "\nUnitFileState=enabled\n\nId=sshd.service\nLoadState="
                                         "masked\nActiveState=inactive\nUnitFileState=masked\n", ""),
+            "systemctl show --no-pager -p ActiveState,Options -- tmp.mount": Result(
+                0, "ActiveState=active\nOptions=rw,nosuid,nodev,noexec,nr_inodes=1048576\n", ""),
+            "systemctl show --no-pager -p ActiveState,Options -- dev-shm.mount": Result(
+                0, "ActiveState=inactive\n", ""),         # systemd leaves /dev/shm out
             "systemctl list-units": Result(0, "", ""),
             "firewall-cmd --get-default-zone": Result(0, "drop\n", ""),
             "nmcli -g UUID,TYPE": Result(0, "0a0a0a0a-0000-4000-8000-000000000001:802-11-wireless\n"
@@ -536,6 +541,25 @@ class TestKinds(unittest.TestCase):
         self.assertEqual(res(sock, h), ("pass", "760 root:mullvad"))
         h.stats["/run/mullvad-vpn"] = (0o140766, 0, 0)                   # Mullvad's default
         self.assertEqual(res(sock, h), ("fail", "766 root:root"))
+
+    def test_mount_options(self):
+        want = ("nosuid", "nodev", "noexec")
+        tmp, shm = (chk(kind="mount-options", path=p, want=want) for p in ("/tmp", "/dev/shm"))
+        r = kinds.check(tmp, cx(FakeHost()), [])
+        self.assertEqual((r.status, r.have, r.lines[1]),
+                         ("pass", "nosuid nodev noexec", ("seen", "now")))
+        r = kinds.check(shm, cx(FakeHost()), [])
+        self.assertEqual((r.status, r.lines[1]), ("pass", ("seen", "at the start of sectop")))
+        h = FakeHost()
+        key = "systemctl show --no-pager -p ActiveState,Options -- tmp.mount"
+        h.answers[key] = Result(0, "ActiveState=active\nOptions=rw,nosuid,x-noexec\n", "")
+        self.assertEqual(res(tmp, h), ("fail", "without nodev noexec"))
+        h.files["/proc/self/mountinfo"] += "63 62 0:42 / /dev/shm rw,nosuid,nodev - tmpfs t rw,noexec\n"
+        self.assertEqual(res(shm, h), ("fail", "without noexec"))     # the last mount, its own flags
+        h.answers[key] = Result(1, "", "no bus")
+        self.assertEqual(res(tmp, h), ("fail", "not a mount of its own"))
+        del h.files["/proc/self/mountinfo"]
+        self.assertEqual(res(shm, h)[0], "unknown")
 
     def test_ostree(self):
         self.assertEqual(res(chk(kind="ostree-unlocked")), ("pass", "locked"))

@@ -45,6 +45,7 @@ KINDS = {
     "listeners": ({"allow"}, {"wireguard", "tunnel_owner"}),
     "taint": ({"want"}, set()),
     "luks": ({"path"}, set()),
+    "mount-options": ({"path", "want"}, set()),
     "secureboot": (set(), set()),
     "lockdown": ({"want"}, set()),
     "audit-rules": ({"want"}, {"setuid_key", "setuid_rules"}),
@@ -199,7 +200,7 @@ def _check(t, i: int, path: str, seen: set) -> Check:
             raise ConfigError(f"{w}.want: hostname required")
         if args.get("op") in (">=", "<=") and not re.fullmatch(r"-?\d+", args["want"]):
             raise ConfigError(f"{w}.want: a whole number required with op {args['op']}")
-    elif kind in ("lines", "cmdline", "uid0", "group"):
+    elif kind in ("lines", "cmdline", "uid0", "group", "mount-options"):
         args["want"] = _texts(t["want"], f"{w}.want", empty=kind == "group")
     elif kind == "audit-rules":
         n = t["want"]

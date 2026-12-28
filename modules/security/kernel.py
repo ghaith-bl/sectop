@@ -107,8 +107,8 @@ GRANTED_RE = re.compile(r"avc:\s{1,8}granted\s{1,8}\{\s{0,8}([^}]{0,400}?)\s{0,8
 AUDIT_LOST_RE = re.compile(r"audit: (audit_lost=|audit_backlog=\d+ > |backlog limit exceeded|"
                            r"rate limit exceeded|out of memory|kauditd \w+ queue overflow)")
 
-# program starts: folders where nothing installed runs from
-TEMP_DIRS = ("/tmp/", "/var/tmp/", "/dev/shm/", "/run/user/")
+# program starts: folders where nothing installed runs from (/run/tuned/tmp: BOOTC_COPY)
+TEMP_DIRS = ("/tmp/", "/var/tmp/", "/dev/shm/", "/run/user/", "/run/tuned/tmp/")
 MEMFD = "/memfd:"
 GONE = " (deleted)"              # the program's file is on no disk any more
 APPIMAGE_RE = re.compile(r"(/tmp/\.mount_[^/]{1,64})/")
@@ -116,9 +116,10 @@ MAX_MOUNTINFO = 1024 * 1024
 # bootc copies itself to a temporary file and runs the copy in the same process, to get another
 # SELinux domain (bootc, lsm.rs). tuned.service starts it at every boot. Expected only in
 # exactly this order: root without a login, tuned's domain, the same process ran /usr/bin/bootc
-# just before with the same arguments. Anything else from /tmp stays red.
+# just before with the same arguments. Anything else from there stays red. The folder: /tmp, or
+# tuned's own one where /tmp is noexec (silverblue-privacy-hardening, noexec section).
 BOOTC = "/usr/bin/bootc"
-BOOTC_COPY = re.compile(r"/tmp/\.tmp[A-Za-z0-9]{6}")
+BOOTC_COPY = re.compile(r"(?:/run/tuned)?/tmp/\.tmp[A-Za-z0-9]{6}")
 BOOTC_DOMAIN = "tuned_t"
 BOOTC_KEEP = 10.0
 MAX_BOOTC = 64
@@ -371,7 +372,7 @@ def start_event(k: Kernel, ev, ts: float, name, prog=_none, mounts=_mounts) -> N
     elif own_copy:
         sev, why = "info", ("known, harmless: bootc runs a copy of itself to change its SELinux "
                             "domain; tuned.service starts it at every boot")
-        path = "/tmp/.tmp* (bootc)"
+        path = os.path.dirname(path) + "/.tmp* (bootc)"
     elif _appimage(path, mounts(ev.get("pid"))):
         sev, why = "warn", "AppImage: runs from its own mount in /tmp"
         path = APPIMAGE_RE.sub("/tmp/.mount_*/", path, count=1)
