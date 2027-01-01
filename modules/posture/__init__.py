@@ -29,7 +29,7 @@ from modules.posture import policy
 NAME = "posture"
 INTERVAL = 15.0
 FULL = 300.0                         # every check; between two of these: the WATCH kinds
-WATCH = ("system-watch", "sysctl-watch", "home-watch")
+WATCH = ("system-watch", "sysctl-watch", "home-watch", "vm-networks")
 SLACK = 5.0                          # a collect that comes a little early still counts
 JOURNAL = {"groups": [["_TRANSPORT=audit", "_AUDIT_TYPE=1305"]],
            "fields": ["MESSAGE", "_AUDIT_TYPE"]}

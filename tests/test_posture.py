@@ -162,6 +162,12 @@ class FakeHost(kinds.Host):
             "/proc/net/tcp": TCP, "/proc/net/tcp6": TCP6, "/proc/net/udp": UDP,
             "/proc/net/udp6": UDP6,
             "/run/ostree-booted": "",
+            # harden-vmnet forward (2027-01-01)
+            "/etc/sysctl.d/91-harden-forward.conf":
+                "# all = net.ipv4.ip_forward\nnet.ipv4.conf.all.forwarding = 1\n"
+                "net.ipv4.conf.default.forwarding = 0\nnet.ipv4.conf.*.forwarding = 0\n"
+                "-net/ipv4/conf/virbr0/forwarding = 1\n"
+                "-net/ipv4/conf/wg0-mullvad/forwarding = 1\n",
             # netprivacy (2026-10-27): Wi-Fi up with a random MAC, cable down with its
             # hardware MAC. Fake names and addresses (02:00:00 local, 00:00:5e:00:53
             # documentation, RFC 7042).
@@ -179,13 +185,23 @@ class FakeHost(kinds.Host):
                      "/etc/ostree/remotes.d": ["fedora.conf", "README"],
                      "/sys/class/net": ["eth0", "lo", "virbr0", "wg0-mullvad", "wlan0"],
                      "/sys/class/net/eth0/device": [], "/sys/class/net/wlan0/device": [],
+                     "/sys/class/net/virbr0/bridge": [],
+                     kinds.IPV4_CONF: ["all", "default", "eth0", "lo", "virbr0", "wg0-mullvad",
+                                       "wlan0"],
                      "/sys/kernel/iommu_groups": [str(g) for g in range(16)]}
         self.stats = {"/etc/shadow": (0o100000, 0, 0), "/etc/passwd": (0o100644, 0, 0)}
         self.setuid = [f"/usr/bin/s{i:02d}" for i in range(27)]   # host 2026-11-16: 27
         self.setuid_unread = 0
         self.denied = {"/proc/sys/net/core/bpf_jit_harden"}
         self.sysctl = {"kernel.kptr_restrict": "2", "kernel.dmesg_restrict": "1",
-                       "net.ipv4.conf.all.rp_filter": "2"}
+                       "net.ipv4.conf.all.rp_filter": "2",
+                       **{f"net.ipv4.conf.{i}.forwarding": v for i, v in (
+                           ("all", "1"), ("default", "0"), ("eth0", "0"), ("lo", "0"),
+                           ("virbr0", "1"), ("wg0-mullvad", "1"), ("wlan0", "0"))}}
+        self.view = {"names": {}, "networks": {
+            "default": {"bridge": "virbr0", "routed": True, "pair": False}}}
+        self.bridges = Result(0, json.dumps({"nftables": [{"set": {
+            "name": "if_vm", "elem": ["virbr0", "virbr-browse"]}}]}), "")
         self.answers = {
             "systemctl show": Result(0, "Id=auditd.service\nLoadState=loaded\nActiveState=active"
                                         "\nUnitFileState=enabled\n\nId=sshd.service\nLoadState="
@@ -293,6 +309,14 @@ class FakeHost(kinds.Host):
         self.calls.append(["wg", "show", tunnel, "listen-port"])
         return self.wg.get(tunnel, Result(1, "", "/run/sectop-net/listen_port.json missing: "
                                                  "is sectop-net.service running?"))
+
+    def vm_view(self):
+        if isinstance(self.view, Exception):
+            raise self.view
+        return self.view
+
+    def vm_bridges(self):
+        return self.bridges
 
     def user(self, uid):
         return {0: "root", 1000: "null"}.get(uid, str(uid))
@@ -1284,6 +1308,76 @@ LOCK = ("CONFIG_CHANGE op=set audit_enabled=2 old=1 auid=4294967295 ses=42949672
 OFF_REFUSED = "CONFIG_CHANGE op=set audit_enabled=0 old=2 auid=1000 ses=3 res=0"
 
 
+class TestVmNetworks(unittest.TestCase):
+    """vm-networks: who forwards, which bridges, against harden-vmnet's file."""
+
+    PATH = "/etc/sysctl.d/91-harden-forward.conf"
+
+    def setUp(self):
+        self.h = FakeHost()
+
+    def check(self):
+        return kinds.check(chk(kind="vm-networks", path=self.PATH), cx(self.h), [])
+
+    def net(self, name, bridge, routed=True, pair=False, up=True):
+        self.h.view["networks"][name] = {"bridge": bridge, "routed": routed, "pair": pair}
+        if up:
+            self.h.dirs["/sys/class/net"].append(bridge)
+            self.h.dirs[f"/sys/class/net/{bridge}/bridge"] = []
+
+    def wrong(self):
+        r = self.check()
+        return r.status, [k for k, _v in r.lines if k in ("forwards", "network", "bridge")]
+
+    def test_as_set(self):
+        r = self.check()
+        self.assertEqual((r.status, r.have), ("pass", "only virbr0 wg0-mullvad"))
+        # a network that is not routed, a pair, and a routed one that is off
+        self.net("alone", "virbr5", routed=False)
+        self.net("duo", "virbr6", routed=False, pair=True)
+        self.assertEqual(self.check().status, "pass")
+
+    def test_forwards(self):
+        """The uplink, or every new interface, forwards: red. "all" alone is libvirt's."""
+        for i in ("wlan0", "default"):
+            self.h.sysctl[f"net.ipv4.conf.{i}.forwarding"] = "1"
+            r = self.check()
+            self.assertEqual((r.status, r.have), ("fail", f"{i}: on, not in {self.PATH}"))
+            self.h.sysctl[f"net.ipv4.conf.{i}.forwarding"] = "0"
+        del self.h.files[self.PATH]
+        self.assertEqual(self.wrong(), ("fail", ["forwards"] * 2 + ["network"]))
+
+    def test_network_changed(self):
+        self.h.view["networks"]["default"]["routed"] = False
+        self.assertEqual(self.wrong(), ("fail", ["network"]))
+        self.h.view["networks"]["default"]["routed"] = True
+        self.net("new", "virbr9", up=False)
+        r = self.check()
+        self.assertEqual((r.status, r.have),
+                         ("fail", "new: routed now, virbr9 is not in the file"))
+
+    def test_bridge_nobody_knows(self):
+        self.h.dirs["/sys/class/net"].append("podman0")
+        self.h.dirs["/sys/class/net/podman0/bridge"] = []
+        r = self.check()
+        self.assertEqual((r.status, r.have),
+                         ("fail", "podman0: hostfw does not know it (set if_vm)"))
+
+    def test_not_read(self):
+        """Unknown, never a quiet pass; what can be judged still is."""
+        self.h.bridges = Result(1, "", "if_vm_set.json missing")
+        self.assertEqual(self.check().status, "unknown")
+        self.h.bridges = Result(0, "{}", "")
+        self.assertEqual(self.check().status, "unknown")
+        self.h.view = ValueError("bad JSON")
+        self.h.sysctl["net.ipv4.conf.wlan0.forwarding"] = "1"
+        self.assertEqual(self.wrong()[0], "fail")
+        self.h.view = None                         # no VM since the boot: no names file
+        self.h.sysctl["net.ipv4.conf.wlan0.forwarding"] = "0"
+        self.h.dirs["/sys/class/net"].remove("virbr0")
+        self.assertEqual(self.check().status, "pass")
+
+
 class TestAuditJournal(unittest.TestCase):
     def test_scan_then_follow_no_double_count(self):
         st = pos.State(checks=(), wall=lambda: NOW)
@@ -1342,7 +1436,7 @@ class TestModule(unittest.TestCase):
                                 "auditd-logging", "iommu-groups", "suricata-running",
                             "usbguard-active", "logseal-result", "ld-so-preload",
                                 "module-sig-enforce", "polkit-files", "system-watch",
-                                "sysctl-protect"})
+                                "sysctl-protect", "vm-networks"})
         refs = {c.id for c in checks if c.ref}
         self.assertEqual(refs, set())                                    # Secure Boot on
         self.assertEqual(set(policy.KINDS) - {c.kind for c in checks}, set())   # all used
@@ -1383,7 +1477,7 @@ class TestModule(unittest.TestCase):
 })
         self.assertTrue(allow)
         st = pos.State(checks=checks, host=h, wall=lambda: NOW, stamp=lambda ts: "12:00:00")
-        st.audit.added = 231  # 2026-12-27: 177 + two per setuid program (27, one per arch)
+        st.audit.added = 233  # 2026-12-31: 179 + two per setuid program (27, one per arch)
         st.audit.keys["privileged"] = 54
         h.system = {"root": {"/etc/crontab": "f 600 0:0 aa"}, "other": {}}
         h.settings = {"kernel.core_pattern": "|/bin/false", "vm.swappiness": "60"}

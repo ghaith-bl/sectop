@@ -79,6 +79,7 @@ KINDS = {
     "iommu-vendor": (set(), set()),
     "iommu-groups": ({"want"}, set()),
     "irq-remap": (set(), set()),
+    "vm-networks": ({"path"}, set()),
 }
 # the part of a list one check judges (each part its own severity); none = all of it
 ONLY = {"system-watch": ("root", "other"), "sysctl-watch": ("protect", "other")}

@@ -45,7 +45,7 @@ Security posture.
 
 Cols: check, result, have, want. Full width. Title:
 `posture <rows>  (<n> fail, <n> unknown, <n> accepted; every 5 min, last <time>)`.
-home-watch, system-watch and sysctl-watch (files and memory only, no command) are looked at
+home-watch, system-watch, sysctl-watch and vm-networks (files and memory only, no command) are looked at
 every 15 seconds, the rest every 5 minutes.
 Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 
@@ -116,6 +116,7 @@ Summary `pass <n> | fail <n> | unknown <n> | accepted <n>`.
 | iommu-vendor | - | the IOMMU arg of the CPU (`vendor_id` in `/proc/cpuinfo`) is in `/proc/cmdline`: GenuineIntel `intel_iommu=on`, AuthenticAMD `amd_iommu=force_isolation`. Another vendor: unknown |
 | iommu-groups | want | every `/sys/kernel/iommu_groups/<n>/type` = want (`DMA`: translated, strict flush; not `identity`, not `DMA-FQ`). No group: fail (IOMMU off). have = counts per type, detail = the groups that differ |
 | irq-remap | - | `/proc/interrupts` names `IR-` chips (IR-PCI-MSI*, IR-IO-APIC): interrupt remapping on |
+| vm-networks | path | the host forwards IPv4 only for its VM bridges and the tunnel (silverblue-privacy-hardening docs/vmnet.md; path = the sysctl.d file `harden-vmnet forward` writes). Fail: an interface with `forwarding` 1 that is not in the file, `default` too (`all` is not judged: libvirt writes 1, the kernel goes by the interface); a libvirt network whose type is not what the file was made for (`/run/harden-vmnet/view.json`, core/vmnet.py); a bridge (`/sys/class/net/*/bridge`) that is not in hostfw's set `if_vm` and not one of a network the host does not forward for. Part not readable: unknown, unless something is wrong already. Basis: STIG RHEL-10-800210; NIST SP 800-53 SC-7(5), CM-7 |
 | free-space | path, min_mb | `statvfs(path)`: free blocks for users (`f_bavail`) x `f_frsize` >= min_mb MiB. Search on the parent folders is enough (`/var/log/audit` itself is root 0700) |
 
 Limits: 150 checks, 64 items per list / table, paths `A-Z a-z 0-9 _ . @ % + : / -`
@@ -139,7 +140,7 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
           defaults as accepted (polkit-files); files that make a program run as root
           (system-watch) and settings that start a program or protect (sysctl-protect) as
           accepted
-    warn  SELinux config enforcing + targeted; audit rules >= 177 + 2 per setuid file; audit locked
+    warn  SELinux config enforcing + targeted; audit rules >= 179 + 2 per setuid file; audit locked
           (-e 2); audit rules loaded without an error; >= 10 GiB free on /var; no setuid
           / setgid program I have not seen; no file changed since I accepted it and
           the root checks pass (harden-check, daily); the log seals checked with the
@@ -239,7 +240,8 @@ docs/verification.md) and CIS / RHEL STIG where the hardening follows them. Agre
   are missed (the detail counts such directories).
 - Two rules per setuid program (2026-11-21): silverblue-privacy-hardening writes its audit
   rules in the text scap-security-guide matches, path rules once per arch (b32 + b64;
-  one rule without arch covered both, the events stay the same). Now `want = 177` (53 before 2026-12-27) and
+  one rule without arch covered both, the events stay the same). Now `want = 179` (53 before 2026-12-27, 177 before
+  2026-12-31: two for `/etc/libvirt`) and
   `setuid_rules = 2`. Between the new rules files and the next reboot the old rules stay
   loaded (`-e 2`): the check fails with the reboot hint until then.
 - fwupd (2026-11-16, silverblue-privacy-hardening `autoupdate` `FIRMWARE_REPORTS=no`):

@@ -65,14 +65,14 @@ units = { "auditd.service" = "active" }
 
 # silverblue-privacy-hardening audit-rules: one "privileged" rule per setuid / setgid program
 # and arch (b32 + b64 since 2026-11-21, the scanner's text), so the total follows the
-# image (177 + 2 x 26). sectop counts the programs under /usr once per start and wants
+# image (179 + 2 x 26). sectop counts the programs under /usr once per start and wants
 # exactly two rules each, plus >= want rules of other keys.
 [[check]]
 id = "audit-rules"
 kind = "audit-rules"
 sev = "warn"
 why = "audit rules loaded, two per setuid program (verification.md)"
-want = 177
+want = 179
 setuid_key = "privileged"
 setuid_rules = 2
 
@@ -221,6 +221,16 @@ kind = "units"
 sev = "crit"
 why = "firewalld running"
 units = { "firewalld.service" = "active" }
+
+# the host is a router for its VMs, for nothing else (silverblue-privacy-hardening vmnet,
+# `harden-vmnet forward`): an interface that forwards and is not in the file, a libvirt
+# network whose type changed since, a bridge hostfw has no rule for. Every 15 s. 2027-01-01.
+[[check]]
+id = "vm-networks"
+kind = "vm-networks"
+sev = "crit"
+why = "the host forwards for its VM bridges and the tunnel only, every bridge has its rules"
+path = "/etc/sysctl.d/91-harden-forward.conf"
 
 # protection services stopped any way (systemctl, D-Bus, kill): the watch list only sees
 # commands, this sees the state (2026-12-05). Suricata: "running" = active, or not started

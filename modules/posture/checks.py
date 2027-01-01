@@ -20,11 +20,12 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from core import accepted, homed, netd, sysctls, sysd
+from core import accepted, homed, netd, sysctls, sysd, vmnet
 from core.config import ConfigError, read_file
 from core.proc import program
 from core.run import Result
 from core.run import run as core_run
+from modules.firewall import nft
 from modules.security.kernel import letters
 
 SYSTEMCTL = "/usr/bin/systemctl"
@@ -155,6 +156,15 @@ class Host:
             return reader(list(netd.commands(tunnel)["listen_port"][0]))
         except ValueError as e:
             return Result(1, "", str(e))
+
+    def vm_view(self) -> dict | None:
+        """harden-vmnet's names and networks (core/vmnet.py). None = no file. ValueError."""
+        return vmnet.load()
+
+    def vm_bridges(self):
+        """The net unit's last `nft list set inet hostfw if_vm`: bridges hostfw knows."""
+        tunnel = netd.DEFAULT_TUNNEL               # not part of this command
+        return netd.Reader(tunnel)(list(netd.commands(tunnel)["if_vm_set"][0]))
 
     def user(self, uid: int) -> str:
         try:
@@ -1549,6 +1559,87 @@ def k_audit_locked(c, cx: Cx) -> Res:
     return Res("pass" if a.enabled == "2" else "fail", f"audit_enabled={a.enabled}", source=src)
 
 
+IPV4_CONF = "/proc/sys/net/ipv4/conf"
+# harden-vmnet forward writes these lines, "-": no error when the interface is not there
+FORWARD_RE = re.compile(r"-?net/ipv4/conf/([A-Za-z0-9_.-]{1,15})/forwarding\s*=\s*1")
+
+
+def _forward_list(text: str) -> set:
+    """Interfaces a harden-vmnet sysctl.d file turns forwarding on for."""
+    found = (FORWARD_RE.fullmatch(line.strip()) for line in text.splitlines())
+    return {m.group(1) for m in found if m}
+
+
+def k_vm_networks(c, cx: Cx) -> Res:
+    """The host forwards only for its VM bridges and the tunnel (path: the sysctl.d file of
+    harden-vmnet forward), and every bridge there is has a rule. Three ways to fail:
+    - an interface forwards that is not in the file ("default" too: every new interface)
+    - a network's type is not what the file was made for: routed without a line, or a line
+      and not routed any more
+    - a bridge nobody knows: not in hostfw's set if_vm, no network of libvirt that the host
+      does not forward for, and no pair."""
+    src = f"{IPV4_CONF}/*/forwarding + {c.path} + hostfw if_vm"
+    try:
+        listed = _forward_list(cx.host.read(c.path))
+    except FileNotFoundError:
+        listed = set()
+    except OSError as e:
+        return Res("unknown", _err(e), source=src)
+    bad, unread, on = [], [], []
+    try:
+        names = cx.host.listdir(IPV4_CONF)
+    except OSError as e:
+        return Res("unknown", _err(e), source=src)
+    for i in names:
+        if i == "all":                       # libvirt writes 1; not what the kernel asks
+            continue
+        try:
+            live = cx.host.read(f"{IPV4_CONF}/{i}/forwarding").strip()
+        except OSError:
+            continue                         # the interface went away meanwhile
+        if live == "1":
+            on.append(i)
+            if i not in listed:
+                bad.append(("forwards", f"{i}: on, not in {c.path}"))
+    try:
+        view = cx.host.vm_view()
+        nets = view["networks"] if view else {}
+    except (OSError, ValueError) as e:
+        nets, unread = {}, [("networks", str(e)[:200])]
+    for n, v in sorted(nets.items()):
+        if v["routed"] and v["bridge"] not in listed:
+            bad.append(("network", f"{n}: routed now, {v['bridge']} is not in the file"))
+        elif not v["routed"] and v["bridge"] in listed:
+            bad.append(("network", f"{n}: not routed any more, {v['bridge']} is in the file"))
+    try:
+        bridges = [b for b in cx.host.listdir(NET) if cx.host.exists(f"{NET}/{b}/bridge")]
+    except OSError as e:
+        bridges, unread = [], unread + [("bridges", _err(e))]
+    apart = {v["bridge"] for v in nets.values() if v["pair"] or not v["routed"]}
+    left = [b for b in bridges if b not in apart]
+    if left:
+        known = cx.host.vm_bridges()
+        try:
+            if known.rc != 0:
+                raise ValueError(_fail_run(known))
+            known = nft.name_elems(known.out)
+            bad += [("bridge", f"{b}: hostfw does not know it (set if_vm)")
+                    for b in left if b not in known]
+        except ValueError as e:
+            unread.append(("hostfw if_vm", str(e)[:200]))
+    if bad:
+        res = Res("fail", bad[0][1][:80] + (f" +{len(bad) - 1}" if len(bad) > 1 else ""))
+    elif unread:
+        res = Res("unknown", "not everything read")
+    else:
+        res = Res("pass", f"only {' '.join(on)}"[:80] if on else "no forwarding")
+    res.source, res.lines = src, (bad + unread)[:MAX_LINES]
+    if bad:
+        res.lines.append(("look", "sudo harden-vmnet status; yours: run section vmnet again"))
+    res.lines.append(("forwards now", " ".join(on) or "none"))
+    return res
+
+
 KINDS = {
     "file": k_file, "lines": k_lines, "sysctl": k_sysctl, "cmdline": k_cmdline,
     "failed-units": k_failed_units, "listeners": k_listeners, "taint": k_taint,
@@ -1566,6 +1657,7 @@ KINDS = {
     "home-watch": k_home_watch, "system-watch": k_system_watch,
     "sysctl-watch": k_sysctl_watch, "iommu-vendor": k_iommu_vendor,
     "iommu-groups": k_iommu_groups, "irq-remap": k_irq_remap,
+    "vm-networks": k_vm_networks,
 }
 
 
@@ -1621,7 +1713,7 @@ def want_text(c) -> str:
             "logseal-result": "all seals check out",
             "home-watch": "as accepted", "system-watch": "as accepted",
             "sysctl-watch": "as accepted", "iommu-vendor": "arg of the CPU vendor",
-            "irq-remap": "on"}.get(k, "-")
+            "irq-remap": "on", "vm-networks": "VM bridges and the tunnel only"}.get(k, "-")
 
 
 def check(c, cx: Cx, unit_names: list) -> Res:
