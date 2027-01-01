@@ -301,16 +301,20 @@ def _ctx_type(ctx: str | None) -> str:
 
 
 def _mounts(pid: str | None) -> str:
-    """Mount table of the process, else of PID 1 (the collector has its own /tmp)."""
-    for p in (pid, "1"):
+    """Mount tables of the process and of PID 1. Both: the process may be gone, or have a
+    table of its own without the mount (the sandboxed children of an AppImage's browser
+    engine; they were red, 2026-12-31). Any user can mount an AppImage of their own, so the
+    second table lets nobody hide more. The collector's own table has another /tmp."""
+    out = []
+    for p in dict.fromkeys((pid, "1")):
         if not p or not p.isdigit():
             continue
         try:
             with open(f"/proc/{p}/mountinfo", "rb") as f:
-                return f.read(MAX_MOUNTINFO).decode("utf-8", "replace")
+                out.append(f.read(MAX_MOUNTINFO).decode("utf-8", "replace"))
         except OSError:
             continue
-    return ""
+    return "\n".join(out)
 
 
 def _appimage(path: str, mounts: str) -> bool:

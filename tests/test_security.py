@@ -1,4 +1,5 @@
 import collections
+import io
 import json
 import os
 import tempfile
@@ -795,6 +796,30 @@ class TestKernel(unittest.TestCase):
         self.assertEqual(p["title"], "sectop itself  (3 of 4 program starts, 75 %)")
         self.assertEqual([(r["cells"][1:4], r["sev"]) for r in p["rows"]],
                          [(["1", "sectop", "curl"], "warn"), (["2", "sectop-net", "wg"], "ok")])
+
+    def test_own_programs(self):
+        """The kernel parts (Rust, not Python) are sectop's own too; the same name elsewhere is
+        not."""
+        from modules.security import starts
+        for exe in ("/usr/local/sbin/sectop-flows", "/var/usrlocal/sbin/sectop-flows-load",
+                    "/var/usrlocal/bin/sectop-system", "/usr/local/sbin/sectop-starts"):
+            self.assertTrue(starts.known(exe), exe)
+        for exe in ("/tmp/sectop-flows", "/usr/local/sbin/nft", "/usr/local/sbin/sectop-flowsx"):
+            self.assertFalse(starts.known(exe), exe)
+
+    def test_mount_tables(self):
+        """An AppImage's sandboxed child has a mount table of its own, without the mount:
+        PID 1's is read too (2026-12-31: Chromium based apps were red)."""
+        def fake(path, mode):
+            if path == "/proc/4000/mountinfo":
+                return io.BytesIO(b"1 1 0:1 / / rw - ext4 x rw\n")
+            if path == "/proc/1/mountinfo":
+                return io.BytesIO(b"99 30 0:77 / /tmp/.mount_abCd12 ro - fuse.x x ro\n")
+            raise FileNotFoundError(path)
+        with mock.patch.object(kernel, "open", fake, create=True):
+            for pid in ("4000", "1", "9", None):
+                self.assertTrue(kernel._appimage("/tmp/.mount_abCd12/app", kernel._mounts(pid)))
+            self.assertFalse(kernel._appimage("/tmp/.mount_other1/app", kernel._mounts("4000")))
 
     def granted(self, n, exe, setting, ttype, tclass="file", perms="write", uid=0):
         base = {"__REALTIME_TIMESTAMP": str(700_000_000 + n), "_TRANSPORT": "audit",

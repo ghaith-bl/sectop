@@ -10,10 +10,15 @@ import os
 import re
 
 ACCOUNTS = ("sectop", "sectop-net", "sectop-home", "sectop-system", "sectop-ids",
-            "sectop-lanwatch", "sectop-whois", "sectop-flows")
+            "sectop-lanwatch", "sectop-whois", "sectop-flows", "sectop-starts")
 DIRS = ("/usr/bin", "/usr/sbin", "/usr/lib/systemd")
 COMMANDS = re.compile(r"python3(\.\d+)?|nft|wg|ss|journalctl|systemctl|nmcli|rpm-ostree|"
                       r"firewall-cmd|hostnamectl|resolvectl|whois|systemd-executor")
+# sectop's own programs that are not Python (docs/flows.md, docs/starts.md, the Rust system
+# watch). Only root writes to these folders; /var/usrlocal is where /usr/local is on an
+# rpm-ostree system, and the kernel writes that path in the record
+OWN_DIRS = tuple(f"{base}/{d}" for base in ("/usr/local", "/var/usrlocal") for d in ("sbin", "bin"))
+OWN = ("sectop-flows", "sectop-flows-load", "sectop-starts", "sectop-starts-load", "sectop-system")
 MAX_ROWS = 60
 COLUMNS = ["last", "n", "account", "program", "what"]
 TYPES = ["age", "num", "text", "text", "text"]
@@ -44,7 +49,8 @@ def event(s: Starts, ev, ts: float, name) -> None:
 
 def known(exe: str) -> bool:
     d, base = os.path.split(exe)
-    return d in DIRS and COMMANDS.fullmatch(base) is not None
+    return d in DIRS and COMMANDS.fullmatch(base) is not None \
+        or d in OWN_DIRS and base in OWN
 
 
 def panel(s: Starts, stamp) -> dict:

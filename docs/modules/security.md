@@ -189,7 +189,8 @@ n, kind, from, what. Full width, below the auth box. Newest first. Title:
 - Run (2026-12-27; needs the hardening audit rule `all_exec`): a start that worked, of a
   program (exe) or `#!` script (first PATH record) below /tmp, /var/tmp, /dev/shm, /run/user,
   from memory (`/memfd:`) or whose file is deleted. An AppImage runs from `/tmp/.mount_*`:
-  yellow without an alert only when that folder is a FUSE mount in /proc/<pid>/mountinfo.
+  yellow without an alert only when that folder is a FUSE mount in /proc/<pid>/mountinfo or PID 1's
+  (a sandboxed child has a table of its own, without it).
   systemd starts every service through systemd-executor by number (`/proc/self/fd/<n>`,
   systemd src/core/execute.c): exe is the real file, no row. Limit: a script given to an
   interpreter as an argument (`bash /tmp/x`) is no row; the log has it.
@@ -324,7 +325,8 @@ from, what. Full width, below the kernel box. Newest first. Title:
 rows by account + program, title `sectop itself  (<own> of <all> program starts, <n> %)`.
 Told apart by the uid the kernel wrote in the audit record, never by the program's name: only
 root can start something as `sectop-net`. A program that is not one of sectop's commands:
-yellow. All other starts are counted only; the audit log has every one with its arguments.
+yellow. The kernel parts (`sectop-flows`, `sectop-starts`, the Rust system watch) count as its own
+only in /usr/local. All other starts are counted only; the audit log has every one with its arguments.
 
 ## Program card
 
