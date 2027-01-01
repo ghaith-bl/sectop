@@ -34,9 +34,10 @@ from core import dynuser
 from core import netd
 from core import proc as procmod
 from core import userd
+from core import vmnet
 from core.module import MAX_PROGS as ROW_PROGS, PROG_RE, SEV_RANK, box_ref, worst
 from core.run import run as _run
-from modules.firewall import conns, journal, nft, track, vpn
+from modules.firewall import conns, hidden, journal, nft, track, vpn
 from modules.firewall.shared import name_shared as _name_shared
 
 NAME = "firewall"
@@ -72,6 +73,7 @@ SYSNET = "/sys/class/net"
 IFF_UP = 0x1
 DEFAULT_TUNNEL = netd.DEFAULT_TUNNEL
 KS_TABLE = netd.KS_TABLE
+VM_TABLE = netd.VM_TABLE
 KS_HOOKS = ("input", "output", "forward")      # kill switch: drop policy on all three
 OPTIONS = {"tunnel", "hold", "gateway"}
 # Mullvad's address inside the tunnel (resolver + config service); option `gateway`
@@ -90,14 +92,21 @@ SEV = {
     "fwd_vm_lan": "warn", "fwd_in": "warn",
     "out_disco": "info", "out_share": "info", "out_lan": "info",
     "in_noise": None, "in_disco": None,
+    # table bridge harden_vmnet: what a VM sent to somebody else than the host
+    "vm_try": "warn", "vm_spoof": "crit", "pair_deny": "crit",
+    "vm_other": None, "vm_cross": None,         # IPv6 and broadcasts, every guest sends them
 }
+WHO = 30.0                       # a VM's line this old still says whose new packets they are
+VM_DROPS = ("vm_try", "vm_spoof", "pair_deny", "vm_other", "vm_cross")
+# deny counters of VMs: every packet beyond the log's limit is told (hidden.py)
+HIDDEN = ("fwd_vm_lan", "fwd_vm_split", "vm_try", "vm_spoof", "pair_deny")
 # allowed traffic: counted, never raises status
 ALLOWED = {"out_dns_vpn", "out_wg", "out_vpn_api", "out_router_admin", "out_lan_allow",
            "out_lan_scan", "out_new", "fwd_vm_new", "fwd_vm_mss"}
 AUDIT_ONLY = {"out_new", "fwd_vm_new"}          # every new flow: audit box, no event
 LOG_ONLY = {"in_noise", "in_lan", "in_vpn"}     # hostfw logs, firewalld zone decides
 # blocked in every mode: their chain has its own reject / drop, no jump enforce
-ALWAYS_BLOCK = {"out_split", "fwd_vm_split", "in_disco"}
+ALWAYS_BLOCK = {"out_split", "fwd_vm_split", "in_disco", *VM_DROPS}
 AUDIT_COLUMNS = ["last", "n", "dir", "verdict", "proto", "uid", "prog", "src", "dst", "iface"]
 LEAK_COLUMNS = ["age", "uid", "proto", "dst", "iface", "context"]
 PEER_COLUMNS = ["peer", "open", "new", "drop", "prog", "last"]
@@ -114,9 +123,7 @@ PICK_RE = re.compile(r"[ -~]{1,60}")      # row filter: what the filter prompt c
 APP_OTHER = {
     "(inbound)": ("(inbound)", "zone",
                   "inbound lines: no program (hostfw logs, the firewalld zone decides)"),
-    "vm": ("vm", "vm", "forwarded traffic of libvirt VMs"),
-    **{n: (n, n, f"forwarded traffic of the VM on bridge {b}")
-       for b, n in journal.VM_NAMES.items()},
+    "vm": ("vm", "vm", "traffic of a VM whose name is not known (no harden-vmnet view.json)"),
     "(forward)": ("(forward)", "fwd_in", "forwarded traffic not from a VM"),
     "(kernel)": ("(kernel)", "kernel",
                  "outgoing lines without a socket owner: packets the kernel sends itself "
@@ -177,6 +184,12 @@ MATCH = {
                   "clamped to fit the tunnel (not a verdict)",
     "fwd_vm_lan": "VM traffic to LAN / uplink (not via the tunnel)",
     "fwd_in": "new forwarded traffic not from a VM",
+    "vm_try": "a VM's ARP request or frame for a neighbour, not for the host (table bridge "
+              "harden_vmnet)",
+    "vm_spoof": "a VM's packet with a MAC or IPv4 address that is not its own",
+    "pair_deny": "on the bridge of two VMs that may talk: a frame of or to anybody else",
+    "vm_other": "a VM's IPv6, link-local IPv4 and other protocols (only IPv4 and ARP pass)",
+    "vm_cross": "a frame from one VM port to another (broadcasts)",
     "in_noise": "LAN broadcast / multicast to the host (not via the tunnel)",
     "in_disco": "udp 137 138 1900 3702 5351 5353 5355 27036, tcp 5355 5357 5358 27036 27037 "
                 "to the host (the out_disco ports), any interface: dropped in every mode",
@@ -243,7 +256,8 @@ class State:
                  mono=time.monotonic, wall=time.time, owner=0,
                  mode_file=MODE_FILE, rollback_file=ROLLBACK_FILE, hms=_hms, stamp=_stamp,
                  uptime_file=UPTIME_FILE, sysnet=SYSNET, users=None,
-                 cgroup_root=procmod.CGROUP_ROOT, proc_root="/proc", getpw=pwd.getpwuid):
+                 cgroup_root=procmod.CGROUP_ROOT, proc_root="/proc", getpw=pwd.getpwuid,
+                 vms=None):
         self.tunnel, self.hold = tunnel, hold
         self.gateway = gateway         # the tunnel's own address (in_vpn tunnel setup)
         self.run, self.mono, self.wall, self.owner = run, mono, wall, owner
@@ -255,6 +269,10 @@ class State:
         self.stamp = stamp             # epoch -> full local time for audit detail
         self.comments = {}             # counter name -> hostfw rule comment
         self.logs = {}                 # counter name -> log limit, None = counted only
+        self.vms = vms if vms is not None else vmnet.Names()      # VM of a log line
+        self.vm_rules = ({}, {}, {})   # table bridge harden_vmnet, last read: counters,
+                                       # comments, logs
+        self.hidden = hidden.Hidden()  # packets of HIDDEN counters the log has no line for
         self.bins = {n: netd.bin_path(n) for n in ("nft", "journalctl", "ss", "wg")}
         self.net = net if net is not None else netd.Reader(tunnel, wall=wall)
         self.prev = None               # counters of last tick
@@ -501,6 +519,61 @@ def _hostfw(st: State, checks: list) -> tuple:
     return items, counters, live
 
 
+def _vm_table(st: State, checks: list, items: list, counters: dict | None) -> dict | None:
+    """Adds the counters of the table "bridge harden_vmnet" (what it dropped of a VM). Only
+    where section vmnet is in use (its view.json is there): then a missing table is red."""
+    st.vms.refresh()
+    if not st.vms.there:
+        return counters
+    if st.vms.note:
+        _chk(checks, "vm_names", "warn", "VM names unreadable", st.vms.note)
+    res = st.cmd("nft", "-j", "-t", "list", "table", *VM_TABLE)
+    if res.rc == 0:
+        st.vm_rules = nft.counters(res.out), nft.comments(res.out), nft.logs(res.out)
+        items.append(_item("vm table", "loaded", tone="green"))
+    elif nft.missing(res.err):
+        st.vm_rules = ({}, {}, {})
+        _chk(checks, "vm_table", "crit", "VM table missing",
+             "table bridge harden_vmnet: nothing but <port isolated> keeps VMs apart")
+        items.append(_item("vm table", "missing", "crit"))
+    else:                                       # the last counters stay: no false +n after it
+        items.append(_item("vm table", _fail(res), "warn"))
+    if counters is None:
+        return None
+    st.comments = {**st.comments, **st.vm_rules[1]}
+    st.logs = {**st.logs, **st.vm_rules[2]}
+    return {**counters, **st.vm_rules[0]}
+
+
+def _hidden(st: State, counters: dict | None, entries: list, up: bool, now: float,
+            checks: list, hold: float | None) -> None:
+    """One red event check per VM counter with more packets than log lines."""
+    if not up or counters is None:
+        st.hidden.reset()
+        return
+    for e in entries:
+        st.hidden.line(e.kind, e.ts)
+    for name in HIDDEN:
+        table = VM_TABLE if name in VM_DROPS else TABLE
+        ts = st.seen_ts.get(("nft", "-j", "-t", "list", "table", *table))
+        if ts is not None and name in counters and st.logs.get(name) is not None:
+            st.hidden.sample(name, ts, counters[name][0])
+    for name, n in st.hidden.due(now).items():
+        who = _vms(st, entries, name, now)
+        _chk(checks, f"hidden:{name}", "crit", f"{n} packets of {name} not in the log{who}",
+             f"a VM sends faster than {_log_note(st, name).partition(':')[0]}: the log has only "
+             f"a part of what it tries; {MATCH.get(name, name)}", n=n, hold=hold, at=now)
+
+
+def _vms(st: State, entries: list, kind: str, now: float) -> str:
+    """" (vm:lab, vm:test)": whose lines of this kind they are, newest first; "" = none. The
+    bridge table is read less often than the log: the last WHO s count, not this tick only."""
+    old = [fl.entry for fl in st.flows.values() if now - fl.last < WHO]
+    out = list(dict.fromkeys(journal.vm_name(e) for e in reversed(old + list(entries))
+                             if e.kind == kind))
+    return f" ({', '.join(out[:3])}{' ...' if len(out) > 3 else ''})" if out else ""
+
+
 def _rollback_state(text: str, now: float) -> tuple:
     """hostfw deadline file: line 1 epoch deadline, line 2 rollback command.
 
@@ -700,7 +773,8 @@ def _in_vpn(st: State, entries: list, cs: list) -> tuple:
 
 
 def _new_checks(st: State, deltas: dict, up: bool, vpn_in: tuple, now: float,
-                checks: list, live: str = "?", wall: float | None = None) -> str:
+                checks: list, live: str = "?", wall: float | None = None,
+                entries: tuple = ()) -> str:
     """One event check per deny kind with new packets this tick (n = packets, at = wall
     time of the tick, hold = by severity or option hold). Context and verdict decide
     out_leak, context in_vpn severity. -> worst sev (spark)."""
@@ -720,6 +794,8 @@ def _new_checks(st: State, deltas: dict, up: bool, vpn_in: tuple, now: float,
             sev, note, ctx = vpn_in
             title += f" ({ctx})" if ctx else ""
             detail += f"; {note}"
+        elif journal.is_vm_kind(name):
+            title += _vms(st, entries, name, st.wall() if wall is None else wall)
         st.held[name] = (now + _held_for(st, sev), sev)
         _chk(checks, f"new:{name}", sev, title, detail, n=d, hold=st.hold,
              at=st.wall() if wall is None else wall)
@@ -733,7 +809,7 @@ def _new_checks(st: State, deltas: dict, up: bool, vpn_in: tuple, now: float,
 def _events(st: State, checks: list, items: list, ctx, live: str = "?") -> tuple:
     """-> (events, HFW entries). Kernel entries from core's journal follower (ctx).
     Entries taken before the follower went down are still used."""
-    entries, bad = journal.entries(ctx.journal)
+    entries, bad = journal.entries(ctx.journal, st.vms)
     notes = [n for n in (ctx.journal_note, f"{bad} bad entr{'y' if bad == 1 else 'ies'}"
                          if bad else "") if n]
     if not ctx.journal_up:
@@ -936,7 +1012,7 @@ def _real(name: str) -> bool:
     """A program name from a socket: not a guess (x?), not unknown (?, org.gnome.Shell/?),
     not a placeholder ((kernel), (inbound) ...)."""
     return (bool(name) and not name.endswith("?") and name != "-"
-            and name not in journal.VM_LABELS and not name.startswith("("))
+            and not vmnet.is_vm(name) and not name.startswith("("))
 
 
 def _prog(e, names) -> tuple:
@@ -952,7 +1028,7 @@ def _prog(e, names) -> tuple:
             prog = names(e)
         return prog, f.get("OUT") or "-"
     if e.dir == "fwd":
-        return (journal.vm_name(e) if e.kind.startswith("fwd_vm") else "-"), \
+        return (journal.vm_name(e) if journal.is_vm_kind(e.kind) else "-"), \
             f"{f.get('IN') or '-'}>{f.get('OUT') or '-'}"
     return "-", f.get("IN") or "-"
 
@@ -991,7 +1067,7 @@ def _audit(st: State, entries: list, names, live: str) -> dict:
         fl.n += 1
         fl.last, fl.entry, fl.verdict = e.ts, e, _verdict(e.kind, live, st.noscope)
         for name in prog.split(","):
-            if name not in ("?", "-", "") and name not in journal.VM_LABELS \
+            if name not in ("?", "-", "") and not vmnet.is_vm(name) \
                     and name not in fl.progs:
                 fl.progs.append(name)
         if port and port not in fl.ports:
@@ -1036,11 +1112,11 @@ def _why_unknown(proto: str, uid: str, dst: str) -> str:
 
 def _flow_row(st: State, key: tuple, fl: Flow) -> dict:
     kind, d, proto, uid, _src, _dst, iface = key
-    vm = journal.VM_NAMES.get(iface.partition(">")[0], "vm")
+    vm = journal.vm_name(fl.entry) if journal.is_vm_kind(kind) else ""
     if fl.progs:
         prog = ",".join(fl.progs[:MAX_PROGS]) + ("+" if len(fl.progs) > MAX_PROGS else "")
     else:
-        prog = {"fwd": vm if kind.startswith("fwd_vm") else "-", "in": "-"}.get(d, "?")
+        prog = {"fwd": vm or "-", "in": "-"}.get(d, "?")
     cell = prog
     if prog == "?" and uid != "-" and _user(st, uid):
         cell = f"? {_user(st, uid)}"                 # the user names a service (chrony ...)
@@ -1076,8 +1152,8 @@ def _flow_row(st: State, key: tuple, fl: Flow) -> dict:
         row["ip"] = ip
     if _progs(fl.progs):
         row["progs"] = _progs(fl.progs)
-    elif d == "fwd" and kind.startswith("fwd_vm") and vm != "vm":
-        row["progs"] = [vm]            # c = card: the VM's domain (its QEMU, unit, flows)
+    elif vmnet.domain(vm):
+        row["progs"] = [vmnet.domain(vm)]   # c = card: the VM's domain (its QEMU, unit, flows)
     return row
 
 
@@ -1520,7 +1596,7 @@ def _app_keys(e, prog: str) -> list:
     if e.dir == "in":
         return ["(inbound)"]
     if e.dir == "fwd":
-        return [journal.vm_name(e) if e.kind.startswith("fwd_vm") else "(forward)"]
+        return [journal.vm_name(e) if journal.is_vm_kind(e.kind) else "(forward)"]
     names = [n for n in prog.split(",") if n not in ("?", "-", "")]
     return names or [f"? uid {e.fields.get('UID') or '-'}"]
 
@@ -1576,6 +1652,8 @@ def _app_row(st: State, key: str, a: App, socks: list) -> dict:
     other = APP_OTHER.get(key)
     if other:
         prog, pick, note = other
+    elif vmnet.is_vm(key):
+        prog, pick, note = key, key, f"traffic of the VM {vmnet.domain(key)}"
     elif key.startswith("? uid "):
         uid = key[len("? uid "):]
         user = "" if uid == "-" else _user(st, uid)
@@ -1620,10 +1698,11 @@ def _app_row(st: State, key: str, a: App, socks: list) -> dict:
         row["sev"] = "warn"            # yellow while open: system check shared_cgroup
     if PICK_RE.fullmatch(pick) and pick.strip():
         row["filter"] = pick                                # f follow / x hide (core/ui.py)
-    if not other and not key.startswith("? uid ") and _progs([key]):
+    if vmnet.is_vm(key):
+        if vmnet.domain(key):
+            row["progs"] = [vmnet.domain(key)]   # the domain: its QEMU process, unit, flows
+    elif not other and not key.startswith("? uid ") and _progs([key]):
         row["progs"] = _progs([key])                        # c = program card
-    elif key in journal.VM_NAMES.values():
-        row["progs"] = [key]            # the domain: its QEMU process, unit, flows
     return row
 
 
@@ -1668,6 +1747,8 @@ def _safe(fn, what: str, checks: list, default):
 
 def _side(name: str) -> str:
     """Direction of a counter from its name: in / out / fwd (forwarded, VMs)."""
+    if name in VM_DROPS:
+        return "fwd"
     head = name.partition("_")[0]
     return head if head in ("in", "out", "fwd") else "out"
 
@@ -1723,6 +1804,10 @@ ADVICE = {
                 "mullvad connect"),
     "ss": ("programs", None, "programs and peers may be unnamed this tick: "
            "journalctl -u sectop.service -n 50"),
+    "vm_table": ("hostfw|vm table", "the rules that keep VMs apart are not loaded",
+                 "sudo systemctl restart harden-vmnet.service; journalctl -u harden-vmnet -n 20"),
+    "vm_names": ("hostfw|vm table", "which VM a line is from is not known",
+                 "ls -l /run/harden-vmnet; journalctl -u harden-vmnet-sync -n 20"),
     "parse": (None, "sectop could not read one source this tick: its box may be "
               "incomplete", "journalctl -u sectop.service -n 50 (the detail line says what)"),
 }
@@ -1736,6 +1821,12 @@ KIND_WHY = {
                     "tunnel): rejected in every mode, still red",
     "fwd_vm_lan": "a VM sent to the LAN or outside the tunnel",
     "fwd_in": "forwarded traffic that is not from a VM",
+    "vm_try": "a VM looked for another machine in its network (ARP, or a frame to it): nothing "
+              "arrived; a program in it that looks around shows up here first",
+    "vm_spoof": "a VM used a MAC or IPv4 address that is not its own: it pretended to be the "
+                "host or another VM",
+    "pair_deny": "somebody else on the bridge of two VMs that may talk, or one of them to "
+                 "somebody else",
     "in_lan": "a new connection to this host from the LAN (the firewalld zone drops it)",
     "in_vpn": "a new connection to this host from the tunnel (the firewalld zone drops it)",
     "out_disco": "discovery chatter (mDNS, SSDP, LLMNR, ...): usually harmless",
@@ -1766,6 +1857,12 @@ def _advise(c: dict, live: str) -> dict:
             why = KIND_WHY.get(rest)
         out["why"] = f"{rest}: {why}" if why else f"{rest}: {VERDICT_NOTE[_verdict(rest, live)]}"
         out["check"] = NEW_CHECK
+        return out
+    if fam == "hidden":
+        out.update(box_ref("counters", rest))
+        out["why"] = f"{rest}: many packets at once hide what else the VM tries"
+        out["check"] = ("which VM: the title, or sudo harden-vmnet status; not you: shut the VM "
+                        "down (virsh shutdown), look inside it from a copy of its disk")
         return out
     adv = ADVICE.get(fam)
     if adv is None:
@@ -1820,6 +1917,11 @@ RULE = {
     "fwd_vm_lan": ("VM traffic", "the LAN / uplink, not via the tunnel", "VMs"),
     "fwd_in": ("new forwarded traffic", "onward, through this host",
                "anything that is not a VM"),
+    "vm_try": ("ARP and frames of a VM", "a neighbour in its network", "VMs"),
+    "vm_spoof": ("packets with a forged MAC or IPv4 address", "anywhere", "VMs"),
+    "pair_deny": ("anything but the two VMs", "the bridge of a pair", "VMs"),
+    "vm_other": ("IPv6, link-local IPv4, other protocols", "the host", "VMs"),
+    "vm_cross": ("frames from VM port to VM port", "another VM", "VMs"),
     "in_noise": ("LAN broadcast / multicast", "this host, from the LAN", "LAN devices"),
     "in_disco": ("discovery ports (as out_disco)", "this host, any interface", "anyone"),
     "in_lan": ("new connections", "this host, from the LAN", "LAN devices"),
@@ -1914,6 +2016,11 @@ def _explain(it: dict, live: str, noscope: str) -> dict:
                  ("this value", "- = nothing waiting" if v == "-"
                   else f"{v} (not confirmed in time: hostfw runs the undo)"),
                  ("check", "keep the change: sudo hostfw confirm; " + CHECK_STATUS)]
+    elif k == "vm table":
+        lines = [("meaning", "nftables table bridge harden_vmnet: a VM reaches the host only, "
+                             "under its own addresses (silverblue-privacy-hardening vmnet)"),
+                 ("this value", "loaded = its rules are in the kernel" if v == "loaded" else v),
+                 ("check", "sudo harden-vmnet status")]
     elif k == "log reader":
         lines = [("meaning", "sectop's reader of the kernel log lines hostfw writes "
                              "(HFW- prefix): the audit, programs and peers boxes"),
@@ -1963,6 +2070,8 @@ def collect(st: State, ctx) -> dict:
 
     fw_items, counters, live = _safe(lambda: _hostfw(st, checks), "nft", checks,
                                      lambda e: ([_item("table", e, "warn")], None, "?"))
+    counters = _safe(lambda: _vm_table(st, checks, fw_items, counters), "vm table", checks,
+                     lambda e: counters)
     events, entries = _safe(lambda: _events(st, checks, fw_items, ctx, live), "journal", checks,
                             lambda e: _note(fw_items, "log reader", e, ([], [])))
     _recent(st, entries)
@@ -1993,7 +2102,9 @@ def collect(st: State, ctx) -> dict:
     names = Names(st, cs)
     vpn_in = _safe(lambda: _in_vpn(st, entries, cs), "in_vpn", checks,
                    lambda e: ("warn", e, ""))
-    _new_checks(st, deltas, up, vpn_in, now, checks, live, wall)
+    _new_checks(st, deltas, up, vpn_in, now, checks, live, wall, entries)
+    _safe(lambda: _hidden(st, counters, entries, ctx.journal_up and not ctx.journal_dropped,
+                          wall, checks, st.hold), "hidden", checks, lambda e: None)
     fw_items.append(_safe(lambda: _blocked(st, deltas, now, live), "counters", checks,
                           lambda e: _item(BLOCKED_KEY, e, "warn")))
     table = _safe(lambda: _counter_panel(st, counters, deltas, now, live), "counters", checks,

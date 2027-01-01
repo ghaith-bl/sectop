@@ -9,7 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 import modules.ports as ports
-from core import alerts, flowd, registry, statefile, userd
+from core import alerts, flowd, registry, statefile, userd, vmnet
 from core import ports as known
 from core.module import Context, check_module, validate
 from core.run import Result
@@ -398,6 +398,28 @@ class Outbound(unittest.TestCase):
         self.assertEqual((b["cells"][1], b["progs"]), ("qemu", ["browsevm"]))
         self.assertEqual((v["cells"][1], v.get("progs")), ("-", None))
         self.assertIn("not visible", {d["k"]: d["v"] for d in b["detail"]}["inside"])
+
+    def test_vm_by_name(self):
+        """A lab VM with a name (core/vmnet.py): its own row, user and card; the line for any
+        VM on the accepted list covers it, never the other way round, never browsevm."""
+        r = Rig(self)
+        r.pw[107] = "qemu"
+        r.ss()
+        view = os.path.join(r.dir, "view.json")
+        mac = "52:54:00:00:00:0a"
+        statefile.write(view, {"v": 1, "networks": {}, "names": {mac: "lab"}})
+        r.st.vms = vmnet.Names(view, os.getuid())
+        scan = {"107": collections.Counter({"lab": 1})}
+        got = flow(kind="HFW-FWD-VM-NEW", uid="", extra=f"IN=virbr0 MAC=52:54:00:00:00:07:{mac}:08:00 ")
+        with mock.patch.object(ports.procmod, "by_uid", return_value=scan):
+            row = rows(r.collect(got), "out")["out tcp 443 - vm:lab -"]
+        self.assertEqual((row["cells"][:3], row["progs"]), (["vm:lab", "qemu", "vm"], ["lab"]))
+        key = "out tcp 443 - vm:lab -"
+        for lines, want in (({"out tcp 443 - vm -"}, True), ({key}, True), (set(), False),
+                            ({"out tcp 443 - vm:other -", "out tcp 80 - vm -"}, False)):
+            self.assertEqual(ports.known.covers(lines, key), want, lines)
+        self.assertFalse(ports.known.covers({"out tcp 443 - vm -"}, "out tcp 443 - browsevm -"))
+        self.assertFalse(ports.known.covers({key}, "out tcp 443 - vm -"))
 
     def test_colours_of_calm_rows(self):
         r = Rig(self)

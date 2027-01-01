@@ -87,9 +87,11 @@ Colours of a calm row (`_roles`): cyan = numbers, `expected`, `tunnel`; pink = `
 `addr`, an interface that is not the tunnel; lavender = names, `vm`; grey = `system`,
 `loopback`, `not set`. No list yet: `new -` in the titles and an info check `no_list`.
 
-VM rows (`browsevm`): the user is the account the VM's process runs as on this host; the
-programs and users inside are not visible. `c` = the VM's card. `vm` (any lab VM): no user
-and no card, the log line does not say which VM.
+VM rows (`browsevm`, `vm:<name>`; docs/modules/firewall.md, VMs): the user is the account the
+VM's process runs as on this host; the programs and users inside are not visible. `c` = the VM's
+card. `vm`: the name is not known, no user and no card. On the accepted list a line with the
+program `vm` covers every named VM (the detail says so), not `browsevm`; for a stricter list
+accept the named rows and delete the `vm` lines.
 
 ## Accepted list
 

@@ -22,7 +22,7 @@ Pure except load() (one command).
 import re
 import time
 
-from core import oui
+from core import oui, vmnet
 from core.run import run as _run
 from modules import firewall as fw
 from modules.firewall import journal
@@ -61,8 +61,8 @@ TCP_FLAGS = ("SYN", "ACK", "FIN", "RST", "PSH", "URG", "ECE", "CWR")
 
 
 def code(rule: str) -> str:
-    """fwd_vm_lan -> HFW-FWD-VM-LAN (the log prefix of the counter)."""
-    return "HFW-" + rule.upper().replace("_", "-")
+    """fwd_vm_lan -> HFW-FWD-VM-LAN, vm_try -> VMNET-TRY (the log prefix of the counter)."""
+    return journal.VMNET_CODE.get(rule) or "HFW-" + rule.upper().replace("_", "-")
 
 
 def argv(rule: str) -> list:
@@ -73,7 +73,7 @@ def argv(rule: str) -> list:
             f"--grep=^{code(rule)}: ", "-n", str(MAX_LINES)]
 
 
-def load(rule: str, run=_run) -> tuple:
+def load(rule: str, run=_run, vms=None) -> tuple:
     """-> (entries of this rule, oldest first; note: why lines may be missing, or '')."""
     res = run(argv(rule), timeout=TIMEOUT, limit=OUT_LIMIT)
     cut = res.timed_out or res.truncated
@@ -84,6 +84,10 @@ def load(rule: str, run=_run) -> tuple:
     # oldest first by time: with --grep, -n hands the lines back newest first (host
     # 2026-11-04: flows showed first newer than last). Stable: same second keeps order
     entries = sorted((e for e in entries if e.kind == rule), key=lambda e: e.ts)
+    if journal.is_vm_kind(rule):
+        vms = vmnet.Names() if vms is None else vms      # this boot's names, VMs gone too
+        vms.refresh()
+        entries = [journal.named(e, vms) for e in entries]
     notes = []
     if cut:
         notes.append("read cut (timeout / size): the newest lines may be missing")
@@ -114,7 +118,7 @@ def iface(e) -> str:
 
 
 def uid(e) -> str:
-    if e.kind.startswith("fwd_vm"):
+    if journal.is_vm_kind(e.kind):
         return journal.vm_name(e)
     return e.fields.get("UID") or "-"
 

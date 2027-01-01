@@ -3,15 +3,23 @@
 Live: entries (dicts) from core's journal follower (core/journal.py), every
 kernel entry; HFW lines are picked here. Boot scan at start: text of a
 one-shot `journalctl -o json --grep=...` (parse()).
+VMNET lines: what the hardening's table "bridge harden_vmnet" dropped of a VM
+(silverblue-privacy-hardening vmnet/vmnet.nft), same handling, kind = its counter.
 """
 
 import ipaddress
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+from core import vmnet
 
 # HFW-<DIR>-<NAME>: NAME may have dashes (HFW-FWD-VM-LAN, HFW-OUT-LAN-ALLOW)
-CODE_RE = re.compile(r"(HFW-[A-Z0-9]+(?:-[A-Z0-9_]+)+):\s?(.*)", re.S)
+CODE_RE = re.compile(r"(HFW-[A-Z0-9]+(?:-[A-Z0-9_]+)+|VMNET-[A-Z]+):\s?(.*)", re.S)
+# log prefix -> counter of the table "bridge harden_vmnet"
+VMNET = {"VMNET-TRY": "vm_try", "VMNET-SPOOF": "vm_spoof", "VMNET-PAIR": "pair_deny"}
+VMNET_CODE = {kind: code for code, kind in VMNET.items()}
+
 
 @dataclass(frozen=True)
 class Entry:
@@ -21,10 +29,13 @@ class Entry:
     fields: dict       # KEY=VALUE pairs, first occurrence wins
     flags: tuple       # words without '=' (SYN, ACK, ...)
     cursor: str = ""   # journal cursor of this entry
+    vm: str = ""       # label of the VM that sent it (core/vmnet.py), "" = not known
 
     @property
     def dir(self) -> str:
-        """out, in or fwd (from HFW-<DIR>-...)."""
+        """out, in or fwd (from HFW-<DIR>-...; a VM's own packets: fwd)."""
+        if self.code in VMNET:
+            return "fwd"
         return self.code.split("-")[1].lower()
 
 
@@ -61,13 +72,28 @@ def _entry(e) -> tuple:
         return cur, None
     code = m.group(1)
     fields, flags = parse_fields(m.group(2))
-    kind = code[4:].lower().replace("-", "_")
+    if code.startswith("VMNET-"):
+        if code not in VMNET:
+            return cur, None
+        if "IPSRC" in fields:                   # ARP: the two addresses have names of their own
+            fields.setdefault("PROTO", "ARP")
+            fields.setdefault("SRC", fields["IPSRC"])
+            fields.setdefault("DST", fields.get("IPDST", "?"))
+    kind = VMNET.get(code) or code[4:].lower().replace("-", "_")
     return cur, Entry(ts, code, kind, fields, flags, cur)
 
 
-def entries(objs) -> tuple:
+def named(e: Entry, names) -> Entry:
+    """e with the label of its VM. names: vmnet.Names."""
+    vm = names.of(e.fields, e.code in VMNET) if is_vm_kind(e.kind) else ""
+    return replace(e, vm=vm) if vm else e
+
+
+def entries(objs, names=None) -> tuple:
     """Follower entries (dicts, journal order) -> (HFW entries, bad entries)."""
     out, bad = [], 0
+    if names is not None:
+        names.refresh()
     for e in objs:
         try:
             _cur, ent = _entry(e)
@@ -75,7 +101,7 @@ def entries(objs) -> tuple:
             bad += 1
             continue
         if ent is not None:
-            out.append(ent)
+            out.append(named(ent, names) if names is not None else ent)
     return out, bad
 
 
@@ -105,15 +131,19 @@ def parse(text: str) -> tuple:
     return out, cursor, bad
 
 
-# a VM bridge with its own name: its forwarded lines show it instead of "vm" (prog / uid
-# cells, programs row). silverblue-privacy-hardening browsevm: network browse on virbr-browse.
+# the bridge of a VM sectop knows by name: for a line whose VM is not in the names
+# (core/vmnet.py). silverblue-privacy-hardening browsevm: network browse on virbr-browse.
 VM_NAMES = {"virbr-browse": "browsevm"}
-VM_LABELS = frozenset({"vm", *VM_NAMES.values()})
+
+
+def is_vm_kind(kind: str) -> bool:
+    """Lines and counters about what a VM sent."""
+    return kind.startswith("fwd_vm") or kind in VMNET_CODE
 
 
 def vm_name(e: Entry) -> str:
-    """Name of a forwarded VM line (fwd_vm_*): its bridge's own name, else vm."""
-    return VM_NAMES.get(e.fields.get("IN") or "", "vm")
+    """The VM of a line: browsevm, vm:<name>, vm = not known which."""
+    return e.vm or VM_NAMES.get(e.fields.get("IN") or "", vmnet.ANY)
 
 
 def _addr(a: str) -> str:

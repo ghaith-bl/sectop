@@ -140,6 +140,19 @@ def set_elems(text: str) -> list:
     raise ValueError("nft: no set in output")
 
 
+def name_elems(text: str) -> list:
+    """`list set inet hostfw <ifname set>` -> list of names."""
+    for it in _items(text):
+        s = it.get("set")
+        if not isinstance(s, dict):
+            continue
+        elems = s.get("elem", [])
+        if not isinstance(elems, list) or not all(isinstance(e, str) for e in elems):
+            raise ValueError("nft: set elements must be names")
+        return elems
+    raise ValueError("nft: no set in output")
+
+
 def addr_elems(text: str) -> list:
     """`list set inet hostfw <ipv4_addr set>` -> list of addresses (str). Empty set: []."""
     for it in _items(text):

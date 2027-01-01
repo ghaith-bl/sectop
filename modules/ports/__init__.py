@@ -24,7 +24,7 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from core import dynuser, flowd, netd, userd
+from core import dynuser, flowd, netd, userd, vmnet
 from core import ports as known
 from core import proc as procmod
 from core.config import ConfigError
@@ -153,7 +153,7 @@ class State:
     def __init__(self, tunnel=netd.DEFAULT_TUNNEL, run=_run, wall=time.time, users=None,
                  path=known.KNOWN, owner=0, range_file=RANGE_FILE,
                  cgroup_root=procmod.CGROUP_ROOT, proc_root="/proc", getpw=pwd.getpwuid,
-                 stamp=_stamp, flows=None, files=None):
+                 stamp=_stamp, flows=None, files=None, vms=None):
         self.tunnel, self.run, self.wall, self.stamp = tunnel, run, wall, stamp
         self.path, self.owner = path, owner
         self.range_file, self.getpw = range_file, getpw
@@ -163,6 +163,7 @@ class State:
         self.cgroup_root, self.proc_root = cgroup_root, proc_root
         self.helper, self.helper_notes, self.shared = None, [], {}
         self.uid_scan = None
+        self.vms = vms if vms is not None else vmnet.Names()       # VM of a log line
         self.vm_users = {}              # VM name -> user of its process
         self.names = {}                 # uid -> user name seen (dynamic users vanish)
         self.ins, self.outs = {}, {}    # key -> Port
@@ -588,12 +589,12 @@ def _flows(st: State, entries: list, socks: list, now: float) -> None:
 
 def _prune(st: State, accepted, now: float) -> None:
     for k, p in list(st.ins.items()):
-        if not p.open and (accepted is None or k in accepted or now - p.last > GONE_KEEP
+        if not p.open and (accepted is None or known.covers(accepted, k) or now - p.last > GONE_KEEP
                            or p.last - p.first < SETTLE and p.words[2] == known.RANDOM):
             del st.ins[k]
     if len(st.outs) > MAX_OUT:              # expected and idle first, then the oldest
         order = sorted(st.outs.values(), key=lambda p: (
-            bool(p.open), accepted is not None and p.key not in accepted, p.last))
+            bool(p.open), accepted is not None and not known.covers(accepted, p.key), p.last))
         for p in order[:len(st.outs) - MAX_OUT]:
             del st.outs[p.key]
             st.dropped += 1
@@ -602,7 +603,8 @@ def _prune(st: State, accepted, now: float) -> None:
 # --- rows, checks -----------------------------------------------------------------------
 
 def _state(key: str, accepted) -> str:
-    return "unset" if accepted is None else "expected" if key in accepted else "new"
+    return "unset" if accepted is None else "expected" if known.covers(accepted, key) \
+        else "new"
 
 
 def _sev(p: Port, state: str) -> str:
@@ -626,7 +628,7 @@ def _roles(d: str, sc: str, who: str, state: str, via: str) -> list:
 
 def _vm_user(st: State, vm: str) -> str:
     """User of the VM's own process on this host (its scope: core/proc.py), - if not
-    seen or not known which VM (`vm`: any lab VM)."""
+    seen. vm: the domain's name."""
     if vm not in st.vm_users:
         for uid, progs in _scan(st).items():
             if uid != "0" and vm in progs:         # root: the unit that started the VM
@@ -638,7 +640,7 @@ def _open_to(sc: str) -> str:
     return sc.replace("any", "ANY", 1).replace("%", " on ")
 
 
-def _detail(st: State, p: Port, state: str, sev: str) -> list:
+def _detail(st: State, p: Port, state: str, sev: str, accepted) -> list:
     d, proto, port, sc, prog, user = p.words
     out = []
 
@@ -668,6 +670,8 @@ def _detail(st: State, p: Port, state: str, sev: str) -> list:
         for i in range(MAX_LIST, len(to), MAX_LIST):
             add("before", ", ".join(to[i:i + MAX_LIST]))
     if p.cgroup == GUEST:
+        if state == "expected" and prog.startswith(vmnet.PREFIX) and p.key not in accepted:
+            add("accepted", "for every VM (the line with program vm)")
         add("inside", "a VM's own traffic: which program or user inside it is not visible "
                       "from this host; user = the account its process runs as here")
     add("owner", {"system": "a system account", "mine": "a person's account",
@@ -699,8 +703,9 @@ def _row(st: State, p: Port, accepted) -> dict:
     state = _state(p.key, accepted)
     sev, who, via = _sev(p, state), owner(p.uid, p.cgroup), "-"
     guest = p.cgroup == GUEST
-    if guest and prog in journal.VM_NAMES.values():
-        user = _vm_user(st, prog)
+    vm = vmnet.domain(prog) if guest else ""
+    if vm:
+        user = _vm_user(st, vm)
     if d == "in":
         if port == known.RANDOM:
             port = ",".join(list(p.nums)[-2:]) + ("+" if len(p.nums) > 2 else "") or port
@@ -710,13 +715,13 @@ def _row(st: State, p: Port, accepted) -> dict:
         via = ",".join("tunnel" if v == st.tunnel else v for v in p.via) or "-"
         cells = [prog, user, who, f"{proto}/{port}", via, str(p.open), str(p.flows),
                  STATE_TEXT[state], f"{p.last:.3f}"]
-    row = {"cells": cells, "sev": sev, "id": p.key, "detail": _detail(st, p, state, sev),
+    row = {"cells": cells, "sev": sev, "id": p.key, "detail": _detail(st, p, state, sev, accepted),
            "roles": _roles(d, sc, who, state, via)}
     if prog != "?":
         # c = card. A process in GNOME Shell's cgroup: the cgroup's program. A VM: its
-        # domain name; not for `vm` (which lab VM is not in the log line)
-        card = prog.partition("/")[0]
-        if PROG_RE.fullmatch(card) and not p.guess and not (guest and prog == "vm"):
+        # domain name; not for `vm` (not known which VM)
+        card = vm if guest else prog.partition("/")[0]
+        if PROG_RE.fullmatch(card) and not p.guess:
             row["progs"] = [card]
         if PICK_RE.fullmatch(prog):
             row["filter"] = prog
@@ -777,14 +782,14 @@ def collect(st: State, ctx) -> dict:
     else:
         socks = []
         problem("ss", "open ports not read", f"ss: {(res.err or f'rc {res.rc}').strip()}")
-    entries, _bad = journal.entries(ctx.journal)
+    entries, _bad = journal.entries(ctx.journal, st.vms)
     _flows(st, entries, socks, now)
     if not ctx.journal_up:
         notes.append("log reader down: open sockets only")
     if good:
         _prune(st, accepted, now)
 
-    ins = [p for p in st.ins.values() if accepted is not None and p.key in accepted
+    ins = [p for p in st.ins.values() if accepted is not None and known.covers(accepted, p.key)
            or p.words[2] != known.RANDOM or p.last - p.first >= SETTLE]
     outs = list(st.outs.values())
     rank = {"crit": 0, "warn": 1, "ok": 2}

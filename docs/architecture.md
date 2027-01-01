@@ -565,7 +565,7 @@ plan of 2026-10-20, kept for history.
   - audit: `audit=1` in `/proc/cmdline`, auditd active, rules loaded = CONFIG_CHANGE
     `op=add_rule` - `op=remove_rule` this boot (2026-10-20: 70, verification.md ~70; 72 with af-alg 2026-11-01;
     73 with mullvad-exclude in the setuid list; 53 + two per setuid program since 2026-11-21,
-    177 + two since 2026-12-27);
+    177 + two since 2026-12-27, 179 + two since 2026-12-31);
     since 2026-11-22: audit-rules.service result + its error lines, auditd suspended
     (its own journal lines), free space on /var (statvfs)
   - taint: decoded, expected bits in the policy (none since 2026-10-26)
@@ -696,8 +696,9 @@ Design (least privilege: NIST SP 800-53 / 800-171 AC-6, systemd.exec(5), capabil
   only firewall code it imports), takes no input. Raw result per command:
   `/run/sectop-net/<name>.json` (argv, rc, out, err, ts), group `sectop`. A little
   more often than the firewall interval: nft table, wg handshakes. Every two intervals (5 to
-  15 s): wg transfer + listen-port (posture listeners, 2026-10-26). Every SLOW: wg endpoints + fwmark, nft sets wg_fwmark +
-  vpn_api4, nft table inet mullvad. Not in the collector: ambient capabilities pass to
+  15 s): wg transfer + listen-port (posture listeners, 2026-10-26), nft table bridge harden_vmnet
+  (2027-01-01). Every SLOW: wg endpoints + fwmark, nft sets wg_fwmark + vpn_api4 + if_vm (posture
+  vm-networks), nft table inet mullvad. Not in the collector: ambient capabilities pass to
   every child (capabilities(7)).
 - Program names: `ss -p` needs CAP_SYS_PTRACE (capabilities(7): /proc/pid/fd of other
   users). Too strong for a monitor -> `ss --cgroup` (see Firewall audit).

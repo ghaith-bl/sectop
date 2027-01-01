@@ -10,7 +10,7 @@ from core import journal as corejournal
 from core import netd
 from core.module import Context, check_module, validate
 from core.run import Result
-from core import userd
+from core import statefile, userd, vmnet
 from modules.firewall import conns, journal, nft, vpn
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures", "firewall")
@@ -487,7 +487,8 @@ class Base(unittest.TestCase):
                            owner=os.getuid(), mode_file=self.mode_file,
                            rollback_file=self.rb_file, sysnet=self.sysnet, users=self.users,
                            cgroup_root=self.cg, proc_root=self.proc,
-                           getpw=self.getpw)
+                           getpw=self.getpw,
+                           vms=vmnet.Names(os.path.join(self.tmp.name, "view.json"), os.getuid()))
 
     def getpw(self, uid):
         return types.SimpleNamespace(pw_name=self.pw[uid])
@@ -1170,9 +1171,122 @@ class TestCollect(Base):
         self.assertEqual(self.panel(s, "audit")["rows"][0]["progs"], ["browsevm"])
         self.assertNotIn("progs", rows["vm"])                          # which lab VM: unknown
         self.assertEqual({it["k"]: it["v"] for it in rows["browsevm"]["detail"]}["note"],
-                         "forwarded traffic of the VM on bridge virbr-browse")
+                         "traffic of the VM browsevm")
         self.assertEqual(rows["vm"]["cells"][3:5], ["1", "1"])        # lab VM lines unchanged
         self.assertFalse(fw._real("browsevm"))
+
+    def vm_view(self, **names):
+        """harden-vmnet's file and its table: section vmnet is in use."""
+        statefile.write(self.st.vms.path, {"v": 1, "networks": {}, "names": {
+            k.replace("_", ":"): v for k, v in names.items()}})
+        self.host.set("nft list table harden_vmnet", ok(fix("nft-vmnet.json")))
+
+    def vm_bump(self, name, by):
+        doc = json.loads(self.host.answers["nft list table harden_vmnet"].out)
+        for it in doc["nftables"]:
+            if it.get("counter", {}).get("name") == name:
+                it["counter"]["packets"] += by
+        self.host.set("nft list table harden_vmnet", ok(json.dumps(doc)))
+
+    def vm_line(self, n, msg):
+        return json.dumps({"__CURSOR": f"v{n}", "MESSAGE": msg,
+                           "__REALTIME_TIMESTAMP": str(int(self.wall * 1e6) + n)}) + "\n"
+
+    def checks(self, snap):
+        return {c["key"]: c for c in snap["checks"]}
+
+    def test_vm_by_name(self):
+        """The VM of a forwarded line by its MAC address, of a dropped one by its port: audit,
+        programs, card, alert title."""
+        self.vm_view(vnet3="lab", **{"52_54_00_00_00_0a": "lab"})
+        self.collect()
+        self.tick()
+        self.host.set("journalctl", ok(
+            self.vm_line(1, "HFW-FWD-VM-NEW: IN=virbr0 OUT=wg0-mullvad MAC=52:54:00:00:00:07:52:54:"
+                            "00:00:00:0a:08:00 SRC=192.0.2.5 DST=198.51.100.30 LEN=60 PROTO=TCP "
+                            "SPT=41000 DPT=443 SYN ")
+            + self.vm_line(2, "VMNET-SPOOF: IN=vnet3 OUT= MAC=52:54:00:00:00:07:52:54:00:00:00:99:08:"
+                              "00 SRC=192.0.2.1 DST=198.51.100.2 LEN=44 PROTO=ICMP TYPE=8 CODE=0")))
+        s = self.collect()
+        got = [r["cells"][2:4] + r["cells"][6:7] + r["cells"][9:] + r["progs"] + [r["sev"]]
+               for r in self.panel(s, "audit")["rows"]]
+        self.assertEqual(got, [["fwd", "block", "vm:lab", "vnet3>-", "lab", "crit"],
+                               ["fwd", "allow", "vm:lab", "virbr0>wg0-mullvad", "lab", "ok"]])
+        row = {r["id"]: r for r in self.panel(s, "programs")["rows"]}["vm:lab"]
+        self.assertEqual((row["cells"][3:5], row["filter"], row["progs"]),
+                         (["1", "1"], "vm:lab", ["lab"]))
+        self.assertEqual([e["code"] for e in s["events"]], ["VMNET-SPOOF"])
+        # the table is read less often than the log: its counter comes a tick later
+        self.tick()
+        self.host.set("journalctl", ok(""))
+        self.vm_bump("vm_spoof", 1)
+        c = self.checks(self.collect())["new:vm_spoof"]
+        self.assertEqual((c["sev"], c["title"], c["box"]),
+                         ("crit", "new vm_spoof (vm:lab)", "counters|vm_spoof"))
+        self.assertIn("not its own", c["why"])
+        # noise every guest makes: counted, no alert
+        self.tick()
+        self.vm_bump("vm_other", 9)
+        self.vm_bump("vm_cross", 9)
+        self.assertEqual([k for k in self.checks(self.collect()) if k.startswith("new:")], [])
+
+    def test_vm_table(self):
+        """Gone while section vmnet is in use: red. Not in use: nothing is asked or shown."""
+        s = self.collect()
+        self.assertNotIn("vm table", self.items(s, "hostfw"))
+        self.assertFalse([a for a in self.argvs() if "harden_vmnet" in a])
+        self.vm_view()
+        self.assertEqual(self.items(self.collect(), "hostfw")["vm table"], ("loaded", "ok"))
+        self.host.set("nft list table harden_vmnet", fail("timeout"))
+        s = self.collect()
+        self.assertEqual(self.items(s, "hostfw")["vm table"], ("timeout", "warn"))
+        self.host.set("nft list table harden_vmnet",
+                      fail("Error: No such file or directory\nlist table"))
+        s = self.collect()
+        self.assertEqual(self.items(s, "hostfw")["vm table"], ("missing", "crit"))
+        self.assertEqual(self.checks(s)["vm_table"]["sev"], "crit")
+        with open(self.st.vms.path, "w") as f:
+            f.write("{")
+        self.assertEqual(self.checks(self.collect())["vm_names"]["sev"], "warn")
+
+    def test_hidden_packets(self):
+        """A counter of a VM's drops that grows more than its log lines: red, with how many.
+        Not for a counter every guest moves, not while lines may be missing."""
+        self.vm_view(vnet3="lab")
+        host, test = self.host, self
+
+        class Net:
+            def __call__(self, argv, timeout):
+                return host(argv, timeout)
+
+            def stamp(self, _argv):
+                return test.wall
+        self.st.net = Net()
+        self.collect()
+        self.tick()
+        self.vm_bump("vm_try", 30)
+        self.vm_bump("vm_other", 50)
+        self.bump("fwd_vm_lan", 1)
+        try_ = ("VMNET-TRY: IN=vnet3 OUT= ARP HTYPE=1 PTYPE=0x0800 OPCODE=1 MACSRC=52:54:00:00:00:0a "
+                "IPSRC=192.0.2.5 MACDST=00:00:00:00:00:00 IPDST=192.0.2.")
+        lan = self.vm_line(99, "HFW-FWD-VM-LAN: IN=virbr0 OUT=wlo1 SRC=192.0.2.5 DST=10.0.0.9 PROTO=UDP")
+        self.host.set("journalctl", ok("".join(self.vm_line(n, try_ + str(n)) for n in range(10)) + lan))
+        seen = []
+        for _ in range(8):
+            s = self.collect()
+            seen += [c for c in s["checks"] if c["key"].startswith("hidden:")]
+            self.host.set("journalctl", ok(""))
+            self.tick()
+        self.assertEqual([(c["key"], c["sev"], c["n"], c["title"]) for c in seen],
+                         [("hidden:vm_try", "crit", 20, "20 packets of vm_try not in the log (vm:lab)")])
+        # the follower was down: what came meanwhile is not called hidden
+        self.vm_bump("vm_try", 30)
+        self.host.set("journalctl", fail("gone"))
+        self.collect()
+        self.host.set("journalctl", ok(""))
+        for _ in range(5):
+            self.tick()
+            self.assertNotIn("hidden:vm_try", self.checks(self.collect()))
 
     def test_dynamic_user_named(self):
         """sectop-whois runs as a dynamic user: invisible processes, user gone after the

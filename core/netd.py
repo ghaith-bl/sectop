@@ -38,6 +38,7 @@ NET_BINS = ("nft", "wg")     # what the firewall module gets from here, not from
 TABLE = ("inet", "hostfw")
 DEFAULT_TUNNEL = "wg0-mullvad"
 KS_TABLE = ("inet", "mullvad")     # VPN kill switch table (Mullvad lockdown)
+VM_TABLE = ("bridge", "harden_vmnet")     # no VM to VM (silverblue-privacy-hardening vmnet)
 IFACE_RE = re.compile(r"[A-Za-z0-9_.-]{1,15}")
 FW_INTERVAL = 2.0
 FW_SLOW = 30.0
@@ -65,7 +66,8 @@ def bin_path(name: str) -> str:
 
 def commands(tunnel: str, binary=bin_path) -> dict:
     """name -> (argv, FAST, MID or SLOW). Exactly what modules/firewall asks for, plus
-    listen_port for modules/posture (listeners: the tunnel's port changes on reconnect)."""
+    listen_port and if_vm_set for modules/posture (listeners: the tunnel's port changes on
+    reconnect; vm-networks: the bridges hostfw knows)."""
     if not isinstance(tunnel, str) or not IFACE_RE.fullmatch(tunnel):
         raise ValueError("tunnel: interface name required")
     nft, wg = binary("nft"), binary("wg")
@@ -78,6 +80,8 @@ def commands(tunnel: str, binary=bin_path) -> dict:
         "fwmark": ((wg, "show", tunnel, "fwmark"), SLOW),
         "fwmark_set": ((nft, "-j", "list", "set", *TABLE, "wg_fwmark"), SLOW),
         "api_set": ((nft, "-j", "list", "set", *TABLE, "vpn_api4"), SLOW),
+        "if_vm_set": ((nft, "-j", "list", "set", *TABLE, "if_vm"), SLOW),
+        "vm_table": ((nft, "-j", "-t", "list", "table", *VM_TABLE), MID),
         "killswitch": ((nft, "-j", "-t", "list", "table", *KS_TABLE), SLOW),
     }
 

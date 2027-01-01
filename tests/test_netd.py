@@ -21,13 +21,17 @@ class TestCommands(unittest.TestCase):
         self.assertEqual(c["handshakes"][0], ("/usr/bin/wg", "show", "wg0-mullvad",
                                                "latest-handshakes"))
         self.assertEqual({k for k, (_a, kind) in c.items() if kind == netd.SLOW},
-                         {"endpoints", "fwmark", "fwmark_set", "killswitch", "api_set"})
+                         {"endpoints", "fwmark", "fwmark_set", "killswitch", "api_set",
+                          "if_vm_set"})
         self.assertEqual(c["api_set"][0], ("/usr/bin/nft", "-j", "list", "set", "inet",
                                            "hostfw", "vpn_api4"))    # VPN API address
         self.assertEqual(c["killswitch"][0], ("/usr/bin/nft", "-j", "-t", "list", "table",
                                               "inet", "mullvad"))     # VPN kill switch
         self.assertEqual(c["listen_port"], (("/usr/bin/wg", "show", "wg0-mullvad", "listen-port"),
                                             netd.MID))            # posture: listeners
+        self.assertEqual(c["if_vm_set"][0][-4:], ("set", "inet", "hostfw", "if_vm"))
+        self.assertEqual((c["vm_table"][0][-3:], c["vm_table"][1]),      # no VM to VM
+                         (("table", "bridge", "harden_vmnet"), netd.MID))
         self.assertTrue(all(os.path.basename(a[0]) in netd.NET_BINS for a, _k in c.values()))
 
     def test_bad_tunnel(self):

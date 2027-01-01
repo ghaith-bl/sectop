@@ -21,7 +21,7 @@ import re
 import sys
 import time
 
-from core import statefile
+from core import statefile, vmnet
 from core.config import ConfigError, read_file
 from core.sanitize import display
 
@@ -57,6 +57,14 @@ def parse(text: str) -> tuple:
         else:
             bad += 1
     return out, bad
+
+
+def covers(lines, key: str) -> bool:
+    """key is on the list, or its line for any VM is (program `vm`: what was accepted before
+    sectop knew the names, or for every VM on purpose). Not for browsevm: a name of its own."""
+    w = key.split(" ")
+    return key in lines or (len(w) == 6 and w[4].startswith(vmnet.PREFIX)
+                            and " ".join((*w[:4], vmnet.ANY, w[5])) in lines)
 
 
 def load(path: str = KNOWN, owner: int = 0):
@@ -140,7 +148,7 @@ def accept(state: str = STATE, known_path: str = KNOWN, tty: str = "/dev/tty",
         return 1
     if bad:
         print(f"{known_path}: {bad} line(s) not understood, dropped when the list is written")
-    new = [k for k in seen(doc) if k not in known]
+    new = [k for k in seen(doc) if not covers(known, k)]
     if not new:
         print(f"ports: nothing new ({len(known)} accepted)")
         return 0

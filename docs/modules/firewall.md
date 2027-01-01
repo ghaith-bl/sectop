@@ -2,7 +2,7 @@
 
 hostfw + VPN tunnel (Mullvad WireGuard) status. `modules/firewall/`.
 Parsers (`nft.py`, `journal.py`, `conns.py`, `vpn.py`) and `track.py` are pure. `__init__.py` runs
-commands, applies rules, builds the Snapshot.
+commands, applies rules, builds the Snapshot. `hidden.py` (pure): packets the log has no line for.
 
 ## Sources
 
@@ -107,14 +107,15 @@ Files (root-owned, not g/o writable, `O_NOFOLLOW`, max 4 KiB):
 ## Severity
 
 Log kind = counter name: `HFW-OUT-LEAK` -> `out_leak`, `HFW-FWD-VM-LAN` -> `fwd_vm_lan`
-(name part may have dashes).
+(name part may have dashes). `VMNET-TRY` -> `vm_try`, `VMNET-SPOOF` -> `vm_spoof`, `VMNET-PAIR` ->
+`pair_deny`: the table `bridge harden_vmnet` (VMs, below).
 
 | sev | kinds |
 |---|---|
-| crit | out_leak (warn when blocked: enforce, 2026-11-04), out_split, fwd_vm_split (always blocked, still crit) |
-| warn | out_dns, in_lan, in_vpn, fwd_vm_lan, fwd_in, out_noscope |
+| crit | out_leak (warn when blocked: enforce, 2026-11-04), out_split, fwd_vm_split, vm_spoof, pair_deny (always blocked, still crit) |
+| warn | out_dns, in_lan, in_vpn, fwd_vm_lan, fwd_in, out_noscope, vm_try |
 | info | out_disco, out_share, out_lan, unknown kinds |
-| hidden | in_noise (counter only, no event, no audit row); in_disco (hostfw drops it in every mode, not logged: counter only, 2026-11-16) |
+| hidden | in_noise (counter only, no event, no audit row); in_disco (hostfw drops it in every mode, not logged: counter only, 2026-11-16); vm_other, vm_cross (a VM's IPv6 and broadcasts: every guest sends them) |
 | ok | out_dns_vpn, out_wg, out_vpn_api, out_router_admin, out_lan_allow, out_lan_scan (the LAN port scan's window, 2026-11-29), out_new, fwd_vm_new (allowed), fwd_vm_mss (MSS clamp of new VM tcp flows, not a verdict, 2026-12-21) |
 
 - Alerts come from counter deltas, not totals: totals since boot include the
@@ -175,6 +176,9 @@ Checks (Snapshot v2, key = rule + subject, `t` = tunnel name):
 | - | handshake > 180 s, idle | none (shown "idle") |
 | `no_handshake:t` | handshake never, tx grows / idle | warn / info |
 | `new:<kind>` | new packets of a deny kind (Severity) | kind / context |
+| `hidden:<kind>` | a VM's deny counter grew by more packets than the log has lines (VMs, below) | crit |
+| `vm_table` | table `bridge harden_vmnet` missing while section vmnet is in use | crit |
+| `vm_names` | `/run/harden-vmnet/view.json` not safe or not readable | warn |
 | `mode` | mode observe / unknown | warn |
 | `tunnel_down:t` | tunnel down | warn |
 | `killswitch` | VPN kill switch table missing / nft error, or no drop policy on input / output / forward | warn |
@@ -242,7 +246,7 @@ Title: `programs <rows>  <n> with open sockets`.
 
 | column | value |
 |---|---|
-| prog | program from the socket's cgroup (`ss --cgroup`, see below); `<name>?` = guess; `? <user>` / `?` = unknown (one row per uid, the uid's user name when it has one); `(kernel)`, `(inbound)`, `vm` / `browsevm`, `(forward)` = lines without a program (VM names: below) |
+| prog | program from the socket's cgroup (`ss --cgroup`, see below); `<name>?` = guess; `? <user>` / `?` = unknown (one row per uid, the uid's user name when it has one); `(kernel)`, `(inbound)`, `vm:<name>` / `browsevm` / `vm`, `(forward)` = lines without a program (VM names: below) |
 | uid | UIDs of its lines (OUT rules with `skuid`), max 3 then `+`, else `-` |
 | open | open sockets now |
 | out | allowed lines (new flows, exceptions), out and forward |
@@ -256,16 +260,11 @@ Title: `programs <rows>  <n> with open sockets`.
   kinds (`out_new 12, out_lan 3`), peers by lines (`(socket)` = open, no line yet), uids,
   first / last seen.
 - Row `filter` (keys `f` / `x`, docs/module-interface.md, Screen): the name; `? <uid>` for
-  unknown programs; `kernel` for (kernel), `zone` for (inbound), `vm` / `browsevm`, `fwd_in`
+  unknown programs; `kernel` for (kernel), `zone` for (inbound), the VM's name, `fwd_in`
   for (forward).
-- VM names (`journal.VM_NAMES`): forwarded VM lines (`fwd_vm_*`) from bridge `virbr-browse`
-  (silverblue-privacy-hardening browsevm, network `browse`) are `browsevm`, from any other bridge
-  (`virbr0`: lab VMs) `vm`. Same name in the audit `prog`, the log card's `uid` and the
-  programs row. `browsevm` rows (programs row, its audit flows) carry `progs` =
-  `browsevm`, the domain's name: `c` shows them with the VM's QEMU process (processes
-  screen, scope `machine-qemu-<id>-browsevm`) and its unit `browsevm@<browser>`
-  (core/proc.py program(): a libvirt scope is its domain). `vm` rows: no card (which lab
-  VM is not in the line).
+- VM names: see VMs. A VM's rows (programs row, its audit flows) carry `progs` = the domain's
+  name: `c` shows them with its QEMU process (processes screen, scope `machine-qemu-<id>-<name>`;
+  core/proc.py program(): a libvirt scope is its domain). `vm` rows: no card.
   Only when it is printable ASCII (the filter prompt's chars): else no filter.
 - Same limit as the audit `prog` column: a flow that closes before the next `ss` poll
   has no program. Blocked flows: mostly `?` (a rejected SYN never has a socket). No
@@ -337,6 +336,34 @@ unit of the socket's cgroup (`conns.program()`):
 - `-e`: `ino:<n>` (socket inode) kept with the cgroup: the user helper names sockets of
   the shared cgroup by inode.
 
+## VMs (2027-01-01)
+
+Source: silverblue-privacy-hardening section `vmnet` (its docs/vmnet.md). Without it: nothing
+here but `vm` and `browsevm` rows.
+
+- Names (core/vmnet.py): `/run/harden-vmnet/view.json` (root:sectop 0640) has the VM of every
+  port and MAC address of this boot, written before the rules let the VM send. A forwarded line
+  (`fwd_vm_*`) is named by the source MAC address in it: a VM cannot use another one, the
+  table `bridge harden_vmnet` drops it. A line of that table is named by its port (`IN=vnet3`):
+  there the address may be the forged one. Shown as `vm:<name>`, so a VM called like a program
+  is not taken for it; `browsevm` keeps its own name; `vm` = no name known. Only names from that
+  file, nothing about my VMs is in the code.
+- Counters and lines of the table join hostfw's: counters box, audit (verdict `block` in every
+  mode), programs, log card. Item `vm table` in the hostfw box.
+  - `vm_try` warn: a VM looked for a neighbour (ARP) or sent it a frame. Nothing arrived.
+  - `vm_spoof` crit: a MAC or IPv4 address that is not its own.
+  - `pair_deny` crit: on the bridge of two VMs that may talk, anybody else.
+  - the table is read every 5 s (each read is a program start in the audit log), the log at once:
+    an alert may come some seconds after its line.
+- Hidden packets (`hidden.py`): a deny rule logs 10 lines a minute after a burst, the counter has
+  all. For the VMs' deny counters (`HIDDEN`): packets since sectop started minus lines = packets
+  nobody sees in the log: red, with how many. A sample is compared with the lines that are there
+  5 s after it. Not while the journal follower is down. So a scan is two alerts: yellow for the
+  tries, red for the part that is not in the log.
+
+Basis: NIST SP 800-53 SC-7(21), AU-12, SI-4(4); ATT&CK TA0008 (lateral movement), T1046
+(service discovery), T1557.002 (ARP spoofing). The colours and the 5 s are my own choice.
+
 ## Row addresses (`ip`, key `w` = whois)
 
 audit: the other side (dst for out / fwd, src for in), out_leak: dst, peers: the peer,
@@ -391,7 +418,7 @@ in the UI process, core/logs.py). Why: the detail had 10 lines since sectop star
 order; host 2026-11-04 `fwd_vm_lan 20` needed `journalctl -g` to see what they were.
 
 - Query: `journalctl -b 0 _TRANSPORT=kernel -o json --output-fields=MESSAGE -q
-  --no-pager --grep=^HFW-<RULE>: -n 3000`, 5 s, 4 MiB. The rule must match
+  --no-pager --grep=^HFW-<RULE>: -n 3000` (`^VMNET-...` for the VM table's), 5 s, 4 MiB. The rule must match
   `[a-z][a-z0-9_]{0,39}` (no typed text in the argv). Newest 3000 lines; a cut read or
   bad lines: said in the card head (warn color).
 - Head: `counted N` (counter, since the hostfw table load) vs `logged M` (lines, this
@@ -399,7 +426,7 @@ order; host 2026-11-04 `fwd_vm_lan 20` needed `journalctl -g` to see what they w
   N < M: table reloaded this boot), verdict (rule's severity color), meaning, match.
 - Flows (box `logflows`): one row per proto, src, dst, iface, uid (journal.flow(): the
   ephemeral port left out), newest first. Cols: last, first, n, proto (`icmp 8 echo`,
-  `icmpv6 135 neighbor solicit`), src, dst, iface (`virbr0>wlo1`), uid (`vm` / `browsevm` for VM
+  `icmpv6 135 neighbor solicit`), src, dst, iface (`virbr0>wlo1`), uid (the VM for VM
   kinds), maker (source MAC's maker, `local mac`, `?` not in the list, `-` no MAC). Row
   detail: lines, first, last, source ports seen (first 20), source MACs with their maker.
 - Maker (2026-11-11: which LAN device sends the noise): first 3 bytes of the source MAC
@@ -481,7 +508,7 @@ Title: `audit <flows> flows  (<lines> lines)`, lines = all since sectop started.
 | verdict | allow (allowed kinds), zone (in_*: hostfw logs, firewalld zone decides), block / pass (deny kinds, live mode enforce / observe) |
 | proto | PROTO, lower case |
 | uid | UID (OUT rules with `skuid`), else `-` |
-| prog | out: every process seen with `ss` for a line of the flow (same proto + src + dst, open flows only), max 3 then `+`, else `?`; fwd_vm_*: `vm`, `browsevm` from `virbr-browse`; in: `-` |
+| prog | out: every process seen with `ss` for a line of the flow (same proto + src + dst, open flows only), max 3 then `+`, else `?`; a VM's line: `vm:<name>`, `browsevm`, `vm` (not known which); in: `-` |
 | src, dst | address[:port], IPv6 compressed (`[v6]:port`) |
 | iface | out: OUT, in: IN, fwd: IN>OUT |
 
